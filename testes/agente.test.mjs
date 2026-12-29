@@ -12,7 +12,7 @@ import { ler } from '../catalogo.mjs';
 const require = createRequire(import.meta.url), raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const espera = (ms) => new Promise((f) => setTimeout(f, ms));
 
-async function agente(reg) {
+async function agente(reg, instalado) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-agente-')), pedidos = path.join(tmp, 'ThresholdMods', 'pedidos'), scripts = [], ditos = [], ordem = [];
   let aviso = null;
   const w = { console: { log: (t) => ditos.push(t) }, process: { env: { LOCALAPPDATA: tmp } }, setTimeout, setInterval: () => 0, URL,
@@ -20,7 +20,13 @@ async function agente(reg) {
   w.window = w;
   const ctx = vm.createContext(w), roda = (f) => vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
   w.CATALOGO = ler();
-  w.document = { createElement: () => ({}), body: { append: (s) => { try { roda(s.src); s.onload(); } catch (e) { s.onerror(e); } } } };
+  if (instalado) {
+    const I = w.Instalados = require('../js/instalados.js'), m = w.CATALOGO.find((c) => c.id === instalado), d = path.join(raiz, 'mods', instalado);
+    I.ferramentas = { fs, path, crypto: require('crypto') };
+    m.pasta = path.join(tmp, instalado); m.arquivos = {}; fs.mkdirSync(m.pasta);
+    for (const f of fs.readdirSync(d)) if (/\.jsx?$/.test(f)) { const b = fs.readFileSync(path.join(d, f)); fs.writeFileSync(path.join(m.pasta, f), b); m.arquivos[f] = I.sha(I.ferramentas.crypto, b); }
+  }
+  w.document = { createElement: () => ({}), body: { append: (s) => { if (s.textContent) return vm.runInContext(s.textContent, ctx); try { roda(s.src); s.onload(); } catch (e) { s.onerror(e); } } } };
   const cep = { getSystemPath: () => 'file:///' + encodeURI(raiz.replace(/\\/g, '/')), evalScript: (s, f) => { scripts.push(s); setTimeout(() => f(/\.estado\(/.test(s) ? '{"ok":true,"ids":[],"nome":"Nested Sequence 01","clipe":"olho.png"}' : '{"ok":true}'), 1); } };
   w.Base = { cep, host: async (n) => { scripts.push('host ' + n); return { seq: 's', clipes: [{ id: 'a' }], filhos: [{ id: 'a' }] }; } };
   w.Vivo = { ligados: () => [], soltar: async (s, ids) => { scripts.push('soltar ' + ids); }, grafico() {}, pedido() {}, olha() {} };
@@ -30,7 +36,7 @@ async function agente(reg) {
   for (let i = 0; i < 100 && !aviso; i++) await espera(10);
   assert.ok(aviso, 'o agente não terminou de abrir: ' + ditos);
   let n = 0;
-  return { scripts, ditos, ordem, pedidos, dados: path.dirname(pedidos), fim: () => fs.rmSync(tmp, { recursive: true }),
+  return { tmp, scripts, ditos, ordem, pedidos, dados: path.dirname(pedidos), fim: () => fs.rmSync(tmp, { recursive: true }),
     async pede(nome, t = '') { scripts.length = 0; fs.writeFileSync(path.join(pedidos, nome === 'acordar' ? nome : `${nome}-7-${++n}`), t); aviso(); await espera(250); } };
 }
 const on = (id, op) => ({ ['Config\\' + id]: { Ligado: '1' }, ...(op && { ['Config\\' + id + '\\Opcoes']: op }) });
@@ -71,5 +77,17 @@ test('mod desligado não roda nada; ligado depois, entra sem reabrir', async () 
   Object.assign(reg, on(DUP));
   await a.pede('acordar');
   assert.equal(a.scripts.length, 1, 'e o pedido que esperava é atendido');
+  a.fim();
+});
+
+test('mod instalado: os scripts vêm da pasta dele, e um trocado não roda', async () => {
+  const a = await agente(on(DUP), DUP);
+  await a.pede('duplicar');
+  assert.equal(a.scripts.length, 1);
+  assert.ok(a.scripts[0].includes(JSON.stringify(path.join(a.tmp, DUP, 'duplicar-sequencia.jsx'))), a.scripts[0]);
+  fs.appendFileSync(path.join(a.tmp, DUP, 'duplicar-sequencia.jsx'), ' ');
+  await a.pede('duplicar');
+  assert.deepEqual(a.scripts.filter((s) => /evalFile/.test(s)), []);
+  assert.match(a.ditos.at(-1) || '', /trocado/);
   a.fim();
 });

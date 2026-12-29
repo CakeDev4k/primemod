@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { empacotar, publica } from '../empacotar.mjs';
+import crypto from 'node:crypto';
 const M = createRequire(import.meta.url)('../js/mods.js'), Q = createRequire(import.meta.url)('../js/quedas.js');
 const pasta = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const comp = 'C:\\Program Files\\Windhawk\\Compiler';
@@ -208,4 +210,36 @@ test('queda de verdade: o Windows anota, e ela aparece com os mods ligados', asy
   assert.deepEqual([novas[0].premiere, novas[0].codigo, novas[0].culpado], ['27.0.1', 'c0000409', '']);
   assert.deepEqual(novas[0].mods.map((m) => m.id).sort(), [NOVO, TEMA], 'a Timeline leve estava no modo seguro e Duplicar, desligado');
   assert.deepEqual(sessoes(), []);
+});
+
+test('mods instalados: entram com a assinatura certa, sem nada na pasta do painel, e trocados não', async () => {
+  const k = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey, chave = publica(k), AN = 'premiere-aninhar';
+  const orig = path.join(tmp, 'orig'), pac = path.join(tmp, 'pacote'), inst = path.join(tmp, 'ThresholdMods', 'instalados'), painel = path.join(pac, 'painel', 'bin');
+  fs.mkdirSync(path.join(orig, 'mods'), { recursive: true });
+  for (const f of fs.readdirSync(path.join(pasta, 'bin', 'mods'))) fs.copyFileSync(path.join(pasta, 'bin', 'mods', f), path.join(orig, 'mods', f));
+  fs.copyFileSync(path.join(bin, 'carregar.exe'), path.join(orig, 'carregar.exe'));
+  const m = fs.readFileSync(path.join(pasta, 'bin', 'motor.dll')), i = m.indexOf(fs.readFileSync(path.join(pasta, 'chave-publica.txt'), 'utf8').trim());
+  assert.ok(i > 0); m.write(chave, i);
+  fs.writeFileSync(path.join(orig, 'motor.dll'), m); fs.writeFileSync(path.join(orig, 'motor.sha256'), createHash('sha256').update(m).digest('hex'));
+  empacotar(pac, k, { bin: orig, chave });
+  for (const id of [DUP, AN, TEMA]) { fs.mkdirSync(path.join(inst, id), { recursive: true }); for (const f of fs.readdirSync(path.join(pac, 'mods', id))) fs.copyFileSync(path.join(pac, 'mods', id, f), path.join(inst, id, f)); }
+  for (const id of [TEMA, LEVE, NOVO, AN, DUP]) grava(`Config\\${id}`, 'Ligado', '0');
+  grava('Motor', 'Pasta', painel);
+  h = spawn(exe, [], { env, stdio: ['pipe', 'pipe', 'inherit'] }); h.stdout.on('data', (d) => { saida += d; });
+  await new Promise((f) => h.stdout.once('data', f));
+  assert.equal(spawnSync(path.join(painel, 'carregar.exe'), [String(h.pid)], { env }).status, 0);
+  await ate(DUP, 'Motor', 'desligado');
+  assert.equal(le('Motor', 'Paletas'), path.join(inst, TEMA, 'paletas.js'));
+  const liga = async (r) => { grava(`Config\\${DUP}`, 'Ligado', '0'); await ate(DUP, 'Motor', 'desligado'); grava(`Config\\${DUP}`, 'Ligado', '1'); await ate(DUP, 'Motor', r); };
+  await liga('ligado');
+  assert.match((await menu(1, 4))[0], /quinto Duplicar sequ/);
+  for (const f of ['mod.dll', 'padroes', 'lacre.txt', 'lacre.assinatura']) {
+    const a = path.join(inst, DUP, f), era = fs.readFileSync(a), ruim = era.length ? Buffer.from(era) : Buffer.from('x'); ruim[ruim.length >> 1] ^= 1;
+    fs.writeFileSync(a, ruim); await liga('arquivo'); fs.unlinkSync(a); await liga('arquivo'); fs.writeFileSync(a, era);
+  }
+  // Os arquivos de outro mod, com a assinatura verdadeira dele.
+  const troca = (id) => { for (const f of ['mod.dll', 'padroes', 'lacre.txt', 'lacre.assinatura']) fs.copyFileSync(path.join(pac, 'mods', id, f), path.join(inst, DUP, f)); };
+  troca(AN); await liga('arquivo');
+  troca(DUP); await liga('ligado');
+  vivo();
 });

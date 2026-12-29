@@ -2,7 +2,7 @@
   "nome": "Aninhar como no After",
   "resumo": "A janela do Pré-compor: deixar os atributos no clipe ou mover tudo para dentro. E, no Remove Attributes, um botão que tira só o Parent",
   "autor": "Threshold Editor",
-  "versao": "0.1.0",
+  "versao": "0.1.1",
   "icone": "aninhar",
   "grupo": "edicao",
   "ordem": 60,

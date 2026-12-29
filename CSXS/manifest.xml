@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ExtensionManifest Version="7.0" ExtensionBundleId="com.threshold.modspremiere" ExtensionBundleVersion="0.2.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.threshold.modspremiere" ExtensionBundleVersion="0.3.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
-    <Extension Id="com.threshold.modspremiere.panel" Version="0.2.0" />
-    <Extension Id="com.threshold.modspremiere.vinculos" Version="0.2.0" />
-    <Extension Id="com.threshold.modspremiere.agente" Version="0.2.0" />
+    <Extension Id="com.threshold.modspremiere.panel" Version="0.3.0" />
+    <Extension Id="com.threshold.modspremiere.vinculos" Version="0.3.0" />
+    <Extension Id="com.threshold.modspremiere.agente" Version="0.3.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList><Host Name="PPRO" Version="[14.0,99.9]" /></HostList>
@@ -27,7 +27,7 @@
         <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>Mods (protótipo)</Menu>
+          <Menu>PrimeMod</Menu>
           <Geometry>
             <Size><Height>560</Height><Width>360</Width></Size>
             <MinSize><Height>260</Height><Width>280</Width></MinSize>
@@ -51,7 +51,7 @@
         <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>Mods: Parenting</Menu>
+          <Menu>PrimeMod: Parenting</Menu>
           <Geometry>
             <Size><Height>420</Height><Width>340</Width></Size>
             <MinSize><Height>240</Height><Width>260</Width></MinSize>

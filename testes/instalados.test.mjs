@@ -1,0 +1,102 @@
+// node --test testes/instalados.test.mjs     (depois de build.ps1; não usa o Premiere)
+// Pacote, lista e pasta instalada, com uma chave feita só para o teste.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { ler as doProjeto } from '../catalogo.mjs';
+import { empacotar, publica, novaChave } from '../empacotar.mjs';
+const require = createRequire(import.meta.url), I = require('../js/instalados.js');
+const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url))), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-inst-'));
+const par = () => crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey, k = par(), chave = publica(k), AN = 'premiere-aninhar', TEMA = 'premiere-pro-theme';
+
+// O bin de verdade, com a chave do teste no lugar da do projeto.
+const bin = path.join(tmp, 'bin'); fs.mkdirSync(path.join(bin, 'mods'), { recursive: true });
+for (const d of ['', 'mods']) for (const f of fs.readdirSync(path.join(raiz, 'bin', d), { withFileTypes: true })) if (f.isFile()) fs.copyFileSync(path.join(raiz, 'bin', d, f.name), path.join(bin, d, f.name));
+{
+  const b = fs.readFileSync(path.join(bin, 'motor.dll')), i = b.indexOf(fs.readFileSync(path.join(raiz, 'chave-publica.txt'), 'utf8').trim());
+  assert.ok(i > 0, 'rode build.ps1');
+  b.write(chave, i); fs.writeFileSync(path.join(bin, 'motor.dll'), b); fs.writeFileSync(path.join(bin, 'motor.sha256'), I.sha(crypto, b));
+}
+const pac = path.join(tmp, 'pacote');
+empacotar(pac, k, { bin, chave });
+test.after(() => fs.rmSync(tmp, { recursive: true }));
+
+const le = (ch = chave, pasta = path.join(pac, 'mods')) => I.ler({ fs, path, crypto, pasta, chave: ch });
+const todos = (p) => fs.readdirSync(p, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(p, path.join(f.parentPath, f.name)).replace(/\\/g, '/'));
+function com(f, muda, faz) { const era = fs.readFileSync(f); try { fs.writeFileSync(f, muda(Buffer.from(era))); faz(); } finally { fs.writeFileSync(f, era); } }
+const vira = (b) => { b[b.length >> 1] ^= 1; return b; };
+
+test('o pacote: painel sem mods nem testes, e os mods iguais aos do projeto', () => {
+  const p = todos(path.join(pac, 'painel'));
+  assert.ok(p.includes('bin/motor.dll') && p.includes('LICENCA') && p.includes('CSXS/manifest.xml'));
+  assert.deepEqual(p.filter((f) => /^(mods|testes|nativo|bin\/mods)\//.test(f) || /\.(pem|mjs|cpp)$/.test(f)), []);
+  const { mods, paletas } = le();
+  const limpo = ({ pasta, arquivos, ...m }) => m;
+  assert.deepEqual(mods.map(limpo), doProjeto().map(({ bibliotecas, ...m }) => m));
+  assert.equal(paletas.length, 15);
+  assert.throws(() => empacotar(pac, k, { bin, chave }), /vazia/);
+  assert.throws(() => empacotar(path.join(tmp, 'x'), par(), { bin, chave }), /não é a chave/);
+  for (const f of todos(pac)) assert.ok(!fs.readFileSync(path.join(pac, f)).includes(os.userInfo().username), f);
+});
+
+test('lacre, assinatura ou arquivo trocado: o mod não vale, e os outros seguem', () => {
+  const d = path.join(pac, 'mods', AN), vale = () => le().mods.find((m) => m.id === AN);
+  assert.equal(vale().nome, 'Aninhar como no After');
+  for (const f of ['lacre.txt', 'lacre.assinatura', 'mod.json']) com(path.join(d, f), vira, () => {
+    assert.deepEqual([vale().nome, vale().opcoes, vale().pasta], [AN, [], undefined], f);
+    assert.equal(le().mods.filter((m) => m.pasta).length, 6);
+  });
+  com(path.join(d, 'agente.js'), vira, () => assert.throws(() => I.arquivo({ fs, path, crypto }, vale(), 'agente.js'), /trocado/));
+  const m = vale();
+  assert.throws(() => I.arquivo({ fs, path, crypto }, m, 'lacre.txt'), /trocado/, 'arquivo fora do lacre');
+  assert.throws(() => I.arquivo({ fs, path, crypto }, m, 'constructor'));
+  // Um lacre verdadeiro na pasta de outro mod.
+  const o = path.join(tmp, 'troca', TEMA); fs.mkdirSync(o, { recursive: true });
+  for (const f of fs.readdirSync(d)) fs.copyFileSync(path.join(d, f), path.join(o, f));
+  assert.equal(le(chave, path.dirname(o)).mods[0].pasta, undefined);
+  for (const ch of ['0'.repeat(128), '', publica(par())]) assert.ok(le(ch).mods.every((x) => !x.pasta), 'sem a chave certa, nada entra');
+});
+
+test('lista: trocada, sem assinatura ou antiga não vale', () => {
+  const t = fs.readFileSync(path.join(pac, 'lista.json')), s = fs.readFileSync(path.join(pac, 'lista.assinatura')), l = I.lerLista(crypto, chave, t, s, 0);
+  assert.equal(l.mods.length, 7);
+  for (const m of l.mods) assert.equal(I.sha(crypto, fs.readFileSync(path.join(pac, 'mods', m.id, 'lacre.txt'))), m.lacre);
+  for (const [f, h] of Object.entries(l.painel.arquivos)) assert.equal(I.sha(crypto, fs.readFileSync(path.join(pac, 'painel', f))), h);
+  assert.deepEqual(Object.keys(l.painel.arquivos).sort(), todos(path.join(pac, 'painel')).sort());
+  assert.ok(I.lerLista(crypto, chave, t, s, l.numero));
+  for (const r of [[vira(Buffer.from(t)), s, 0], [t, vira(Buffer.from(s)), 0], [t, Buffer.alloc(64), 0], [t, Buffer.alloc(0), 0], [t, s, l.numero + 1]]) assert.equal(I.lerLista(crypto, chave, ...r), null);
+  // Assinado de verdade, mas é outra coisa.
+  const d = path.join(pac, 'mods', AN);
+  assert.throws(() => { const r = I.lerLista(crypto, chave, fs.readFileSync(path.join(d, 'lacre.txt')), fs.readFileSync(path.join(d, 'lacre.assinatura')), 0); if (!r) throw new Error('nada'); });
+});
+
+test('chave nova: com senha, fora do projeto e nunca por cima', () => {
+  const r = path.join(tmp, 'projeto'), f = path.join(tmp, 'chave.pem'), senha = 'uma senha de teste'; fs.mkdirSync(r);
+  assert.throws(() => novaChave(path.join(r, 'x.pem'), senha, r), /dentro do projeto/);
+  assert.throws(() => novaChave(f, 'curta', r), /12/);
+  novaChave(f, senha, r);
+  assert.match(fs.readFileSync(f, 'utf8'), /ENCRYPTED/);
+  assert.equal(fs.readFileSync(path.join(r, 'chave-publica.txt'), 'utf8').trim(), publica(crypto.createPrivateKey({ key: fs.readFileSync(f), passphrase: senha })));
+  assert.throws(() => novaChave(f, senha, r), /EEXIST/);
+});
+
+test('no painel: sem bin/mods, o catálogo e as cores vêm dos instalados', () => {
+  const dados = path.join(tmp, 'dados'), inst = path.join(dados, 'ThresholdMods', 'instalados'); fs.mkdirSync(inst, { recursive: true });
+  for (const id of [AN, TEMA]) { fs.mkdirSync(path.join(inst, id)); for (const f of fs.readdirSync(path.join(pac, 'mods', id))) fs.copyFileSync(path.join(pac, 'mods', id, f), path.join(inst, id, f)); }
+  const abre = (antes) => {
+    const w = { console, Buffer, process: { env: { LOCALAPPDATA: dados } }, require, __adobe_cep__: { getSystemPath: () => 'file:///' + encodeURI(path.join(pac, 'painel').replace(/\\/g, '/')) }, ...antes }; w.window = w;
+    vm.createContext(w);
+    for (const f of ['instalados.js', 'mods.js']) vm.runInContext(fs.readFileSync(path.join(pac, 'painel', 'js', f), 'utf8'), w);
+    return w;
+  };
+  const w = abre({});
+  assert.deepEqual([...w.Mods.CATALOGO].map((m) => m.nome), ['Tema', 'Aninhar como no After']); assert.equal(w.PALETAS.length, 15);
+  const d = abre({ CATALOGO: [{ id: AN, nome: 'o daqui', premiere: {}, opcoes: [] }] });
+  assert.deepEqual([...d.Mods.CATALOGO].map((m) => m.nome), ['o daqui', 'Tema'], 'quem desenvolve vê o que montou');
+});

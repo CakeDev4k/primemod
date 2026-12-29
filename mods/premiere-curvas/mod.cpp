@@ -2450,7 +2450,7 @@ std::wstring destaqueDoTema() {
     if (p == L"custom") return lerDe(op, L"customTheme.highlight");
     if (p.empty()) p = L"onyx";
     std::string t, id = "\"id\":\"" + std::string(p.begin(), p.end()) + "\"", h = "\"highlight\":\"";
-    HANDLE f = CreateFileW((lerDe(L"Motor", L"Pasta") + L"\\mods\\paletas.js").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    HANDLE f = CreateFileW(lerDe(L"Motor", L"Paletas").c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return L"";
     t.resize(65536);
     DWORD n = 0;

@@ -22,7 +22,7 @@ um mod novo não mexe em mais nada do projeto.
 |---|---|
 | `nome`, `resumo`, `autor` | Aparecem no painel. Uma linha cada |
 | `versao` | Como `0.1.0`. Suba a cada mudança |
-| `licenca` | Opcional, como `MIT` |
+| `licenca` | Opcional. Sem ela, vale a MIT de `mods/LICENCA` |
 | `premiere` | Em que versões você testou: `{ "de": "27.0", "ate": "27.0" }`. `27.0` inclui 27.0.1. Fora delas o mod não entra, e o painel oferece "Usar assim mesmo". Com `"firme": true` não oferece: use se o mod depende de endereços internos. `{}` é para quem não depende da versão |
 | `bibliotecas` | As do Windows que o código usa, sem o `-l`: `["gdi32"]` |
 | `icone`, `grupo` | Opcionais. O ícone é um nome de `js/icones.js`; o grupo é `aparencia`, `edicao`, `desempenho` ou `outros` |

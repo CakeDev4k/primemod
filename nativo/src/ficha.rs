@@ -1,5 +1,6 @@
 //! O que se confere antes de pôr um mod no Premiere: a versão e o próprio arquivo.
 //! `<id>.ficha` é gravada pela montagem ao lado da DLL.
+use std::collections::BTreeMap;
 use std::path::Path;
 use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
 use windows_sys::Win32::Storage::FileSystem::*;
@@ -11,7 +12,7 @@ pub fn sha256(b: &[u8]) -> Option<String> {
 }
 
 #[derive(Default, Debug)]
-pub struct Ficha { pub versao: String, pub sha256: String, de: Vec<u32>, ate: Vec<u32>, pub firme: bool }
+pub struct Ficha { pub id: String, pub arquivos: BTreeMap<String, String>, pub versao: String, pub sha256: String, de: Vec<u32>, ate: Vec<u32>, pub firme: bool }
 
 fn partes(v: &str) -> Option<Vec<u32>> { v.split('.').map(|p| p.trim().parse().ok()).collect() }
 
@@ -21,12 +22,13 @@ impl Ficha {
         let mut f = Ficha::default();
         for (n, v) in t.lines().filter_map(|l| l.split_once('=')) {
             match n {
+                "id" => f.id = v.into(),
                 "versao" => f.versao = v.into(),
                 "sha256" => f.sha256 = v.into(),
                 "de" => f.de = partes(v)?,
                 "ate" => f.ate = partes(v)?,
                 "firme" => f.firme = v == "1",
-                _ => {}
+                _ => if let Some(a) = n.strip_prefix("arquivo:") { f.arquivos.insert(a.into(), v.into()); }
             }
         }
         (f.sha256.len() == 64).then_some(f)

@@ -177,7 +177,7 @@ void lerCores(HWND dela) {
     std::wstring p = reg(op, L"palette");
     std::string t;
     size_t i = std::string::npos;
-    if (tema && p != L"custom" && ler(reg(r + L"Motor", L"Pasta") + L"\\mods\\paletas.js", t)) i = t.find("\"id\":\"" + (p.empty() ? "onyx" : estreito(p)) + "\"");
+    if (tema && p != L"custom" && ler(reg(r + L"Motor", L"Paletas"), t)) i = t.find("\"id\":\"" + (p.empty() ? "onyx" : estreito(p)) + "\"");
     auto pega = [&](const char* nome, COLORREF& c) {
         std::wstring v;
         if (p == L"custom") v = reg(op, (L"customTheme." + largo(nome)).c_str());

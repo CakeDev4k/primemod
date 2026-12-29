@@ -55,7 +55,7 @@
   function lista() {
     const c = $('#corpo'), onde = c.scrollTop;
     c.textContent = '';
-    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = true; $('#premiere').hidden = false;
+    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = true; $('#premiere').hidden = false;
     for (const [g, nome, icone] of Icones.GRUPOS) {
       const daqui = mods.map((m) => Object.assign({}, daLista(m.id), m)).filter((m) => Icones.doMod(m).grupo === g), paineis = Mods.PAINEIS.filter((p) => Icones.doMod(p).grupo === g);
       if (!daqui.length && !paineis.length) continue;
@@ -82,7 +82,7 @@
   function quedas() {
     const c = $('#corpo'), qs = Sistema.quedas(), h = el('h3', '', 'Quedas do Premiere');
     c.textContent = '';
-    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
     h.append(dica('Estar ligado não quer dizer que causou. Se os mesmos mods aparecem sempre, desligue um de cada vez'));
     c.append(h);
     if (!qs.length) c.append(el('p', 'vazio', 'Nenhuma queda anotada'));
@@ -118,7 +118,7 @@
   function opcoes(id) {
     const m = mod(id), cat = daLista(id), c = $('#corpo'), onde = c.scrollTop;
     c.textContent = '';
-    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
     const capa = el('section', 'capa'), t = el('div', 'topo'), x = el('div', 'cresce');
     x.append(el('b', '', m.nome), el('small', '', m.ligado ? 'Ligado' : 'Desligado'));
     t.append(quadro(Object.assign({}, cat, m), m.ligado, 'grande'), x, interruptor(m.nome, m.ligado, (v) => alternar(m, v)));
@@ -267,7 +267,7 @@
   addEventListener('focus', () => { if (!ocupado) ler(); });
   $('#premiere').textContent = versao ? 'Premiere ' + versao : '';
   (async () => {
-    if (!Mods.CATALOGO.length) return recado('Faltam os mods nesta pasta. Rode build.ps1', 'ruim');
+    if (!Mods.CATALOGO.length) { desenhar(); return recado('Nenhum mod instalado'); }
     await Sistema.primeiraVez(await Sistema.ler());
     await ler();
     if (mods.some((m) => m.ligado)) await entrar();

@@ -5,10 +5,10 @@
 O Parenting (`js/vinculo.js`, `js/parenting.js`, a parte `par…` de `jsx/host.jsx`,
 `uxp/parenting/main.js`, `instalar-gravador.ps1` e `testes/parenting-falso.js`) é baseado no
 Parent link da Sinuosa 0.3.0 e foi modificado. Licença Apache 2.0, em
-`uxp/parenting/LICENSE-APACHE.txt`. Aviso original:
+`uxp/parenting/LICENSE-APACHE.txt`.
 
 A disposição da tela de Curvas, a linha Parent e o laço (`mods/premiere-curvas/mod.cpp` e
-`js/seguidor.js`) também seguem os dela.
+`js/seguidor.js`) também seguem os dela. Aviso original:
 
 > Sinuosa
 > Copyright 2026 Felix (FelyxArk)

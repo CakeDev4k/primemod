@@ -13,6 +13,8 @@
 
   const raiz = decodeURIComponent(Base.cep.getSystemPath('extension').replace(/^file:\/\/\/?/, '')), dados = path.dirname(pedidos);
   const escapado = (v) => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
+  // Mod instalado: cada arquivo é conferido na hora de usar. Na pasta do painel só há mods de quem desenvolve.
+  const onde = (m, arquivo) => { if (!m.pasta) return path.join(raiz, 'mods', m.id, arquivo); Instalados.arquivo(Instalados.ferramentas, m, arquivo); return path.join(m.pasta, arquivo); };
   // O que cada mod recebe em Agente.mod(id, (A) => ...). Descrito em mods/LEIA.md.
   const kit = (m) => ({
     pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo,
@@ -20,7 +22,7 @@
     // Por outro nome e trocado no fim: quem lê nunca pega metade.
     escrever: (nome, texto) => { const f = path.join(dados, nome); fs.writeFileSync(f + '.novo', texto); fs.renameSync(f + '.novo', f); },
     // Um .jsx da pasta do mod, que cria $.<objeto>. Entra no primeiro uso; com sempre, a cada uso.
-    script: (arquivo, objeto, sempre) => (nome, d) => new Promise((ok, ruim) => Base.cep.evalScript((sempre ? '' : '$.' + objeto + ' || ') + '$.evalFile(' + escapado(path.join(raiz, 'mods', m.id, arquivo)) + '); $.' + objeto + '.' + nome + '(' + escapado(d || {}) + ')', (r) => {
+    script: (arquivo, objeto, sempre) => (nome, d) => new Promise((ok, ruim) => Base.cep.evalScript((sempre ? '' : '$.' + objeto + ' || ') + '$.evalFile(' + escapado(onde(m, arquivo)) + '); $.' + objeto + '.' + nome + '(' + escapado(d || {}) + ')', (r) => {
       let v;
       try { v = JSON.parse(r); } catch (e) { return ruim(new Error('O Premiere não respondeu')); }
       if (v.ok) ok(v); else ruim(new Error(v.erro));
@@ -29,7 +31,8 @@
   const mods = window.Agente = AgenteMods.criar({
     catalogo: Mods.CATALOGO, kit, avisa: (t) => console.log(t),
     carregar: (id, arquivo) => new Promise((ok, ruim) => {
-      const s = document.createElement('script');
+      const s = document.createElement('script'), m = Mods.CATALOGO.find((c) => c.id === id);
+      if (m.pasta) { s.textContent = Instalados.arquivo(Instalados.ferramentas, m, arquivo).toString('utf8'); document.body.append(s); return ok(); }
       s.src = './mods/' + id + '/' + arquivo; s.onload = ok; s.onerror = () => ruim(new Error('não abriu ' + arquivo));
       document.body.append(s);
     }),

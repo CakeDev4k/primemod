@@ -1,4 +1,4 @@
-# Mods (protótipo)
+# PrimeMod (protótipo)
 
 Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de curvas no Effect Controls, e parenting.
 **Não precisa do Windhawk.** O Parenting precisa do gravador (veja abaixo).
@@ -24,8 +24,13 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 - Modo seguro: Premiere fechado até 20 s depois de um mod entrar, ou caído dentro da DLL dele = esse mod
   espera um "Religar".
 - Versão: fora das que o `mod.json` diz testadas, o mod não entra. "Usar assim mesmo" vale só para aquela versão.
-- Arquivo: `bin/mods/<id>.ficha` leva o SHA-256 da DLL, e `bin/motor.sha256` o do motor. Diferente = não entra. Pega
-  arquivo incompleto ou misturado; não prova quem fez, porque a ficha viaja junto. Isso fica para o instalador.
+- Arquivo: `bin/mods/<id>.ficha` leva o SHA-256 da DLL, e `bin/motor.sha256` o do motor. Diferente = não entra.
+- Onde ficam os mods: os **montados aqui**, em `bin/mods`, valem sem assinatura e só existem no PC de quem desenvolve. Os
+  **instalados** ficam um por pasta em `%LOCALAPPDATA%\ThresholdMods\instalados`, porque uma extensão assinada com um arquivo a mais
+  não abre. Se o mesmo mod está nos dois, vale o montado aqui.
+- Mod instalado: `lacre.txt` tem o SHA-256 de cada arquivo e `lacre.assinatura` prova quem publicou (ECDSA P-256, chave em
+  `chave-publica.txt`). O motor (`lacre.rs`) e o painel (`js/instalados.js`) conferem cada um por si. Protege contra download e
+  servidor trocados; não contra um programa que já roda na conta da pessoa, que poderia trocar o painel inteiro.
 - Quedas: o motor anota os mods ligados em `%LOCALAPPDATA%\ThresholdMods\sessoes`, e na abertura seguinte `js/quedas.js` cruza
   com o registro de erros do Windows. As últimas 20 ficam no painel. Premiere travado e encerrado à força não é contado.
 - Mesmo mod ainda ligado no Windhawk: o motor não carrega em dobro, e o painel
@@ -110,7 +115,17 @@ Cada mod é uma pasta em `mods`, com código, descrição, opções, versões ac
 no Windhawk como estão. O gráfico de Curvas e o Parenting ainda têm partes na base (`js/`, `jsx/host.jsx`, `uxp/`), porque um usa
 o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte.
 
-Licenças de terceiros: `AVISOS.md`.
+## Preparar uma versão
+
+`node empacotar.mjs <pasta vazia> <chave.pem>` junta `painel/`, `mods/<id>/` e `lista.json`, assinados. Não publica nada. A lista leva um
+número que só cresce: uma mais antiga que a última vista não vale. `chave-publica.txt` só com zeros quer dizer que ainda não há chave,
+e nenhum mod instalado entra. Para criar, num terminal: `node empacotar.mjs --nova-chave <arquivo fora do projeto>` e depois `build.ps1`.
+**Perder a chave ou a senha é não poder mais atualizar quem já instalou:** guarde uma cópia fora do PC.
+
+## Licença
+
+Motor, painel e o resto: GPLv3 (`LICENCA`). Mods e `nativo/compat`, que entra dentro deles: MIT (`mods/LICENCA`), salvo se o `mod.json`
+disser outra. A parte vinda da Sinuosa continua Apache 2.0. Licenças de terceiros: `AVISOS.md`.
 
 ## Camada de ajuste no Parent (29/12)
 

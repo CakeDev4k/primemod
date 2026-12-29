@@ -70,7 +70,7 @@ int wmain(int, wchar_t** v) {
     auto poe = [](const wchar_t* c, const wchar_t* n, const wchar_t* t) { RegSetKeyValueW(HKEY_CURRENT_USER, (std::wstring(TH_RAIZ) + c).c_str(), n, REG_SZ, t, (DWORD)(wcslen(t) + 1) * 2); };
     const wchar_t *tema = L"Config\\premiere-pro-theme", *op = L"Config\\premiere-pro-theme\\Opcoes";
     x = nova(L"Nested Sequence Name"); CONFERE(g_fundo == RGB(17, 25, 8) && g_destaque == RGB(20, 115, 230)); DestroyWindow(x); bombear(60);
-    poe(L"Motor", L"Pasta", v[2]); poe(tema, L"Ligado", L"1");
+    poe(L"Motor", L"Paletas", (std::wstring(v[2]) + L"\\mods\\paletas.js").c_str()); poe(tema, L"Ligado", L"1");
     struct { const wchar_t* id; COLORREF f, l, d; } ps[] = {{L"onyx", RGB(9, 9, 9), RGB(230, 230, 230), RGB(20, 115, 230)}, {L"violet", RGB(18, 8, 39), RGB(226, 212, 250), RGB(109, 40, 217)}, {L"miku", RGB(10, 25, 32), RGB(221, 251, 255), RGB(99, 243, 238)}, {L"custom", RGB(12, 19, 5), RGB(233, 247, 192), RGB(255, 0, 185)}};
     poe(op, L"customTheme.panel", L"#0C1305"); poe(op, L"customTheme.base", L"#060A02"); poe(op, L"customTheme.text", L"#E9F7C0"); poe(op, L"customTheme.highlight", L"#FF00B9");
     for (auto& p : ps) { poe(op, L"palette", p.id); x = nova(L"Nested Sequence Name"); responde("Nested Sequence 672\tolho.png\t"); CONFERE(g_fundo == p.f && g_letra == p.l && g_destaque == p.d); foto(d + L"\\tema-" + p.id + L".bmp"); DestroyWindow(x); bombear(60); }

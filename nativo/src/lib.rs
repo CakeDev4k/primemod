@@ -3,6 +3,7 @@
 pub mod alcas;
 pub mod ficha;
 pub mod gancho;
+pub mod lacre;
 pub mod registro;
 pub mod sessao;
 
@@ -98,9 +99,23 @@ type Fn0 = unsafe extern "C" fn();
 type FnInit = unsafe extern "C" fn() -> i32;
 
 /// O que não muda enquanto este Premiere está aberto.
-struct Aqui { mods: PathBuf, versao: [u32; 3], sessao: Sessao }
+struct Aqui { versao: [u32; 3], sessao: Sessao }
 
-struct Mod { id: String, dono: usize, base: isize, desistiu: bool, queria: bool, motivo: &'static str, prova: Option<std::time::Instant> }
+/// De onde o mod vem. No painel: o que acabou de ser montado aqui, só para quem desenvolve. Instalado: com assinatura.
+enum Onde { Painel(PathBuf), Instalado(PathBuf) }
+
+impl Onde {
+    fn ficha(&self, id: &str) -> Option<Ficha> { match self { Onde::Painel(p) => Ficha::ler(p, id), Onde::Instalado(p) => lacre::ler(p, id) } }
+    fn dll(&self, id: &str) -> Option<Vec<u8>> { std::fs::read(match self { Onde::Painel(p) => p.join(format!("{id}.dll")), Onde::Instalado(p) => p.join("mod.dll") }).ok() }
+    fn padroes(&self, id: &str, f: &Ficha) -> Option<String> {
+        match self {
+            Onde::Painel(p) => Some(std::fs::read_to_string(p.join(format!("{id}.padroes"))).unwrap_or_default()),
+            Onde::Instalado(p) => String::from_utf8(lacre::arquivo(p, f, "padroes")?).ok(),
+        }
+    }
+}
+
+struct Mod { id: String, onde: Onde, padroes: String, dono: usize, base: isize, desistiu: bool, queria: bool, motivo: &'static str, prova: Option<std::time::Instant> }
 
 unsafe fn funcao(base: isize, nome: &str) -> Option<unsafe extern "system" fn() -> isize> {
     let n = format!("{nome}\0");
@@ -125,8 +140,7 @@ unsafe fn pelo_windhawk(id: &str) -> bool {
     achou
 }
 
-fn ler_opcoes(mods: &std::path::Path, id: &str) -> BTreeMap<String, String> {
-    let padroes = std::fs::read_to_string(mods.join(format!("{id}.padroes"))).unwrap_or_default();
+fn ler_opcoes(padroes: &str, id: &str) -> BTreeMap<String, String> {
     let chave = format!("{RAIZ}\\Config\\{id}\\Opcoes");
     padroes.lines().filter_map(|l| l.split_once('='))
         .map(|(n, v)| (n.to_string(), ler(&chave, n).unwrap_or_else(|| v.to_string()))).collect()
@@ -134,17 +148,18 @@ fn ler_opcoes(mods: &std::path::Path, id: &str) -> BTreeMap<String, String> {
 
 impl Mod {
     unsafe fn ligar(&mut self, aqui: &Aqui) -> &'static str {
-        let mods = &aqui.mods;
         if pelo_windhawk(&self.id) { return "windhawk"; }
-        let Some(ficha) = Ficha::ler(mods, &self.id) else { return "arquivo" };
+        let Some(ficha) = self.onde.ficha(&self.id) else { return "arquivo" };
         if !ficha.aceita(aqui.versao) {
             if ficha.firme { return "versao"; }
             // A pessoa pode insistir, e vale só para esta versão do Premiere.
             if ler(&format!("{RAIZ}\\Config\\{}", self.id), "Mesmo") != Some(ficha::escrita(aqui.versao)) { return "testar"; }
         }
         // Conferido na memória e gravado dela: o que entra é exatamente o que foi conferido.
-        let Ok(dll) = std::fs::read(mods.join(format!("{}.dll", self.id))) else { return "arquivo" };
+        let Some(dll) = self.onde.dll(&self.id) else { return "arquivo" };
         if ficha::sha256(&dll).as_deref() != Some(&ficha.sha256) { return "arquivo"; }
+        let Some(padroes) = self.onde.padroes(&self.id, &ficha) else { return "arquivo" };
+        self.padroes = padroes;
         self.desistiu = true;
         // Uma cópia nova a cada vez: o mod espera a memória dele zerada, e o
         // arquivo de origem fica livre para ser atualizado.
@@ -157,7 +172,7 @@ impl Mod {
         let base = LoadLibraryW(w(&copia.to_string_lossy()).as_ptr()) as isize;
         if base == 0 { anotar(&format!("{}: LoadLibrary {}", self.id, GetLastError())); return "erro"; }
         let (Some(con), Some(init)) = (funcao(base, "Th_Conectar"), funcao(base, "Wh_ModInit")) else { return "erro" };
-        OPCOES.lock().unwrap_or_else(|e| e.into_inner()).insert(self.dono, ler_opcoes(mods, &self.id));
+        OPCOES.lock().unwrap_or_else(|e| e.into_inner()).insert(self.dono, ler_opcoes(&self.padroes, &self.id));
         aqui.sessao.entrou(&self.id, &ficha.versao); // antes de ele rodar: a queda pode ser já aqui
         let con: unsafe extern "C" fn(*const Api, usize) = std::mem::transmute(con);
         con(&API, self.dono);
@@ -219,7 +234,7 @@ unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) {
                 if m.motivo == "recusado" && estado(&m.id) == "versao" { m.motivo = "versao"; }
             }
         } else {
-            let novas = ler_opcoes(&aqui.mods, &m.id);
+            let novas = ler_opcoes(&m.padroes, &m.id);
             let mudou = { let mut o = OPCOES.lock().unwrap_or_else(|e| e.into_inner()); o.insert(m.dono, novas.clone()).as_ref() != Some(&novas) };
             if mudou { if let Some(f) = funcao(m.base, "Wh_ModSettingsChanged") { std::mem::transmute::<_, Fn0>(f)(); } }
         }
@@ -228,16 +243,28 @@ unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) {
     }
 }
 
+/// Os da pasta do painel vêm primeiro: quem desenvolve vê o que montou, e não o instalado.
+fn achar(painel: &std::path::Path, instalados: &std::path::Path) -> Vec<Mod> {
+    let mut lista: Vec<Mod> = vec![];
+    let mut por = |id: String, onde: Onde| {
+        let certo = id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+        if certo && !lista.iter().any(|m| m.id == id) { lista.push(Mod { id, onde, padroes: String::new(), dono: 0, base: 0, desistiu: false, queria: true, motivo: "", prova: None }); }
+    };
+    let nomes = |p: &std::path::Path| std::fs::read_dir(p).map(|d| d.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()).unwrap_or_default();
+    for n in nomes(painel) { if let Some(id) = n.strip_suffix(".dll") { por(id.into(), Onde::Painel(painel.into())); } }
+    for n in nomes(instalados) { let p = instalados.join(&n); if p.join("lacre.txt").is_file() { por(n, Onde::Instalado(p)); } }
+    lista
+}
+
 unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
     let _ = std::panic::catch_unwind(|| {
         let mods = PathBuf::from(ler(&format!("{RAIZ}\\Motor"), "Pasta").unwrap_or_default()).join("mods");
         // Sobras de outras vezes; as que ainda estão em uso o Windows não deixa apagar.
         if let Ok(d) = std::fs::read_dir(pasta_dados().join("exec")) { for f in d.flatten() { let _ = std::fs::remove_file(f.path()); } }
-        let mut lista: Vec<Mod> = std::fs::read_dir(&mods).map(|d| d.flatten().filter_map(|f| {
-            let n = f.file_name().to_string_lossy().into_owned();
-            let id = n.strip_suffix(".dll")?.to_string();
-            id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-').then(|| Mod { id, dono: 0, base: 0, desistiu: false, queria: true, motivo: "", prova: None })
-        }).collect()).unwrap_or_default();
+        let mut lista = achar(&mods, &pasta_dados().join("instalados"));
+        // Curvas e Aninhar seguem as cores do Tema, que pode estar num lugar ou no outro.
+        let cores = std::iter::once(mods.join("paletas.js")).chain(lista.iter().filter_map(|m| match &m.onde { Onde::Instalado(p) => Some(p.join("paletas.js")), _ => None })).find(|f| f.is_file());
+        gravar(&format!("{RAIZ}\\Motor"), "Paletas", &cores.unwrap_or_default().to_string_lossy());
         for m in &lista {
             // O Premiere fechou logo depois de um mod entrar, da outra vez: esse mod espera alguém religar.
             let e = estado(&m.id);
@@ -248,7 +275,7 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
         }
         let versao = ficha::versao_daqui();
         gravar(&format!("{RAIZ}\\Motor"), "Premiere", &ficha::escrita(versao));
-        let aqui = Aqui { mods, versao, sessao: Sessao::abrir(&pasta_dados(), &ficha::escrita(versao)) };
+        let aqui = Aqui { versao, sessao: Sessao::abrir(&pasta_dados(), &ficha::escrita(versao)) };
         let mut chave: HKEY = std::ptr::null_mut();
         if RegCreateKeyExW(HKEY_CURRENT_USER, w(&format!("{RAIZ}\\Config")).as_ptr(), 0, std::ptr::null(), 0, KEY_NOTIFY | KEY_READ, std::ptr::null(), &mut chave, std::ptr::null_mut()) != 0 { return; }
         let ev = CreateEventW(std::ptr::null(), 0, 0, std::ptr::null());
