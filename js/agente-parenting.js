@@ -1,0 +1,27 @@
+// A parte do Parenting no agente escondido. Vale mesmo sem nenhum mod ligado.
+'use strict';
+window.Vivo = (function () {
+  let ultima = '', paraTela = null, paraGrafico = null;
+  function avisa() {
+    if (paraTela) paraTela(seg.estado());
+    // No Premiere 2026 a linha não existe: quem grava é um plugin que só abre no 2027.
+    if (!paraGrafico || velho) return;
+    const l = seg.linha();
+    if (l !== ultima) { ultima = l; paraGrafico(l); }
+  }
+  const seg = Seguidor.criar({ host: Base.host, pede: Gravador.pede, espera: Gravador.dormir, avisa });
+  const velho = parseInt(JSON.parse(Base.cep.getHostEnvironment()).appVersion, 10) < 27;
+  paraTela = Elo.atender(async (cmd, d) => {
+    if (cmd === 'estado') { seg.preparar(); return seg.estado(); }
+    if (cmd === 'ligar') return seg.ligar(d.seq, d.filhos, d.pai);
+    if (cmd === 'soltar') return seg.soltar(d.seq, d.f);
+    throw new Error('Pedido desconhecido');
+  });
+  if (velho) seg.versaoVelha(); else { seg.preparar(); seg.viver(); }
+  return {
+    grafico(f) { ultima = ''; paraGrafico = f; if (!f) seg.pedido('PX', () => {}); },
+    pedido: (l) => seg.pedido(l, (r) => { if (paraGrafico) paraGrafico(r); }),
+    soltar: (s, f) => { if (velho) throw new Error('Precisa do Premiere 2027'); return seg.soltar(s, f); },
+    olha() { if (!velho) { seg.preparar(); seg.selecao(); } },
+  };
+})();

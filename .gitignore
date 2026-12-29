@@ -1,0 +1,10 @@
+# Montado por build.ps1
+/bin/
+nativo/target
+
+# Abridor usado só durante um teste no Premiere
+js/abrir-teste.js
+
+*.log
+*.prproj
+__pycache__/

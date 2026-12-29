@@ -1,0 +1,13 @@
+# Compila e roda testes/faixas.cpp (uma timeline de mentira fora da tela).
+param([string] $Saida = "$env:TEMP\mods-faixas")
+New-Item -ItemType Directory -Force $Saida | Out-Null
+$aqui = $PSScriptRoot
+Push-Location 'C:\Program Files\Windhawk\Compiler'
+& .\bin\clang++.exe -std=c++23 -O1 -Wall -Wno-unused-function -static -DUNICODE -D_UNICODE -DWINVER=0x0A00 -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=0x0A000008 -target x86_64-w64-mingw32 "$aqui\faixas.cpp" -o "$Saida\faixas.exe" -ld2d1 -ldwrite -lgdi32 -ladvapi32 -luser32
+Pop-Location
+if ($LASTEXITCODE) { exit 1 }
+# Uma escala por processo, lado a lado.
+$ps = '1', '1.25', '1.5', '1.75', '2' | ForEach-Object { Start-Process "$Saida\faixas.exe" $_ -NoNewWindow -PassThru -RedirectStandardOutput "$Saida\$_.txt" }
+$ps | ForEach-Object { $null = $_.Handle; $_.WaitForExit() }
+Get-Content "$Saida\*.txt"
+exit ($ps | Measure-Object ExitCode -Sum).Sum

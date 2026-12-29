@@ -1,0 +1,19 @@
+# Bancada do Parenting (Premiere de verdade)
+
+Precisa do Premiere 2027 aberto, do painel Ponte Claude e do gravador instalado. Toda chamada
+confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e não mexe em nada.
+
+- `ponte.mjs`, `base.mjs`: conversa com o Premiere e montagem da cena
+- `cena.mjs <pasta com fundo.png, pai.png e filho.png>`: cria a sequência "Parent bancada"
+- `velocidade.mjs`: tempo de ligar e refazer, por etapa
+- `estabilidade.mjs`: precisão quadro a quadro, Ctrl+Z, refazer, corte, avô, 20 edições seguidas
+- `grande.mjs 400`: peso de uma sequência cheia
+- `congelado.mjs`: fecha e reabre o projeto de uma vez, que trava o `undoStackIndex` do QE
+- `aninhar.mjs <pasta> <deixar|mover|cancelar> <trilha> <clipe[,clipe]> [abrir]`: a janela de aninhar
+  de ponta a ponta, com a imagem comparada; `abrir` troca a caixinha, que fica lembrada
+- `aninhar-desfaz.mjs marca|confere`: antes e depois do aninhar, conta os Ctrl+Z até a sequência inteira
+  voltar igual
+- `reabrir.mjs`, `agente.mjs`, `historico.mjs`, `esparso.mjs`: provas avulsas
+
+O agente aberto usa os mesmos arquivos de pedido: às vezes um cobre o outro e aparece um pico
+de uns 600 ms em `uxp ler` ou `uxp gravar`. É da bancada, não do produto.

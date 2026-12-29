@@ -1,0 +1,475 @@
+// Exercita o gráfico numa janela fora da tela, sem Premiere: desenha, arrasta,
+// aplica, fala pelo cano e desliga. Uso: grafico.exe <pasta das imagens>
+#include <windows.h>
+#include <d2d1.h>
+#include <dwrite.h>
+#include <string>
+#include <map>
+#include <vector>
+static std::map<std::wstring, std::wstring> g_op{{L"destaque", L""}, {L"travar", L"1"}};
+// O laço anda pelo mouse de verdade: aqui ele é de mentira, para não mexer no da pessoa.
+static POINT g_falsoMouse{}; static bool g_falsoBotao = false, g_falsoEsc = false; static HWND g_falsaTimeline = nullptr, g_falsoFoco = nullptr;
+static std::vector<std::pair<UINT, LPARAM>> g_cliques;
+static SHORT falsaTecla(int k) { return (k == VK_LBUTTON && g_falsoBotao) || (k == VK_ESCAPE && g_falsoEsc) ? (SHORT)0x8000 : 0; }
+static BOOL falsoCursor(POINT* p) { *p = g_falsoMouse; return TRUE; }
+static HWND falsaSob(POINT p) { RECT r; GetWindowRect(g_falsaTimeline, &r); return PtInRect(&r, p) ? g_falsaTimeline : nullptr; }
+#define GetAsyncKeyState falsaTecla
+#define GetCursorPos falsoCursor
+#define WindowFromPoint falsaSob
+#define GetFocus() g_falsoFoco
+#define TH_CHAVE L"Software\\ThresholdMods\\teste-curvas"
+// A caixa de nome não pode aparecer na tela nem tirar o foco de quem está usando o PC.
+static BOOL falsoMonitor(HMONITOR, MONITORINFO* m) { m->rcWork = {-4000, 0, -3000, 900}; return TRUE; }
+#define GetMonitorInfoW falsoMonitor
+#define SetForegroundWindow(h) TRUE
+#define SetFocus(h) (HWND)nullptr
+#define WH_MOD
+#include "../nativo/compat/windhawk_api.h"
+#include "../nativo/mods/premiere-curvas.cpp"
+
+static int g_erros = 0;
+#define CONFERE(c) do { if (!(c)) { printf("FALHOU linha %d: %s\n", __LINE__, #c); g_erros++; } } while (0)
+static void bombear(int ms) {
+    ULONGLONG f = GetTickCount64() + ms;
+    MSG m;
+    do { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); } Sleep(1); } while (GetTickCount64() < f);
+}
+static COLORREF g_canto = 0;
+static void foto(HWND h, const std::string& arq, bool pronta = false) {
+    RECT r; GetClientRect(h, &r);
+    HDC d = GetDC(nullptr), m = CreateCompatibleDC(d);
+    BITMAPINFO b{}; b.bmiHeader = {sizeof(BITMAPINFOHEADER), r.right, -r.bottom, 1, 32, BI_RGB};
+    void* px; HBITMAP bm = CreateDIBSection(d, &b, 0, &px, nullptr, 0);
+    SelectObject(m, bm);
+    // Fora da tela o Windows não desenha janela comum: ela mesma se desenha na imagem.
+    if (pronta) { PrintWindow(h, m, 0); GdiFlush(); g_canto = GetPixel(m, 3, 3); }
+    else PrintWindow(h, m, PW_CLIENTONLY | 2);
+    FILE* f = fopen(arq.c_str(), "wb");
+    BITMAPFILEHEADER fh{0x4D42, (DWORD)(54 + r.right * r.bottom * 4), 0, 0, 54};
+    fwrite(&fh, 14, 1, f); fwrite(&b.bmiHeader, 40, 1, f); fwrite(px, r.right * r.bottom * 4, 1, f); fclose(f);
+    DeleteDC(m); DeleteObject(bm); ReleaseDC(nullptr, d);
+}
+static std::string ouvir(HANDLE p, int ms = 1500) {
+    std::string s; char b[4096]; DWORD n;
+    for (ULONGLONG f = GetTickCount64() + ms; GetTickCount64() < f;) {
+        bombear(5);
+        if (PeekNamedPipe(p, nullptr, 0, nullptr, &n, nullptr) && n && ReadFile(p, b, sizeof b, &n, nullptr)) { s.append(b, n); if (s.back() == '\n') return s; }
+    }
+    return s;
+}
+// A próxima gravação, pulando leituras e mensagens ao vivo que saíram antes dela.
+static std::string gravacao(HANDLE p) {
+    std::string s;
+    for (int i = 0; i < 8; i++) { s += ouvir(p, 400); size_t g = s[0] == 'G' ? 0 : s.find("\nG"); if (g != std::string::npos) { s = s.substr(g ? g + 1 : 0); return s.substr(0, s.find('\n') + 1); } }
+    return "?\n";
+}
+static void falar(HANDLE p, const std::string& s) { DWORD n; std::string t = s + "\n.\n"; WriteFile(p, t.data(), (DWORD)t.size(), &n, nullptr); bombear(60); }
+static void mouse(UINT m, int x, int y, WPARAM w = 0) { SendMessageW(g_graf.h, m, w, MAKELPARAM(x, y)); }
+
+// Um efeito de mentira, com os campos onde o Premiere guarda os dele.
+static int alturaFalsa(void* f) { return *(int*)((char*)f + 0x80) + 1; }
+static void* g_tabela[8] = {nullptr, nullptr, nullptr, (void*)alturaFalsa};
+struct EfeitoFalso { alignas(8) char b[0x100]{}; EfeitoFalso(const char* n, int topo, int alt, int rolou = 0) { *(void**)b = g_tabela; strcpy(b + 0x50, n); *(size_t*)(b + 0x60) = strlen(n); *(size_t*)(b + 0x68) = 15; *(int*)(b + 0x70) = topo; *(int*)(b + 0x80) = alt - 1; *(int*)(b + 0x9c) = rolou; } };
+static size_t desenhoFalso(void*, void*, void*, void*) { return 7; }
+
+int main(int, char** v) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    RegDeleteKeyW(HKEY_CURRENT_USER, TH_CHAVE);
+    static const ThApi api = {
+        [](size_t, void*, void*, void**) { return 1; }, [](size_t) { return 1; },
+        [](size_t, const wchar_t* n) { return _wtoi(g_op[n].c_str()); },
+        [](size_t, const wchar_t* n) { return _wcsdup(g_op[n].c_str()); }, [](wchar_t* p) { free(p); }, [](size_t, const wchar_t*) {}};
+    g_thApi = &api;
+    WNDCLASSW c{}; c.lpfnWndProc = DefWindowProcW; c.lpszClassName = L"pai"; c.hbrBackground = CreateSolidBrush(RGB(16, 32, 40)); RegisterClassW(&c);
+    HWND pai = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"pai", L"", WS_POPUP | WS_CLIPCHILDREN, -4000, 0, 952, 904, nullptr, nullptr, nullptr, nullptr);
+    ShowWindow(pai, SW_SHOWNOACTIVATE);
+    bombear(50);
+    g_temSaida = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    g_parar = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    comecar();
+    g_aberto = g_prontas = true; g_velocidade = false; g_salvas.clear();
+    // Imita o sub-painel do Premiere: tabela, e o retângulo onde ele guarda.
+    static void* objeto[16]; static char dentro[0x600]; objeto[0] = objeto; objeto[8] = dentro;
+    auto lugar = [&](RECT r) { float f[] = {(float)r.left, (float)r.top, (float)(r.right - r.left), (float)(r.bottom - r.top)}; memcpy(dentro + 0x524, f, 16); PostMessageW(g_ctl, kDesenhou, 0, (LPARAM) new Lugar{pai, r, objeto}); bombear(80); };
+    lugar({323, 40, 928, 851});
+    CONFERE(g_graf.h && IsWindowVisible(g_graf.h) && g_bot.h);
+    g_fundo = RGB(16, 32, 40);
+    wchar_t nome[80]; swprintf(nome, 80, L"\\\\.\\pipe\\ThresholdMods-curvas-%lu", GetCurrentProcessId());
+    HANDLE p = CreateFileW(nome, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CONFERE(p != INVALID_HANDLE_VALUE);
+    CONFERE(ouvir(p) == "L\n");
+    foto(g_graf.h, std::string(v[1]) + "/vazio.bmp");
+    auto K = [](double seg, const char* val, int m, double a, double b, double c, double d, const char* txt) { char x[260]; snprintf(x, 260, "K\t%lld\t%g\t%s\t%d\t%g\t%g\t%g\t%g\t%s", (long long)std::llround(seg * kTicks), seg, val, m, a, b, c, d, txt); return std::string("\n") + x; };
+    std::string dados = "D\tn1\tClipe\t0.05\t0.7\t3600\t0\nP\tn1,1,0,M\tPosition\t1" + K(0, "0", 5, 0, .16, 0, .42, "0,0") + K(2, "0.5", 5, 0, .42, 0, .16, "0.3,0.4") +
+        "\nP\tn1,1,1,M\tScale\t0" + K(0, "50", 5, 0, .1666667, 0, .8, "50") + K(1, "150", 5, 0, .8, 0, .1666667, "150") + K(2, "100", 0, -50, .1666667, 0, .1666667, "100") +
+        "\nP\tn1,1,4,M\tRotation\t0" + K(0, "0", 4, 0, .1666667, 0, .1666667, "0") + K(2, "90", 0, 0, .1666667, 0, .1666667, "90") +
+        "\nP\tn1,2,0,S\tShadow Color\t2" + K(0, "0", 0, 0, 0, 0, 0, "ffff0000ffff8001") + K(1, "1", 0, 0, 0, 0, 0, "ffffffff00001234");
+    auto volta = [&] { ouvir(p, 250); falar(p, "R\n" + dados); selecionarNada(); g_livre = false; repintar(); bombear(30); };
+    falar(p, dados);
+    CONFERE(g_d.ps.size() == 4 && g_d.ps[1].ks.size() == 3 && g_ativas.size() == 1);
+    foto(g_graf.h, std::string(v[1]) + "/posicao.bmp");
+    auto alvo = [&](int id) { for (auto& a : g_alvos) if (a.id == id) return a.r; CONFERE(!"alvo"); return RECT{}; };
+    auto clicar = [&](int id, WPARAM w = 0) { RECT r = alvo(id); mouse(WM_LBUTTONDOWN, r.left + 8, r.top + 8, w); mouse(WM_LBUTTONUP, r.left + 8, r.top + 8); bombear(30); };
+    auto itens = [&](const std::string& s) { return partir(s.substr(0, s.size() - 1), '\t'); };
+    auto arrasta = [&](float x, float y, float dx, float dy) { mouse(WM_LBUTTONDOWN, (int)x, (int)y, MK_LBUTTON); mouse(WM_MOUSEMOVE, (int)(x + dx / 2), (int)(y + dy / 2), MK_LBUTTON); mouse(WM_MOUSEMOVE, (int)(x + dx), (int)(y + dy), MK_LBUTTON); };
+    auto solta = [&](float x, float y) { mouse(WM_LBUTTONUP, (int)x, (int)y); };
+    comando(kFicha + 1); bombear(30);
+    CONFERE(g_ativas.count("n1,1,1,M") && g_ativas.size() == 1);
+    foto(g_graf.h, std::string(v[1]) + "/escala.bmp");
+    // sem seleção, a curva pronta vale para todos os trechos: uma gravação só, com o que havia antes
+    clicar(kPreset + 7);
+    std::string s = gravacao(p);
+    auto cs = itens(s);
+    CONFERE(cs.size() == 4 && cs[0] == "G" && cs[1] == "n1,1,1,M" && partir(cs[2], '|').size() == 3 && partir(cs[3], '|').size() == 3 && cs[2] != cs[3]);
+    auto k0 = partir(partir(cs[2], '|')[0], ':');
+    CONFERE(k0.size() == 8 && k0[1] == "5" && std::fabs(numero(k0[4]) - 100 * 1.56 / .34) < .01 && std::fabs(numero(k0[5]) - .34) < 1e-6 && k0[7] == "50");
+    CONFERE(g_gravando == 1);
+    volta();
+    CONFERE(g_gravando == 0);
+    // alça: ao vivo no caminho, uma gravação no fim
+    CONFERE(oQueTem({(LONG)px(.8), (LONG)py(g_d.ps[1], 150)}).t != kAlca);
+    g_d.ps[1].ks[0].sel = true;
+    Bez z = bez(g_d.ps[1], 0);
+    float x = px(z.t[1]), y = py(g_d.ps[1], z.v[1]);
+    arrasta(x, y, 40, -60);
+    CONFERE(g_arr.g == kPuxaAlca && g_arr.k == 0);
+    s = ouvir(p);
+    CONFERE(s[0] == 'V');
+    solta(x + 40, y - 60);
+    s = gravacao(p);
+    CONFERE(s[0] == 'G' && itens(s).size() == 4 && itens(s)[2] != itens(s)[3]);
+    volta();
+    // a alça do meio leva a do outro lado junto, porque as duas estão alinhadas
+    g_d.ps[1].ks[1].sel = true; z = bez(g_d.ps[1], 0); x = px(z.t[2]); y = py(g_d.ps[1], z.v[2]);
+    arrasta(x, y, 0, 50);
+    CONFERE(g_arr.g == kPuxaAlca && g_arr.k == 1 && g_d.ps[1].ks[1].a[0] != 0 && g_d.ps[1].ks[1].a[0] == g_d.ps[1].ks[1].a[2]);
+    // perto da horizontal gruda; perder o mouse desfaz
+    mouse(WM_MOUSEMOVE, (int)x + 20, (int)py(g_d.ps[1], g_d.ps[1].ks[1].v) + 3, MK_LBUTTON);
+    CONFERE(g_d.ps[1].ks[1].a[0] == 0);
+    mouse(WM_MOUSEMOVE, (int)x, (int)y + 50, MK_LBUTTON);
+    SendMessageW(g_graf.h, WM_CAPTURECHANGED, 0, 0);
+    CONFERE(g_arr.g == kParado && g_d.ps[1].ks[1].a[0] == 0);
+    ReleaseCapture();
+    volta();
+    // mover um keyframe: quadro certo, valor junto, origem guardada
+    x = px(1); y = py(g_d.ps[1], 150);
+    arrasta(x, y, px(1.52) - px(1), 40);
+    foto(g_graf.h, std::string(v[1]) + "/mover.bmp");
+    solta(px(1.52), y + 40);
+    s = gravacao(p);
+    auto m1 = partir(partir(itens(s)[2], '|')[1], ':');
+    CONFERE(s[0] == 'G' && std::llabs(atoll(m1[0].c_str()) - std::llround(1.5 * kTicks)) < 2 && atoll(m1[6].c_str()) == std::llround(kTicks) && numero(m1[7]) < 150 && numero(m1[7]) > 80);
+    volta();
+    // laço pega os três; a caixa escala em volta do lado oposto
+    arrasta((float)g_rArea.left + 2, (float)g_rArea.top + 2, (float)(g_rArea.right - 4), (float)(g_rArea.bottom - g_rArea.top - 4));
+    CONFERE(g_arr.g == kLaco);
+    foto(g_graf.h, std::string(v[1]) + "/laco.bmp");
+    solta((float)g_rArea.right - 2, (float)g_rArea.bottom - 2);
+    CONFERE(selecionados() == 3);
+    D2D1_RECT_F cx;
+    CONFERE(caixa(cx));
+    foto(g_graf.h, std::string(v[1]) + "/caixa.bmp");
+    auto q = canto(cx, 3);
+    arrasta(q.x, q.y, px(0) - px(1), 0);
+    CONFERE(g_arr.g == kEscala);
+    solta(q.x + px(0) - px(1), q.y);
+    CONFERE(std::fabs(g_d.ps[1].ks[1].t - .5) < .03 && std::fabs(g_d.ps[1].ks[2].t - 1) < .03 && g_d.ps[1].ks[2].v == 100 && g_d.ps[1].ks[0].t == 0);
+    volta();
+    for (auto& k : g_d.ps[1].ks) k.sel = true;
+    CONFERE(caixa(cx)); q = canto(cx, 1);
+    arrasta(q.x, q.y, 0, (py(g_d.ps[1], 50) - py(g_d.ps[1], 150)) / 2);
+    solta(q.x, q.y + (py(g_d.ps[1], 50) - py(g_d.ps[1], 150)) / 2);
+    CONFERE(std::fabs(g_d.ps[1].ks[1].v - 100) < 2 && std::fabs(g_d.ps[1].ks[2].v - 75) < 2 && g_d.ps[1].ks[0].v == 50 && g_d.ps[1].ks[1].t == 1);
+    volta();
+    // na velocidade a caixa envolve a curva e só mexe no tempo; o valor não muda
+    g_velocidade = true; for (auto& k : g_d.ps[1].ks) k.sel = true; enquadrar(false); bombear(60);
+    CONFERE(caixa(cx) && cx.bottom - cx.top > 100); foto(g_graf.h, std::string(v[1]) + "/caixa-velocidade.bmp");
+    q = canto(cx, 1); CONFERE(oQueTem({(LONG)q.x, (LONG)q.y}).t != kAlcaCaixa);
+    q = canto(cx, 3); arrasta(q.x, q.y, px(0) - px(1), 0); CONFERE(g_arr.g == kEscala); solta(q.x + px(0) - px(1), q.y);
+    CONFERE(std::fabs(g_d.ps[1].ks[1].t - .5) < .03 && std::fabs(g_d.ps[1].ks[2].t - 1) < .03 && g_d.ps[1].ks[0].v == 50 && g_d.ps[1].ks[1].v == 150 && g_d.ps[1].ks[2].v == 100);
+    gravacao(p); g_velocidade = false; volta(); bombear(60);
+    // keyframe novo sem mudar o desenho
+    double v3 = valorEm(g_d.ps[1], .3), v7 = valorEm(g_d.ps[1], .7);
+    criar(1, .5);
+    CONFERE(g_d.ps[1].ks.size() == 4 && std::fabs(valorEm(g_d.ps[1], .3) - v3) < 1e-6 && std::fabs(valorEm(g_d.ps[1], .7) - v7) < 1e-6 && g_d.ps[1].ks[1].sel);
+    CONFERE(partir(itens(gravacao(p))[2], '|').size() == 4);
+    volta();
+    // tipos, copiar, colar, inverter, apagar
+    g_d.ps[1].ks[1].sel = true; comando(kEntrada);
+    CONFERE(g_d.ps[1].ks[1].a[0] == 0 && std::fabs(g_d.ps[1].ks[1].a[1] - 1. / 3) < 1e-9 && std::fabs(g_d.ps[1].ks[1].a[3] - .1666667) < 1e-6);
+    volta();
+    comando(kFerReta); CONFERE(g_d.ps[1].ks[0].modo == kReta && g_d.ps[1].ks[1].modo == kReta); volta();
+    comando(kFerParada); CONFERE(g_d.ps[1].ks[0].modo == kParada); volta();
+    for (auto& k : g_d.ps[1].ks) k.sel = true;
+    comando(kEspelhar);
+    CONFERE(g_d.ps[1].ks[0].v == 100 && g_d.ps[1].ks[2].v == 50 && g_d.ps[1].ks[1].t == 1 && std::fabs(g_d.ps[1].ks[2].a[1] - .8) < 1e-6);
+    volta();
+    g_d.ps[1].ks[0].sel = g_d.ps[1].ks[1].sel = true; comando(kCopiar); g_d.agulha = 3; comando(kColar);
+    CONFERE(g_d.ps[1].ks.size() == 5 && std::fabs(g_d.ps[1].ks[3].t - 3) < 1e-6 && std::fabs(g_d.ps[1].ks[4].t - 4) < 1e-6 && g_d.ps[1].ks[4].v == 150);
+    volta();
+    g_d.ps[1].ks[2].sel = true; comando(kApagar); CONFERE(g_d.ps[1].ks.size() == 2); volta();
+    g_d.ps[1].ks[0].sel = g_d.ps[1].ks[1].sel = true; comando(kApagar); CONFERE(g_d.ps.size() == 3 && g_erro.empty() && !g_ativas.empty()); volta();
+    // todos: a lista nova vai vazia, com a antiga do lado; os outros continuam no gráfico
+    comando(kFicha + 1); while (!ouvir(p, 150).empty()) {} { std::string id = g_d.ps[1].id, veio; for (auto& k : g_d.ps[1].ks) k.sel = true; comando(kApagar); veio = gravacao(p); CONFERE(g_d.ps.size() == 3); CONFERE(veio.find("G\t" + id + "\t\t") == 0); bombear(60); } volta(); comando(kFicha + 1);
+    // cor não suaviza, mas se move; ponto não anda para trás; parada não tem alça
+    comando(kFicha + 3); bombear(30); clicar(kPreset); CONFERE(!g_erro.empty() && ouvir(p, 200).find('G') == std::string::npos);
+    x = px(1); y = py(g_d.ps[3], 1); arrasta(x, y, px(1.5) - x, 30); solta(px(1.5), y + 30);
+    CONFERE(std::fabs(g_d.ps[3].ks[1].t - 1.5) < 1e-6 && g_d.ps[3].ks[1].txt == "ffffffff00001234"); volta();
+    comando(kFicha); bombear(30); clicar(kPreset + 7);
+    CONFERE(g_d.ps[0].ks[0].a[2] * .34 * 2 <= .5 + 1e-9); volta();
+    comando(kFicha + 2); D2D1_POINT_2F al; g_d.ps[2].ks[0].sel = true; CONFERE(!lugarAlca(g_d.ps[2], 0, 1, al));
+    // várias juntas, cada uma na sua altura
+    selecao(0, true); selecao(1, true); CONFERE(g_ativas.size() == 3); bombear(30); clicar(kNome + 1); CONFERE(principal() == 1); g_d.ps[1].ks[0].sel = g_d.ps[1].ks[1].sel = true; repintar(); bombear(20);
+    foto(g_graf.h, std::string(v[1]) + "/varias.bmp");
+    comando(kFicha + 1); bombear(30);
+    // velocidade: a alça muda só a velocidade daquele lado; arrastar o keyframe não muda o valor
+    volta(); clicar(kVelocidade); CONFERE(g_velocidade);
+    g_d.ps[1].ks[1].sel = true; repintar(); bombear(30);
+    CONFERE(lugarAlca(g_d.ps[1], 1, 1, al));
+    CONFERE(std::fabs(al.y - py(g_d.ps[1], g_d.ps[1].ks[1].a[2])) < .01);
+    foto(g_graf.h, std::string(v[1]) + "/velocidade.bmp");
+    D2D1_POINT_2F ae; CONFERE(lugarAlca(g_d.ps[1], 1, 0, ae));
+    { double quer = doN(g_d.ps[1], ny((int)ae.y - 60));
+      arrasta(ae.x, ae.y, 0, -60); CONFERE(g_arr.g == kPuxaAlca && g_arr.lado == 0); mouse(WM_MOUSEMOVE, (int)ae.x, (int)ae.y - 60, MK_LBUTTON);
+      CONFERE(std::fabs(g_d.ps[1].ks[1].a[0] - quer) < 1e-6 * (1 + std::fabs(quer)) && g_d.ps[1].ks[1].v == 150); solta(ae.x, ae.y - 60); }
+    volta();
+    x = px(1); y = py(g_d.ps[1], altura(g_d.ps[1], 1, 0)); arrasta(x, y, px(1.5) - px(1), 50); solta(px(1.5), y + 50);
+    CONFERE(g_d.ps[1].ks[1].v == 150 && std::fabs(g_d.ps[1].ks[1].t - 1.5) < 1e-6);
+    volta(); clicar(kValor); CONFERE(!g_velocidade);
+    comando(kNome + 50); comando(kFicha + 50); comando(kSalva + 5); CONFERE(ouvir(p, 200).find('G') == std::string::npos);
+    // barra, rolagem das curvas prontas e recolher
+    clicar(kDesfazer); CONFERE(ouvir(p).find("Z\n") != std::string::npos);
+    CONFERE(g_rolaMax > 0); { POINT fx = {100, g_rFaixa.top + 20}; ClientToScreen(g_graf.h, &fx); SendMessageW(g_graf.h, WM_MOUSEWHEEL, MAKEWPARAM(0, (WORD)-120), MAKELPARAM(fx.x, fx.y)); } CONFERE(g_rola == 80);
+    arrasta(100, (float)g_rTrilho.top + 3, 900, 0); solta(1000, (float)g_rTrilho.top + 3); CONFERE(g_rola == g_rolaMax && g_arr.g == kParado); bombear(30);
+    foto(g_graf.h, std::string(v[1]) + "/rolada.bmp"); g_rola = 0;
+    { int h = g_rArea.bottom; comando(kRecolher); bombear(30); CONFERE(g_rArea.bottom > h); foto(g_graf.h, std::string(v[1]) + "/recolhida.bmp"); comando(kRecolher); bombear(30); }
+    CONFERE(timecodeEm(1.25) == L"01:00:01:05"); { double q0 = g_d.quadro; g_d.quadro = 1001. / 30000; g_d.drop = true; CONFERE(timecode(1800) == L"00;01;00;02" && timecode(17982) == L"00;10;00;00"); g_d.quadro = q0; g_d.drop = false; }
+    // zoom e volta
+    POINT meio = {(int)px(1), g_rGraf.top + 60}; double larg = g_t1 - g_t0;
+    rodar(meio, 120, 0); CONFERE(g_t1 - g_t0 < larg && std::fabs(px(1) - meio.x) < 1.5); rodar(meio, 120, MK_CONTROL); rodar(meio, 120, MK_SHIFT);
+    enquadrar(false); CONFERE(std::fabs(g_t1 - g_t0 - larg) < 1e-9);
+    // painel escondido some com tudo; tamanhos difíceis
+    lugar({323, 40, 503, 200}); lugar({200, 40, 260, 100}); lugar({323, 40, 663, 540});
+    falar(p, dados); foto(g_graf.h, std::string(v[1]) + "/pequeno.bmp"); foto(g_bot.h, std::string(v[1]) + "/botao.bmp");
+    RECT rb, rg; GetWindowRect(g_bot.h, &rb); GetWindowRect(g_graf.h, &rg);
+    RECT rp; GetWindowRect(pai, &rp);
+    CONFERE(rb.top >= rg.bottom && rb.bottom <= rp.bottom && rb.right < rp.right && rb.left == rp.right - 138);
+    objeto[0] = nullptr; PostMessageW(g_ctl, kSujou, 0, 0); bombear(260);
+    CONFERE(!IsWindowVisible(g_graf.h) && !IsWindowVisible(g_bot.h));
+    objeto[0] = objeto; lugar({323, 40, 928, 851});
+    CONFERE(IsWindowVisible(g_graf.h) && IsWindowVisible(g_bot.h));
+    // a linha Parent: aparece quando o agente fala, e a lista pede e escolhe
+    falar(p, "F\t1\tn1\t\t\t"); CONFERE(g_lig.ha && g_lig.ok && g_rNota.bottom + 1 == g_rTempo.top && g_rTempo.top == kBarra + kLinhaPai);
+    foto(g_graf.h, std::string(v[1]) + "/pai-nenhum.bmp");
+    falar(p, "F\t1\tn1\tp1\tPersonagem & cia.png \xC2\xB7 V2\tO Transform foi mudado \xC3\xA0 m\xC3\xA3o"); CONFERE(g_lig.pai == "p1" && !g_lig.nota.empty());
+    foto(g_graf.h, std::string(v[1]) + "/pai.bmp");
+    ouvir(p, 200); clicar(kListaPai); CONFERE(ouvir(p) == "PL\tn1\n");
+    g_lig.pediu = 0; falar(p, "M\tn1\nO\tp1\tA"); CONFERE(g_arr.g == kParado);  // resposta atrasada não abre menu
+    {
+        WNDCLASSW ct{}; ct.lpszClassName = L"tl"; ct.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) -> LRESULT {
+            if (m == WM_LBUTTONDOWN || m == WM_LBUTTONUP) g_cliques.push_back({m, l});
+            // Como o Premiere: ao atualizar o menu Window, o submenu antigo morre e nasce outro.
+            if (m == WM_INITMENUPOPUP) { HMENU j = (HMENU)w, n = CreatePopupMenu(); bool marca = GetMenuState(GetSubMenu(j, 0), 1, MF_BYPOSITION) & MF_CHECKED; AppendMenuW(n, MF_STRING, 71, L"Outra"); AppendMenuW(n, MF_STRING | (marca ? MF_CHECKED : 0), 72, L"Aberta"); DeleteMenu(j, 0, MF_BYPOSITION); AppendMenuW(j, MF_POPUP, (UINT_PTR)n, L"&Timelines"); return 0; }
+            if (m == WM_COMMAND) { g_falsoFoco = g_falsaTimeline; return 0; }
+            if (m == WM_PAINT || m == WM_PRINTCLIENT) { PAINTSTRUCT ps; HDC d = m == WM_PAINT ? BeginPaint(h, &ps) : (HDC)w; RECT r; GetClientRect(h, &r); FillRect(d, &r, (HBRUSH)GetStockObject(BLACK_BRUSH)); RECT q = {150, 0, 151, r.bottom}; FillRect(d, &q, (HBRUSH)GetStockObject(WHITE_BRUSH)); if (m == WM_PAINT) EndPaint(h, &ps); return 0; }
+            return DefWindowProcW(h, m, w, l); };
+        RegisterClassW(&ct);
+        HMENU barra = CreateMenu(), jan = CreatePopupMenu(), tls = CreatePopupMenu();
+        AppendMenuW(tls, MF_STRING, 71, L"Outra"); AppendMenuW(tls, MF_STRING | MF_CHECKED, 72, L"Aberta");
+        AppendMenuW(jan, MF_POPUP, (UINT_PTR)tls, L"&Timelines"); AppendMenuW(barra, MF_POPUP, (UINT_PTR)jan, L"&Window");
+        HWND princ = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"tl", L"Adobe Premiere", WS_POPUP, -4000, 1000, 900, 60, nullptr, barra, nullptr, nullptr);
+        ShowWindow(princ, SW_SHOWNOACTIVATE);
+        g_falsaTimeline = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"tl", L"DroverLord - TabPanel Window", WS_POPUP, -4000, 1100, 900, 300, nullptr, nullptr, nullptr, nullptr);
+        ShowWindow(g_falsaTimeline, SW_SHOWNOACTIVATE); bombear(60);
+        auto puxa = [&] { ouvir(p, 200); g_cliques.clear(); g_falsoFoco = nullptr; RECT r = alvo(kAlcaPai); POINT c = {r.left + 8, r.top + 8}; g_falsoBotao = true; mouse(WM_LBUTTONDOWN, c.x, c.y, MK_LBUTTON); ClientToScreen(g_graf.h, &c); g_falsoMouse = c; CONFERE(g_arr.g == kPuxaPai); bombear(30); if (g_arr.g == kPuxaPai) falar(p, "W\t0\t0\t"); };
+        auto leva = [&](int x, int y, int ms) { g_falsoMouse = {-4000 + x, 1100 + y}; bombear(ms); };
+        // clique na alça sem puxar: não clica em nada nem leva o foco
+        puxa(); g_falsoBotao = false; bombear(60); CONFERE(g_arr.g == kParado && g_cliques.empty() && !g_falsoFoco); s = ouvir(p, 200); CONFERE(s.find("PI\tn1\n") == 0 && s.find("PX\t3\n") != std::string::npos);
+        // em cima dos botões das trilhas e da régua nunca clica
+        puxa(); leva(100, 150, 400); CONFERE(g_laco.div == 150 && g_laco.linhas == g_falsaTimeline); leva(400, 30, 200); CONFERE(g_cliques.empty());
+        // parou num clipe: um clique só; o agente responde o nome
+        leva(400, 150, 250); CONFERE(g_cliques.size() == 2 && g_cliques[0] == std::make_pair((UINT)WM_LBUTTONDOWN, (LPARAM)MAKELPARAM(400, 150)));
+        s = ouvir(p, 200); CONFERE(s.find("PC\t1\n") != std::string::npos);
+        falar(p, "W\t1\t1\tPersonagem.png \xC2\xB7 V2"); CONFERE(g_laco.bom && !g_laco.nome.empty() && IsWindowVisible(g_laco.fio));
+        falar(p, "W\t7\t0\tvelho"); CONFERE(g_laco.bom);
+        falar(p, dados); CONFERE(g_arr.g == kPuxaPai);
+        g_falsoBotao = false; bombear(60); CONFERE(g_arr.g == kParado && !g_laco.fio && !g_soMeus && g_cliques.size() == 2); CONFERE(ouvir(p, 200).find("PF\t1\n") != std::string::npos);
+        // soltou rápido noutro ponto: clica ali antes de perguntar
+        puxa(); leva(500, 200, 40); g_falsoBotao = false; bombear(300); s = ouvir(p, 200); CONFERE(g_cliques.size() >= 2 && (s.find("PF\t1\n") != std::string::npos));
+        // sem a seleção guardada não clica; solto antes, espera por ela
+        puxa(); g_laco.pronto = false; leva(400, 150, 200); CONFERE(g_cliques.empty()); g_falsoBotao = false; bombear(60); g_falsoMouse = {-4000, 0}; CONFERE(g_arr.g == kPuxaPai && g_cliques.empty());
+        falar(p, "W\t0\t0\t"); CONFERE(g_arr.g == kParado && g_cliques.size() == 2 && g_cliques[0].second == MAKELPARAM(400, 150)); ouvir(p, 200);
+        // fora da timeline, Esc e lâmina
+        puxa(); leva(400, 900, 80); g_falsoBotao = false; bombear(60); CONFERE(g_cliques.empty() && ouvir(p, 200).find("PX\t1\n") != std::string::npos);
+        puxa(); leva(400, 900, 40); g_falsoEsc = true; bombear(60); g_falsoEsc = false; CONFERE(g_arr.g == kParado && ouvir(p, 200).find("PX\t0\n") != std::string::npos);
+        g_falsoBotao = false; puxa(); falar(p, "W\t0\t2\t"); CONFERE(g_arr.g == kParado); g_falsoBotao = false;
+        // sem o item no menu, não clica às cegas
+        CheckMenuItem(GetSubMenu(jan, 0), 72, MF_UNCHECKED); puxa(); leva(400, 150, 100); CONFERE(g_arr.g == kPuxaPai && IsWindowVisible(g_laco.fio)); g_falsoBotao = false; bombear(60); CONFERE(g_arr.g == kParado && g_cliques.empty() && ouvir(p, 200).find("PX\t2\n") != std::string::npos); g_falsoBotao = false;
+        falar(p, "F\t0\t\t\t\tSem gravador"); { RECT r = alvo(kAlcaPai); mouse(WM_LBUTTONDOWN, r.left + 8, r.top + 8); CONFERE(g_arr.g == kParado); }
+        foto(g_graf.h, std::string(v[1]) + "/pai-apagada.bmp");
+        DestroyWindow(princ); DestroyWindow(g_falsaTimeline);
+    }
+    // ocupar o painel inteiro: cobre a lista, deixa o rodapé, e volta
+    { RECT n, t; GetWindowRect(g_graf.h, &n); GetWindowRect(pai, &t); COLORREF fundo = g_fundo;
+      g_op[L"inteiro"] = L"1"; Wh_ModSettingsChanged(); bombear(100); GetWindowRect(g_graf.h, &rg); GetWindowRect(g_bot.h, &rb);
+      CONFERE(rg.left == t.left + 2 && rg.top == t.top && rg.right == t.right && rg.bottom <= rb.top && rg.bottom > t.bottom - 60);
+      falar(p, dados); foto(g_graf.h, std::string(v[1]) + "/inteiro.bmp");
+      lugar({300, 40, 928, 851}); CONFERE(g_fundo == fundo); GetWindowRect(g_graf.h, &rg); CONFERE(rg.left == t.left + 2);
+      SendMessageW(g_bot.h, WM_LBUTTONDOWN, 0, 0); CONFERE(!IsWindowVisible(g_graf.h)); SendMessageW(g_bot.h, WM_LBUTTONDOWN, 0, 0); CONFERE(IsWindowVisible(g_graf.h));
+      g_op[L"inteiro"] = L"0"; Wh_ModSettingsChanged(); lugar({323, 40, 928, 851}); GetWindowRect(g_graf.h, &rg); CONFERE(EqualRect(&n, &rg)); }
+    // agulha ao vivo, sem reler; tocando, a curva não some; parou, vale a leitura
+    volta(); { double a = g_d.agulha; falar(p, "J\t3600.9"); CONFERE(std::fabs(g_d.agulha - .9) < 1e-6 && g_d.agulha != a);
+      falar(p, "D\t\t\t0.05\t0.9\t3600\t0\nA\tSelecione um clipe"); CONFERE(g_d.ps.size() == 4);
+      g_moveu = 0; falar(p, "D\t\t\t0.05\t0.9\t3600\t0\nA\tSelecione um clipe"); CONFERE(g_d.ps.empty()); foto(g_graf.h, std::string(v[1]) + "/nada.bmp"); falar(p, dados); }
+    // velocidade: a alça fica na altura do keyframe, dos dois lados
+    comando(kFicha + 1); g_velocidade = true; for (int s : {0, 1}) { g_d.ps[1].ks[1].sel = true; g_d.ps[1].ks[1].a[s * 2] = 40; D2D1_POINT_2F q; CONFERE(lugarAlca(g_d.ps[1], 1, s, q) && std::fabs(q.y - py(g_d.ps[1], altura(g_d.ps[1], 1, s))) < .01); }
+    g_velocidade = false; volta();
+    // botão em cima: no canto da barra, sem cobrir ferramenta, aberto ou fechado no mesmo lugar
+    { g_op[L"botao"] = L"cima"; Wh_ModSettingsChanged(); bombear(100); RECT f2; GetWindowRect(g_graf.h, &rg); GetWindowRect(g_bot.h, &rb); CONFERE(rb.top == rg.top + 4 && rb.right == rg.right - 8);
+      foto(pai, std::string(v[1]) + "/cima.bmp"); for (auto& a : g_alvos) CONFERE(a.r.bottom < 28 ? rg.left + a.r.right <= rb.left : true);
+      SendMessageW(g_bot.h, WM_LBUTTONDOWN, 0, 0); GetWindowRect(g_bot.h, &f2); CONFERE(EqualRect(&f2, &rb)); SendMessageW(g_bot.h, WM_LBUTTONDOWN, 0, 0);
+      g_op[L"botao"] = L"baixo"; Wh_ModSettingsChanged(); bombear(100); }
+    // o tema mudou com tudo aberto: o fundo acompanha
+    { COLORREF era = g_fundo; HBRUSH b = CreateSolidBrush(RGB(10, 10, 10)); HDC d = GetDC(pai); RECT r; GetClientRect(pai, &r); FillRect(d, &r, b); ReleaseDC(pai, d); lerFundo(); CONFERE(g_fundo == RGB(10, 10, 10) || GetPixel(GetDC(pai), 800, 888) == CLR_INVALID);
+      foto(g_graf.h, std::string(v[1]) + "/tema.bmp"); g_fundo = era; DeleteObject(b); }
+    CONFERE(brilho(legivelEm(RGB(0x13, 0, 255), RGB(10, 10, 10))) > .18 && legivelEm(RGB(64, 150, 243), RGB(10, 10, 10)) == RGB(64, 150, 243));
+    // preset pelo menu de keyframe do Premiere: foto, sonda, desfaz, aplica
+    {
+        volta(); g_nomes = {{L"Hold", L"Ease In", L"Linear"}}; g_falsaTimeline = pai; g_falsoMouse = {-3900, 100};
+        static UINT escolhe; static int itensNoMenu; static std::string durante; static HANDLE cano2; cano2 = p;
+        static std::string foto0; auto comH = [&](const std::string& s, int h) { return s + "\nH\t" + std::to_string(h); };
+        // Escala com o último keyframe parado; os outros dois em curva
+        auto so = [&](int m0, int m1, int m2) { return std::string("D\tn1\tClipe\t0.05\t0.7\t3600\t0\nP\tn1,1,1,M\tScale\t0") + K(0, "50", m0, 0, .16, 0, .16, "50") + K(1, "150", m1, 0, .16, 0, .16, "150") + K(2, "100", m2, 0, .16, 0, .16, "100"); };
+        foto0 = comH(so(5, 5, 5), 9);
+        MenuEx_Original = [](HMENU m, UINT, int, int, HWND, LPTPMPARAMS) -> BOOL { itensNoMenu = GetMenuItemCount(m); HMENU s = GetSubMenu(m, itensNoMenu - 1); if (s && escolhe && GetMenuState(s, escolhe, MF_BYCOMMAND) == (UINT)-1) printf("sem o item\n"); durante = ouvir(cano2, 300); if (durante.find("N\n") != std::string::npos) falar(cano2, foto0); return escolhe; };
+        HMENU m = CreatePopupMenu(), t = CreatePopupMenu(); AppendMenuW(m, MF_STRING, 5, L"Cut"); AppendMenuW(m, MF_STRING, 6, L"Copy"); AppendMenuW(t, MF_STRING, 71, L"&Linear"); AppendMenuW(t, MF_STRING, 72, L"Hold"); AppendMenuW(t, MF_STRING, 73, L"Ease In"); AppendMenuW(m, MF_POPUP, (UINT_PTR)t, L"Temporal Interpolation");
+        auto proc0 = GetWindowLongPtrW(pai, GWLP_WNDPROC); ouvir(p, 200);
+        // outro item, ou outro menu: nada muda
+        escolhe = 0; CONFERE(MenuEx_Hook(m, TPM_RETURNCMD, 0, 0, pai, nullptr) == 0 && itensNoMenu == 5 && GetMenuItemCount(m) == 3 && g_nat.fase == 0 && GetWindowLongPtrW(pai, GWLP_WNDPROC) == proc0);
+        CONFERE(MenuEx_Hook(t, TPM_RETURNCMD, 0, 0, pai, nullptr) == 0 && itensNoMenu == 5);
+        g_falsoMouse = {0, 0}; MenuEx_Hook(m, TPM_RETURNCMD, 0, 0, pai, nullptr); CONFERE(itensNoMenu == 3); g_falsoMouse = {-3900, 100};
+        // escolheu: o Premiere recebe "Hold"; os dois que mudaram são os selecionados
+        while (!ouvir(p, 100).empty()) {}
+        escolhe = kBase + kPreset + 2; CONFERE(MenuEx_Hook(m, TPM_RETURNCMD, 0, 0, pai, nullptr) == 72 && g_nat.fase == kSondando);
+        CONFERE(ouvir(p, 600) == "N\n"); falar(p, foto0);  // ainda não mudou: pergunta de novo, sem desfazer nada
+        CONFERE(ouvir(p, 600) == "N\n"); falar(p, comH(so(4, 4, 5), 10));
+        std::string z = ouvir(p, 600); CONFERE(z == "Z\n"); z = ouvir(p, 600); CONFERE(z == "N\n"); falar(p, foto0);
+        std::string g = gravacao(p); auto ci = itens(g); CONFERE(ci.size() == 4 && ci[1] == "n1,1,1,M"); if (ci.size() == 4) { auto ks = partir(ci[2], '|'); CONFERE(numero(partir(ks[0], ':')[5]) == .65 && std::fabs(numero(partir(ks[1], ':')[3]) - .65) < 1e-9 && partir(ks[2], ':')[2] == partir(partir(ci[3], '|')[2], ':')[2]); }
+        CONFERE(g_nat.fase == 0 && selecionados() == 2);
+        falar(p, "R\n" + so(5, 5, 5)); while (!ouvir(p, 500).empty()) {}
+        // nada entrou no histórico: nunca manda desfazer
+        MenuEx_Hook(m, TPM_RETURNCMD, 0, 0, pai, nullptr); z.clear(); for (int i = 0; i < 12 && g_nat.fase; i++) { z += ouvir(p, 400); falar(p, foto0); } CONFERE(g_nat.fase == 0 && z.find('Z') == std::string::npos && !g_erro.empty());
+        while (!ouvir(p, 300).empty()) {}
+        // tipos misturados na mesma propriedade: desfaz e avisa, em vez de aplicar no lugar errado
+        foto0 = comH(so(4, 0, 5), 9); CONFERE(MenuEx_Hook(m, TPM_RETURNCMD, 0, 0, pai, nullptr) == 72); ouvir(p, 600); falar(p, comH(so(4, 4, 5), 10)); CONFERE(ouvir(p, 600) == "Z\n"); ouvir(p, 600); falar(p, foto0); CONFERE(g_nat.fase == 0 && !g_erro.empty()); CONFERE(ouvir(p, 300).find('G') == std::string::npos);
+        DestroyMenu(m); g_salvas = {{{.1, 0, .2, 1}, L""}, {{.3, 0, .4, 1}, L""}}; tirarSalva(0); CONFERE(g_salvas.size() == 1 && g_salvas[0].x1 == .3); g_salvas.clear();
+        // salvar pede o nome; Enter guarda, Esc desiste, e o nome volta do registro
+        auto tecla = [&](UINT t, WPARAM k) { MSG q{g_nome.edit, t, k, 1, 0, {}}; return teclaNoNome(q); };
+        volta(); g_d.ps[1].ks[0].sel = g_d.ps[1].ks[1].sel = true; g_ativas = {g_d.ps[1].id}; g_falsoMouse = {-3500, 400};
+        comando(kMais); CONFERE(g_salvas.empty() && !g_nome.h); bombear(60); CONFERE(g_nome.h && g_nome.edit);
+        { RECT r; GetWindowRect(g_nome.h, &r); CONFERE(r.right <= -3000 && r.left >= -4000); }
+        SetWindowTextW(g_nome.edit, L"  Saída, rápida; & é 65  "); bombear(80); foto(g_nome.h, std::string(v[1]) + "/nome.bmp", true); CONFERE(g_canto == clareia(g_fundo, 8));
+        CONFERE(tecla(WM_KEYDOWN, VK_RETURN) && !g_nome.h && g_salvas.size() == 1 && nomeDe(0) == L"Saída  rápida  & é 65");
+        comando(kMais); bombear(60); CONFERE(g_nome.h); CONFERE(tecla(WM_CHAR, 'x')); { wchar_t t[64]; GetWindowTextW(g_nome.edit, t, 64); CONFERE(std::wstring(t) == L"x"); } CONFERE(tecla(WM_KEYDOWN, VK_ESCAPE) && !g_nome.h && g_salvas.size() == 1);
+        comando(kMais); bombear(60); SendMessageW(g_nome.h, WM_LBUTTONUP, 0, MAKELPARAM(g_nome.ok.left + 4, g_nome.ok.top + 4)); CONFERE(!g_nome.h && g_salvas.size() == 2 && nomeDe(0) == L"Minha 2");
+        { DWORD g0 = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS); for (int i = 0; i < 20; i++) { abrirNome(); bombear(20); fecharNome(false); } DWORD g1 = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS); if (g1 > g0 + 2) printf("caixa de nome: GDI %lu -> %lu\n", g0, g1); CONFERE(g1 <= g0 + 2); }
+        for (int i = 0; i < 38; i++) { g_porNomear = {.123456789012345, .123456789012345, .987654321098765, .987654321098765}; salvarCom(L"Um nome bem comprido de curva para encher"); }
+        { auto l = lerSalvas(); CONFERE(l.size() == 40 && l[39].nome == L"Saída  rápida  & é 65" && std::fabs(l[39].x1 - g_salvas[39].x1) < 1e-12 && l[0].x1 == .123456789012345); }
+        g_prontas = true; repintar(); bombear(60); foto(g_graf.h, std::string(v[1]) + "/salvas.bmp");
+        gravarReg(L"Salvas", L"0.1,0,0.2,1;.3,0,.4,1"); { auto l = lerSalvas(); CONFERE(l.size() == 2 && l[1].nome.empty()); }  // o formato de antes
+        g_salvas.clear();
+        // F1: com o painel à vista abre e fecha; escondido, chama pelo menu Window
+        { MSG q{pai, WM_KEYDOWN, VK_F1, 1, 0, {}}; bool era = g_aberto; auto bate = [&] { q.message = WM_KEYDOWN; teclado(HC_ACTION, PM_REMOVE, (LPARAM)&q); bombear(40); return q.message == WM_NULL; };
+          CONFERE(bate() && g_aberto == !era && !!IsWindowVisible(g_graf.h) == g_aberto); q.lParam = 0x40000001; CONFERE(bate() && g_aberto == !era); q.lParam = 1; CONFERE(bate() && g_aberto == era);
+          static int pediu; pediu = 0; WNDCLASSW cj{}; cj.lpszClassName = L"jp"; cj.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) -> LRESULT { if (m == WM_COMMAND) { pediu = (int)w; return 0; } return DefWindowProcW(h, m, w, l); }; RegisterClassW(&cj);
+          HMENU b = CreateMenu(), jn = CreatePopupMenu(); AppendMenuW(jn, MF_STRING, 32579, L"Effects\tShift+7"); AppendMenuW(jn, MF_STRING, 32581, L"Effect Controls\tShift+5"); AppendMenuW(b, MF_POPUP, (UINT_PTR)jn, L"&Window");
+          HWND jp = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"jp", L"", WS_POPUP, -4000, 1000, 300, 60, nullptr, b, nullptr, nullptr); ShowWindow(jp, SW_SHOWNOACTIVATE);
+          ShowWindow(pai, SW_HIDE); g_aberto = false; CONFERE(!bate() && !g_aberto);  // sem o item, a tecla segue para o Premiere
+          g_nomesPainel = {L"Effect Controls"}; CONFERE(bate() && g_aberto && pediu == 32581);
+          ShowWindow(pai, SW_SHOWNOACTIVATE); lugar({323, 40, 928, 851}); CONFERE(IsWindowVisible(g_graf.h)); DestroyWindow(jp); }
+        g_falsoMouse = {-3900, 100};
+        // os ícones, ampliados
+        { HDC d = GetDC(nullptr), a = CreateCompatibleDC(d); BITMAPINFO bi{}; bi.bmiHeader = {sizeof(BITMAPINFOHEADER), 640, -64, 1, 32, BI_RGB}; void* px; HBITMAP b = CreateDIBSection(a, &bi, 0, &px, nullptr, 0); SelectObject(a, b);
+          for (int i = 0; i < 10; i++) { HDC o = CreateCompatibleDC(d); HBITMAP ic = iconeDe(kProntas[i].c, 16); SelectObject(o, ic); StretchBlt(a, i * 64, 0, 64, 64, o, 0, 0, 16, 16, SRCCOPY); DeleteDC(o); DeleteObject(ic); }
+          GdiFlush(); FILE* f = fopen((std::string(v[1]) + "/icones.bmp").c_str(), "wb"); BITMAPFILEHEADER fh{0x4D42, 54 + 640 * 64 * 4, 0, 0, 54}; fwrite(&fh, 14, 1, f); fwrite(&bi.bmiHeader, 40, 1, f); fwrite(px, 640 * 64 * 4, 1, f); fclose(f); DeleteDC(a); DeleteObject(b); ReleaseDC(nullptr, d); }
+        g_falsaTimeline = nullptr; volta(); comando(kFicha + 1);
+    }
+    // A trava: o Transform do Parent é o segundo de dois.
+    {
+        static void* lista[64]; static char onde[0x600]; lista[0] = lista; lista[8] = onde;
+        static EfeitoFalso mov("Motion  ", 42, 100), a1("Transform  ", 160, 60), a2("Transform  ", 230, 200);
+        static void* es[] = {&mov, nullptr, &a1, nullptr, &a2, nullptr};
+        float f[] = {17, 40, 306, 811}; memcpy(onde + 0x524, f, 16);
+        lista[0x90 / 8] = es; lista[0x98 / 8] = es + 6;
+        Lista_Original = desenhoFalso;
+        auto desenha = [&] { t_pintando = pai; CONFERE(Lista_Hook(lista, nullptr, nullptr, nullptr) == 7); bombear(60); };
+        auto pega = [&](UINT m, int x, int y, WPARAM w = 0) { MSG k{pai, m, w, MAKELPARAM(x, y), 0, {}}; return barraMouse(k); };
+        auto visivel = [&] { return g_faixa.h && IsWindowVisible(g_faixa.h); };
+        desenha(); CONFERE(g_lista.es.size() == 3 && g_lista.es[2].nome == "Transform" && g_lista.es[2].alt == 200);
+        falar(p, "F\t1\tn1\t\t\t\t"); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 100, 300));
+        falar(p, "F\t1\tn1\tn9\tKPrime Adjustment 1080x1920 60 · V5\t\t1,2,Transform");
+        CONFERE(visivel() && g_rPreso.top == 270 && g_rPreso.bottom == 470 && g_rPreso.right == 928);
+        foto(g_faixa.h, std::string(v[1]) + "/presa.bmp");
+        CONFERE(pega(WM_LBUTTONDOWN, 200, 300) && pega(WM_LBUTTONUP, 600, 700) && !pega(WM_LBUTTONUP, 600, 700));  // a subida também some, uma vez
+        CONFERE(GetTickCount64() - g_barrou < 1000); bombear(30); foto(g_faixa.h, std::string(v[1]) + "/presa-aviso.bmp");
+        CONFERE(pega(WM_RBUTTONDOWN, 60, 280) && pega(WM_RBUTTONUP, 60, 280) && pega(WM_LBUTTONDOWN, 500, 400) && pega(WM_LBUTTONUP, 500, 400));
+        CONFERE(!pega(WM_LBUTTONDOWN, 25, 280) && pega(WM_LBUTTONDOWN, 25, 300) && pega(WM_LBUTTONUP, 0, 0));  // a setinha vale; abaixo dela, não
+        CONFERE(!pega(WM_LBUTTONDOWN, 200, 210) && !pega(WM_LBUTTONDOWN, 200, 100) && !pega(WM_LBUTTONDOWN, 200, 470));  // os outros efeitos ficam livres
+        CONFERE(pega(WM_MOUSEMOVE, 200, 300) && !pega(WM_MOUSEMOVE, 200, 300, MK_LBUTTON) && !pega(WM_MOUSEWHEEL, 200, 300));
+        // o obturador (parâmetros 9 e 10) fica livre, aberto ou não
+        { static EfeitoFalso q[12] = {{"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 340, 21}, {"", 361, 42}, {"", 403, 21}}; static void* qs[24]; for (int i = 0; i < 12; i++) qs[i * 2] = &q[i];
+          static char cx[0x80], onde2[0x600]; *(void**)(cx + 0x48) = onde2; *(float*)(onde2 + 0x524) = 150; static struct { alignas(8) char b[0x600]; } q9; memcpy(q9.b, q[9].b, 0x100); *(void**)(q9.b + 0x4f0) = cx; qs[18] = q9.b;
+          *(void***)(a2.b + 0x38) = qs; *(void***)(a2.b + 0x40) = qs + 24; a2.b[0x8d] = 1; desenha();
+          auto livre = [&](int y) { bool b = pega(WM_LBUTTONDOWN, 200, y); if (b) pega(WM_LBUTTONUP, 200, y); return !b; };
+          CONFERE(!livre(379) && livre(380) && livre(400) && livre(401) && livre(442) && !livre(443) && !livre(300)); CONFERE(!pega(WM_MOUSEMOVE, 200, 410));
+          CONFERE(pega(WM_LBUTTONDOWN, 100, 410) && pega(WM_LBUTTONUP, 0, 0) && !pega(WM_LBUTTONDOWN, 55, 410) && !pega(WM_LBUTTONDOWN, 300, 410) && !pega(WM_LBUTTONDOWN, 600, 410));  // o nome fica preso
+          q[10].b[0x85] = 1; desenha(); CONFERE(!livre(410) && livre(390)); q[10].b[0x85] = 0;
+          *(void***)(a2.b + 0x40) = qs + 22; desenha(); CONFERE(!livre(390) && !livre(410));  // outra versão do efeito: na dúvida, tudo preso
+          a2.b[0x8d] = 0; *(void***)(a2.b + 0x38) = *(void***)(a2.b + 0x40) = nullptr; desenha(); CONFERE(!livre(390)); }
+        // Delete logo depois do clique barrado, com o mouse ainda ali: não chega à timeline
+        { auto tecla = [&](WPARAM k) { return barraTecla(MSG{pai, WM_KEYDOWN, k, 1, 0, {}}); }; POINT era = g_falsoMouse, q = {200, 300}; ClientToScreen(pai, &q);
+          g_falsoMouse = q; CONFERE(tecla(VK_DELETE) && tecla(VK_BACK) && !tecla('A')); g_falsoMouse = {q.x, q.y - 200}; CONFERE(!tecla(VK_DELETE));
+          g_falsoMouse = q; g_barrou = 0; CONFERE(!tecla(VK_DELETE)); g_falsoMouse = era; }
+        // soltar pela faixa
+        while (ouvir(p, 150) != "") {}
+        SendMessageW(g_faixa.h, WM_LBUTTONDOWN, 0, MAKELPARAM(g_rSoltar.left + 5, 8)); CONFERE(ouvir(p).find("PS\tn1\t\n") != std::string::npos);
+        // rolou: o cabeçalho saiu de vista e a faixa fica no alto
+        *(int*)(a2.b + 0x70) = -90; *(int*)(a1.b + 0x70) = -160; desenha(); RECT r; GetWindowRect(g_faixa.h, &r); CONFERE(visivel() && r.top == 40 && g_rPreso.top == 40 && g_rPreso.bottom == 150 && pega(WM_LBUTTONDOWN, 25, 60) && pega(WM_LBUTTONUP, 0, 0));
+        *(int*)(a2.b + 0x70) = -300; desenha(); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 200, 60));
+        *(int*)(a2.b + 0x70) = 230; *(int*)(a1.b + 0x70) = 160; desenha(); CONFERE(visivel());
+        // na dúvida, não trava: outro número de Transforms, opção desligada, lista estranha, vários clipes
+        lista[0x98 / 8] = es + 4; desenha(); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 200, 300)); lista[0x98 / 8] = es + 6; desenha(); CONFERE(visivel());
+        g_op[L"travar"] = L"0"; SendMessageW(g_ctl, kAjustes, 0, 0); CONFERE(!visivel()); g_op[L"travar"] = L"1"; SendMessageW(g_ctl, kAjustes, 0, 0); CONFERE(visivel());
+        *(size_t*)(a1.b + 0x60) = 99999; { Lista x; CONFERE(!lerLista(lista, x)); } *(size_t*)(a1.b + 0x60) = 11;
+        void* fora = es[2]; es[2] = (void*)8; { Lista x; CONFERE(!lerLista(lista, x)); } es[2] = fora;
+        falar(p, "F\t1\t+1\t-\tVários\t\t1,2,Transform"); CONFERE(!visivel());
+        falar(p, "F\t1\tn1\tn9\tPai\t\tlixo"); CONFERE(!visivel()); falar(p, "F\t1\tn1\tn9\tPai\t\t1,2,Transform"); CONFERE(visivel());
+        // gráfico fechado: a seleção continua sendo perguntada, sem reler o gráfico
+        while (ouvir(p, 150) != "") {}
+        g_aberto = false; pedir(); CONFERE(ouvir(p) == "S\n"); g_aberto = true;
+        // o agente caiu ou soltou: destrava
+        falar(p, "F\t1\tn1\t\t\t\t"); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 200, 300));
+        falar(p, "F\t1\tn1\tn9\tPai\t\t1,2,Transform"); CONFERE(visivel());
+    }
+    // lixo no cano não derruba
+    falar(p, "F\t1"); CONFERE(!IsWindowVisible(g_faixa.h)); falar(p, "W\t9"); falar(p, "M"); falar(p, "M\tn1\nO");
+    falar(p, "K\t1"); falar(p, "P"); falar(p, "D\t1\t2"); falar(p, std::string(200000, 'x')); falar(p, "D\ta\tb\tnan\t1e999\nP\tx\ty\t0\nK\t0\tnan\tinf\t9\t1\t2\t3\t4\nK\t5\t0\t0\t0\t0\t0\t0\t0");
+    bombear(100);
+    CloseHandle(p); bombear(200);
+    CONFERE(!g_ligado);
+    p = CreateFileW(nome, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CONFERE(p != INVALID_HANDLE_VALUE);
+    falar(p, dados);
+    // 300 desenhos seguidos, para tempo e vazamento
+    DWORD gdi = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+    LARGE_INTEGER a, b, f; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a);
+    for (int i = 0; i < 300; i++) { InvalidateRect(g_graf.h, nullptr, FALSE); UpdateWindow(g_graf.h); }
+    QueryPerformanceCounter(&b);
+    printf("desenho %.2f ms, GDI %lu -> %lu\n", (b.QuadPart - a.QuadPart) * 1000. / f.QuadPart / 300, gdi, GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS));
+    HWND gr = g_graf.h;
+    Wh_ModBeforeUninit();
+    bombear(100);
+    CONFERE(!IsWindow(gr) && !g_ctl && !g_d2d);
+    printf(g_erros ? "%d erros\n" : "tudo certo\n", g_erros);
+    return g_erros;
+}

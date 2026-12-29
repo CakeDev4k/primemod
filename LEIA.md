@@ -1,0 +1,122 @@
+# Mods (protótipo)
+
+Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de curvas no Effect Controls, e parenting.
+**Não precisa do Windhawk.** O Parenting precisa do gravador (veja abaixo).
+
+| Parte | Onde roda | Versões |
+|---|---|---|
+| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar, qualquer uma com esse menu |
+| Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | provado só numa timeline simulada, com os ícones do 27.0.1 |
+| Aninhar como no After | DLL põe a janela no lugar da do Premiere; `jsx/aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
+| Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `js/atributos.js` usa o soltar do Parenting | ainda não visto no Premiere |
+| Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
+| Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
+| Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | 2027; só provado fora do Premiere |
+
+## Como funciona
+
+- `agente.html` abre escondido com o Premiere e chama `bin/carregar.exe`, que põe
+  `bin/motor.dll` no processo por um gancho de mensagens do Windows, sem administrador.
+- O motor (`nativo/src`) lê `HKCU\Software\ThresholdMods\Config`, carrega os mods
+  ligados e acompanha as mudanças na hora.
+- Os mods são o mesmo código que roda no Windhawk, compilado contra `nativo/compat`.
+- Modo seguro: Premiere fechado até 20 s depois de um mod entrar = esse mod espera
+  um "Religar". Versão não aceita = o mod não carrega.
+- Mesmo mod ainda ligado no Windhawk: o motor não carrega em dobro, e o painel
+  oferece "Passar para cá" (`aplicar.ps1`, pede administrador uma vez).
+- Log: `%LOCALAPPDATA%\ThresholdMods\log.txt`.
+
+## Parenting
+
+- O movimento herdado fica num efeito Transform do filho; o Movimento dele não é tocado.
+  Soltar tira o efeito.
+- Os vínculos ficam na sequência (`threshold.parenting`) e vão junto no projeto. Um número em
+  Skew Axis marca o nosso efeito; ele não muda a imagem. Efeito mudado à mão não é regravado.
+- `js/parenting.js` decide, `jsx/host.jsx` lê e `uxp/parenting/main.js` grava numa transação.
+  Quem chama é só o agente escondido (`js/seguidor.js`). A linha Parent do gráfico fala com
+  ele pelo cano das Curvas; o painel, por eventos do CEP (`js/elo.js`).
+- Laço da linha Parent: cada parada do mouse vira um clique na janela da timeline, e o clipe
+  que ficou selecionado é o que estava embaixo. Depois a seleção e a agulha voltam. O gráfico
+  só clica com a seleção já guardada, e nunca antes da divisória das trilhas.
+  Os dois se falam por arquivos em `%APPDATA%\ThresholdMods\parenting`.
+- Trava: o Transform do Parent ganha uma faixa com cadeado na lista do Effect Controls ("Transform
+  preso a X", com o botão Soltar), e os cliques nele não chegam ao Premiere. O script diz qual é
+  ("o 2º de 3 com este nome"); se a conta não bater com a lista na tela, não trava. A setinha que
+  recolhe continua valendo. Opção "Travar o Transform do Parent" no mod Curvas. Não cobre script
+  nem painéis que escrevem no efeito. Shutter Angle e a caixinha
+  dele ficam livres (só os controles; o nome pega o efeito inteiro). Quem barra é a entrega da mensagem
+  (`DispatchMessage`), não um gancho `WH_GETMESSAGE`. Prova: `testes/bancada/trava.mjs`.
+- Com vários clipes selecionados, a linha Parent liga (ou solta) todos de uma vez, até 300. A lista diz a
+  quantos cada pai serve; quem não serve fica de fora com o motivo, e os outros são ligados.
+- Curva exata: quando o que o filho herda é proporcional ao que o pai anda, o Transform leva a curva do pai em poucos
+  keyframes (`curvasDe` e `V.encaixa`, conferidos em todos os quadros). As alças entram na própria gravação do UXP: o
+  script deixa a lista (`parArma`) e o motor completa os keyframes (`completar`, em `alcas.rs`) só se quantidade e tempos
+  baterem. Depois `parConfere` pergunta ao Premiere; se diferir, desfaz e grava um keyframe por quadro. Pai que gira, ou
+  que anda e escala com curvas diferentes, continua com a Posição por quadro.
+- A cada edição só são lidos o pai, os selecionados e quem saiu do lugar (`leve`); a conferência inteira vem de tempos em tempos.
+  Medido no 27.0.1 com 100 filhos: outra edição 8.150 → 76 ms, pai mudou 18,7 → 5,2 s (`testes/bancada/muitos.mjs`).
+- Instalar o gravador: feche o Premiere e abra `instalar-gravador.cmd` (`-Remover` tira).
+  Mudou `uxp/parenting`? Rode de novo.
+
+## Para outras extensões
+
+`$.thresholdMods.curvas` (`pronta()`, `gravar(prop, tempo, tipo, alças, ui)`) grava alças de
+verdade em keyframes que já existem. O PrimeSearch usa quando este painel está instalado e
+algum mod está ligado; sem isso, aplica os presets como sempre.
+
+## Limites
+
+- Curvas: a API não escreve alça nem move keyframe. O motor (`nativo/src/alcas.rs`)
+  completa a cópia do keyframe que o Premiere cria em `setInterpolationTypeAtKey` e
+  `setValueAtKey`; quem grava continua sendo o Premiere, com um Ctrl+Z por mudança.
+- Curvas segue o Tema: o fundo é lido de um vão do rodapé e o destaque vem da configuração do
+  Tema, clareado quando some no fundo. A agulha é perguntada à parte (`J`), até 30 vezes por segundo.
+- Curvas no menu de keyframe do Premiere: o script não vê a seleção dali, então o mod fotografa os
+  keyframes (`N`), deixa o próprio Premiere trocar o tipo dos selecionados, vê quais mudaram, desfaz e aplica.
+- Curvas: cor e liga/desliga só aceitam reta ou parada (o Premiere ignora a alça).
+  Em Posição, a curva não passa do ponto. Precisam sobrar dois keyframes.
+- Linha Parent: precisa do Premiere 2027 e do gravador. O laço acha a timeline pelo menu
+  Window > Timelines, em inglês; em outro idioma vale a lista. O Transform do vínculo não aparece no gráfico.
+- Parenting: vincular leva dois Ctrl+Z (o efeito entra antes dos keyframes). Cada atualização é um a mais.
+- Parenting recusa velocidade alterada, escala separada, pixel não quadrado e movimento acima de 5.400 quadros.
+  Âncora do pai animada não passa para o filho. Pai cortado: vale só o pedaço vinculado.
+- Arrastar nas faixas: cadeado, faixa alvo, sync, olho, M e S. O primeiro clique é do Premiere; as outras faixas
+  ficam iguais à primeira. Não passa do vídeo para o áudio na coluna do olho/M, e não mexe na fonte (V1/A1 da
+  esquerda) nem no microfone. Supõe os botões na ordem de fábrica. Um desfazer por faixa, se o Premiere contar.
+- Memória leve: não diminui o que o Premiere reserva (8 a 9 GB), só quem ocupa a RAM. O After escondido foi de ~1.400 a 22 MB;
+  depois de uma limpeza de fora, o Premiere volta em ~1 s. O ganho em tempo de quadro é pequeno (5 a 10% logo após a limpeza).
+  Só mexe em `CEPHtmlEngine` e `AfterFX` sem janela que nasceram deste Premiere, e só com a RAM acima de 60%.
+- O Tema entra depois de o Premiere abrir: Início e Importar podem já estar desenhados.
+- Curvas é código próprio; a disposição da tela (barra, régua, curvas prontas, botão no
+  rodapé) segue a Sinuosa. O comportamento foi feito só pelo que o manual do Zen Mods descreve; nada foi
+  extraído do instalador dele. Parenting é baseado na Sinuosa (Apache 2.0, `AVISOS.md`).
+- Fica fora das extensões pagas: a Adobe pode não permitir este tipo de modificação.
+
+## Montar e testar
+
+`build.ps1` (PowerShell 7, Rust e o compilador que vem com o Windhawk; só para quem
+desenvolve). Depois `node --test testes/mods.test.mjs testes/parenting.test.mjs testes/seguidor.test.mjs testes/motor.test.mjs` e, em
+`nativo`, `cargo test --release --offline`. O desenho: `testes/grafico.ps1`; os botões das faixas: `testes/faixas.ps1`; a memória: `testes/memoria.ps1`. Prévia no navegador: sirva esta pasta e
+abra `testes/previa-index.html` ou `previa-vinculos.html`.
+
+Os sete mods estão em `nativo/mods`. Os dois `.wh.cpp` (Tema e Timeline leve) também instalam no Windhawk como estão; é aqui que
+eles são mantidos para este projeto. Testes deles: `testes/tema.ps1` e `testes/timeline-leve.ps1`. `build.ps1 -Saida <pasta>` monta sem
+tocar em `bin`, que fica fora do git. `testes/bancada` ainda depende da Ponte Claude e do KPrime, que não fazem parte do projeto.
+
+Licenças de terceiros: `AVISOS.md`.
+
+## Camada de ajuste no Parent (29/12)
+
+Camada de ajuste que segue outro clipe não ganha Transform: ali ele move a imagem pronta de tudo que está
+embaixo, corta os cantos e deixa transparente (preto no monitor). Ela só repassa o movimento a quem a segue.
+O vínculo guarda `c` (nome, faixa e lugar da camada) no lugar da marca do efeito. Transform de versão antiga
+sai sozinho no primeiro acompanhamento. Prova, com fotos do Premiere: `testes/bancada/camera.mjs` (depois de
+`cena.mjs`; ligar com a agulha no ponto em que nada deve sair do lugar).
+
+## Duplicar nest (29/12)
+
+Botão direito num nest da timeline → "Duplicar nest" (mod Duplicar sequência). O mod nativo só acrescenta o item
+depois de "Aninhar…" e deixa um pedido `duplicar-nest-<pid>-…`; quem faz é `jsx/duplicar-nest.jsx`, chamado pelo agente.
+A sequência é copiada (`clone`) e só a origem do clipe é trocada: corte, efeitos e keyframes são conferidos, e se algo
+mudar tudo volta. Áudio ligado vai junto, clipes escolhidos do mesmo nest dividem a cópia, e os nests de dentro também são
+copiados (opção "Duplicar os nests de dentro"). Testes: `testes/duplicar-nest.test.mjs` e `testes/bancada/duplicar-nest.mjs`.

@@ -1,0 +1,43 @@
+// Peças de tela que os três painéis dividem.
+'use strict';
+(function (raiz) {
+  const cep = window.__adobe_cep__;
+  function el(tag, classe, texto) {
+    const e = document.createElement(tag);
+    if (tag === 'button') e.type = 'button';
+    if (classe) e.className = classe;
+    if (texto !== undefined && texto !== '') e.textContent = texto;
+    return e;
+  }
+  function dica(texto) {
+    const b = el('button', 'dica', '?');
+    b.setAttribute('aria-label', texto);
+    const mostrar = () => {
+      const d = document.getElementById('balao') || document.body.appendChild(Object.assign(el('div'), { id: 'balao' }));
+      d.textContent = texto; d.hidden = false;
+      const r = b.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight;
+      d.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
+      d.style.top = (r.top - h - 6 > 4 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    };
+    const sumir = () => { const d = document.getElementById('balao'); if (d) d.hidden = true; };
+    b.onmouseenter = b.onfocus = b.onclick = mostrar;
+    b.onmouseleave = b.onblur = sumir;
+    return b;
+  }
+  function recado(t, tipo) {
+    const r = document.getElementById('recado');
+    r.textContent = t || ''; r.className = tipo || ''; r.hidden = !t;
+    clearTimeout(recado.t);
+    if (t && tipo === 'bom') recado.t = setTimeout(() => { r.hidden = true; }, 3500);
+  }
+  // Chama uma função do host.jsx; a resposta é sempre { ok, ... } ou { ok: false, erro }.
+  function host(nome, dados) {
+    const arg = dados === undefined ? '' : JSON.stringify(dados).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
+    return new Promise((ok, ruim) => cep.evalScript('$.thresholdMods.' + nome + '(' + arg + ')', (r) => {
+      let v;
+      try { v = JSON.parse(r); } catch (e) { return ruim(new Error('O Premiere não respondeu')); }
+      if (v.ok) ok(v); else ruim(new Error(v.erro || 'O Premiere recusou'));
+    }));
+  }
+  raiz.Base = { el, dica, recado, host, cep, $: (s) => document.querySelector(s) };
+})(window);
