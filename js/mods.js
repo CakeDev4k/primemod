@@ -38,6 +38,7 @@
     ] },
     { id: 'premiere-timeline-leve', nome: 'Timeline leve', resumo: 'Rolagem e zoom mais rápidos em sequências pesadas', opcoes: [
       { tipo: 'escolha', chave: 'modo', nome: 'Modo', padrao: 'pular', dica: 'Conferir não acelera: compara cada pedido com o Windows e serve para achar erro', valores: [['pular', 'Rápido'], ['conferir', 'Conferir']] },
+      liga('juntar', 'Juntar giros da roda', 'Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido'),
     ] },
     { id: 'premiere-memoria-leve', nome: 'Memória leve', resumo: 'Menos RAM parada e menos engasgos', opcoes: [
       liga('religar', 'Desfazer limpezas de RAM', 'Programas que "limpam" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso'),

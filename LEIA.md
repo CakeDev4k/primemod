@@ -101,7 +101,7 @@ abra `testes/previa-index.html` ou `previa-vinculos.html`.
 
 Os sete mods estão em `nativo/mods`. Os dois `.wh.cpp` (Tema e Timeline leve) também instalam no Windhawk como estão; é aqui que
 eles são mantidos para este projeto. Testes deles: `testes/tema.ps1` e `testes/timeline-leve.ps1`. `build.ps1 -Saida <pasta>` monta sem
-tocar em `bin`, que fica fora do git. `testes/bancada` ainda depende da Ponte Claude e do KPrime, que não fazem parte do projeto.
+tocar em `bin`, que fica fora do git. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte.
 
 Licenças de terceiros: `AVISOS.md`.
 

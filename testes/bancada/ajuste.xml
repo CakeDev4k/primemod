@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<PremiereData Version="3">
+	<Project ObjectRef="1"/>
+	<Project ObjectID="1" ClassID="62ad66dd-0dcd-42da-a660-6d8fbde94876" Version="38">
+		<Node Version="1">
+			<Properties Version="1">
+				<MZ.NextSequenceIndex>1</MZ.NextSequenceIndex>
+				<MZ.Project.ApplicationID>Pro</MZ.Project.ApplicationID>
+				<MZ.Project.GUID>c2ccd56f-1686-4779-8e0b-0005b217f8a3</MZ.Project.GUID>
+			</Properties>
+		</Node>
+		<RootProjectItem ObjectURef="c2ccd56f-c9e7-44c1-aeff-0001a6eb801a"/>
+		<ProjectSettings ObjectRef="3"/>
+		<MovieCompileSettings ObjectRef="4"/>
+		<StillCompileSettings ObjectRef="5"/>
+		<AudioCompileSettings ObjectRef="6"/>
+		<CustomCompileSettings ObjectRef="7"/>
+		<VideoPreviewCompileSettings ObjectRef="8"/>
+		<ScratchDiskSettings ObjectRef="9"/>
+		<IngestSettings ObjectRef="10"/>
+		<NextSequenceID>1</NextSequenceID>
+		<NextID>1000008</NextID>
+	</Project>
+	<RootProjectItem ObjectUID="c2ccd56f-c9e7-44c1-aeff-0001a6eb801a" ClassID="1c307a89-9318-47d7-a583-bf2553736543" Version="1">
+		<ProjectItem Version="1">
+			<Node Version="1">
+				<Properties Version="1">
+				</Properties>
+				<ID>1000000</ID>
+			</Node>
+			<Name>Root Bin</Name>
+		</ProjectItem>
+		<ProjectItemContainer Version="1">
+			<Items Version="1">
+				<Item Index="0" ObjectURef="c2ccd56f-511d-47f4-a0b9-0002cd5467f0"/>
+			</Items>
+		</ProjectItemContainer>
+	</RootProjectItem>
+	<ProjectSettings ObjectID="3" ClassID="50c16708-a1a1-4d2f-98d5-4e283ae28353" Version="18">
+		<VideoSettings ObjectRef="12"/>
+		<AudioSettings ObjectRef="13"/>
+		<VideoCompileSettings ObjectRef="14"/>
+		<AudioCompileSettings ObjectRef="15"/>
+		<CaptureSettings ObjectRef="16"/>
+		<DefaultSequenceSettings ObjectRef="17"/>
+		<EditingModeID>00000000-0000-0000-0000-000000000000</EditingModeID>
+		<PreviewFileFormatID>00000000-0000-0000-0000-000000000000</PreviewFileFormatID>
+		<VideoTimeDisplay>102</VideoTimeDisplay>
+		<VideoTimeDisplayInitial>102</VideoTimeDisplayInitial>
+		<AudioTimeDisplay>200</AudioTimeDisplay>
+		<ActionSafeWidth>10</ActionSafeWidth>
+		<ActionSafeHeight>10</ActionSafeHeight>
+		<TitleSafeWidth>20</TitleSafeWidth>
+		<TitleSafeHeight>20</TitleSafeHeight>
+		<ShouldScaleMedia>false</ShouldScaleMedia>
+		<UsePreviewCache>false</UsePreviewCache>
+		<GraphicsWhiteLuminance>100</GraphicsWhiteLuminance>
+	</ProjectSettings>
+	<CompileSettings ObjectID="4" ClassID="18a35d66-597e-4157-b783-938b5bec3547" Version="4">
+		<VideoCompileSettings ObjectRef="18"/>
+		<AudioCompileSettings ObjectRef="19"/>
+		<CompilerClassIDFourCC>0</CompilerClassIDFourCC>
+		<CompilerFourCC>0</CompilerFourCC>
+		<ExportVideo>true</ExportVideo>
+		<ExportAudio>true</ExportAudio>
+		<AddToProjectWhenFinished>true</AddToProjectWhenFinished>
+		<BeepWhenFinished>false</BeepWhenFinished>
+		<ExportWorkAreaOnly>false</ExportWorkAreaOnly>
+		<EmbedProjectLink>false</EmbedProjectLink>
+	</CompileSettings>
+	<CompileSettings ObjectID="5" ClassID="18a35d66-597e-4157-b783-938b5bec3547" Version="4">
+		<VideoCompileSettings ObjectRef="20"/>
+		<AudioCompileSettings ObjectRef="21"/>
+		<CompilerClassIDFourCC>0</CompilerClassIDFourCC>
+		<CompilerFourCC>0</CompilerFourCC>
+		<ExportVideo>true</ExportVideo>
+		<ExportAudio>true</ExportAudio>
+		<AddToProjectWhenFinished>true</AddToProjectWhenFinished>
+		<BeepWhenFinished>false</BeepWhenFinished>
+		<ExportWorkAreaOnly>false</ExportWorkAreaOnly>
+		<EmbedProjectLink>false</EmbedProjectLink>
+	</CompileSettings>
+	<CompileSettings ObjectID="6" ClassID="18a35d66-597e-4157-b783-938b5bec3547" Version="4">
+		<VideoCompileSettings ObjectRef="22"/>
+		<AudioCompileSettings ObjectRef="23"/>
+		<CompilerClassIDFourCC>0</CompilerClassIDFourCC>
+		<CompilerFourCC>0</CompilerFourCC>
+		<ExportVideo>true</ExportVideo>
+		<ExportAudio>true</ExportAudio>
+		<AddToProjectWhenFinished>true</AddToProjectWhenFinished>
+		<BeepWhenFinished>false</BeepWhenFinished>
+		<ExportWorkAreaOnly>false</ExportWorkAreaOnly>
+		<EmbedProjectLink>false</EmbedProjectLink>
+	</CompileSettings>
+	<CompileSettings ObjectID="7" ClassID="18a35d66-597e-4157-b783-938b5bec3547" Version="4">
+		<VideoCompileSettings ObjectRef="24"/>
+		<AudioCompileSettings ObjectRef="25"/>
+		<CompilerClassIDFourCC>0</CompilerClassIDFourCC>
+		<CompilerFourCC>0</CompilerFourCC>
+		<ExportVideo>true</ExportVideo>
+		<ExportAudio>true</ExportAudio>
+		<AddToProjectWhenFinished>true</AddToProjectWhenFinished>
+		<BeepWhenFinished>false</BeepWhenFinished>
+		<ExportWorkAreaOnly>false</ExportWorkAreaOnly>
+		<EmbedProjectLink>false</EmbedProjectLink>
+	</CompileSettings>
+	<CompileSettings ObjectID="8" ClassID="18a35d66-597e-4157-b783-938b5bec3547" Version="4">
+		<VideoCompileSettings ObjectRef="26"/>
+		<AudioCompileSettings ObjectRef="27"/>
+		<CompilerClassIDFourCC>1061109567</CompilerClassIDFourCC>
+		<CompilerFourCC>1096173910</CompilerFourCC>
+		<ExportVideo>true</ExportVideo>
+		<ExportAudio>true</ExportAudio>
+		<AddToProjectWhenFinished>true</AddToProjectWhenFinished>
+		<BeepWhenFinished>false</BeepWhenFinished>
+		<ExportWorkAreaOnly>false</ExportWorkAreaOnly>
+		<EmbedProjectLink>false</EmbedProjectLink>
+	</CompileSettings>
+	<ScratchDiskSettings ObjectID="9" ClassID="4c6ed82b-a81c-4df1-8bd0-750504c4b560" Version="4">
+		<CapturedVideoLocation0>SameAsProject</CapturedVideoLocation0>
+		<CapturedAudioLocation0>SameAsProject</CapturedAudioLocation0>
+		<VideoPreviewLocation0>SameAsProject</VideoPreviewLocation0>
+		<AudioPreviewLocation0>SameAsProject</AudioPreviewLocation0>
+		<AutoSaveLocation0>SameAsProject</AutoSaveLocation0>
+		<CCLibrariesLocation0>SameAsProject</CCLibrariesLocation0>
+		<CapsuleMediaLocation0>SameAsProject</CapsuleMediaLocation0>
+		<DVDEncodingLocation0>SameAsProject</DVDEncodingLocation0>
+		<TransferMediaLocation0>SameAsProject</TransferMediaLocation0>
+	</ScratchDiskSettings>
+	<IngestSettings ObjectID="10" ClassID="2db8f76b-2c37-48ee-925d-9a4f7278152d" Version="1">
+		<Enabled>false</Enabled>
+		<Action>copy</Action>
+		<CopyDestination>SameAsProject</CopyDestination>
+	</IngestSettings>
+	<VideoSettings ObjectID="12" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="13" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<VideoCompileSettings ObjectID="14" ClassID="db372db5-7de2-4d3c-98ae-f42659d77b22" Version="9">
+		<VideoSettings ObjectRef="28"/>
+		<VideoCompilerClassIDFourCC>1061109567</VideoCompilerClassIDFourCC>
+		<VideoFileTypeFourCC>1096173910</VideoFileTypeFourCC>
+		<Compressor>1685288558</Compressor>
+		<Depth>24</Depth>
+		<Aspect43>false</Aspect43>
+		<Quality>100</Quality>
+		<UseDataRate>false</UseDataRate>
+		<DataRate>3500</DataRate>
+		<ForceRecompress>true</ForceRecompress>
+		<ForceRecompressValue>2</ForceRecompressValue>
+		<Deinterlace>false</Deinterlace>
+		<IgnoreVideoFilters>false</IgnoreVideoFilters>
+		<OptimizeStills>false</OptimizeStills>
+		<FramesAtMarkers>false</FramesAtMarkers>
+		<RealTimePreview>true</RealTimePreview>
+		<VideoFieldType>0</VideoFieldType>
+		<DoKeyframeEveryNFrames>false</DoKeyframeEveryNFrames>
+		<DoKeyframeEveryNFramesValue>0</DoKeyframeEveryNFramesValue>
+		<AddKeyframesAtMarkers>false</AddKeyframesAtMarkers>
+		<AddKeyframesAtEdits>false</AddKeyframesAtEdits>
+		<RelativeFrameSize>1</RelativeFrameSize>
+		<RenderDepth>0</RenderDepth>
+	</VideoCompileSettings>
+	<AudioCompileSettings ObjectID="15" ClassID="34b10007-ab6d-49a7-bac5-7b60d919e387" Version="6">
+		<AudioSettings ObjectRef="29"/>
+		<Compressor>1380013856</Compressor>
+		<Interleave>1</Interleave>
+		<SampleType>3</SampleType>
+	</AudioCompileSettings>
+	<CaptureSettings ObjectID="16" ClassID="328c2aa2-47f9-4211-805b-b6a6dbd4ca29" Version="10">
+		<RecorderID>00000000-0000-0000-0000-000000000000</RecorderID>
+		<VideoFrameRate>9223372036854775807</VideoFrameRate>
+		<VideoFrameSize>0,0,0,0</VideoFrameSize>
+		<VideoCompressorFourCC>0</VideoCompressorFourCC>
+		<AudioCompressorFourCC>0</AudioCompressorFourCC>
+		<AudioFrameRate>9223372036854775807</AudioFrameRate>
+		<AudioSampleType>-1</AudioSampleType>
+		<AudioChannelType>0</AudioChannelType>
+		<AbortCaptureOnDroppedFrames>false</AbortCaptureOnDroppedFrames>
+	</CaptureSettings>
+	<DefaultSequenceSettings ObjectID="17" ClassID="567bdf53-d6d9-4d61-b2f1-f4834bebea9b" Version="2">
+		<TotalVideoTracks>1</TotalVideoTracks>
+		<DefaultAudioStandardMonoTracks>0</DefaultAudioStandardMonoTracks>
+		<DefaultAudioStandardStereoTracks>1</DefaultAudioStandardStereoTracks>
+		<DefaultAudioStandard51Tracks>0</DefaultAudioStandard51Tracks>
+		<DefaultAudioSubmixMonoTracks>0</DefaultAudioSubmixMonoTracks>
+		<DefaultAudioSubmixStereoTracks>0</DefaultAudioSubmixStereoTracks>
+		<DefaultAudioSubmix51Tracks>0</DefaultAudioSubmix51Tracks>
+	</DefaultSequenceSettings>
+	<VideoCompileSettings ObjectID="18" ClassID="db372db5-7de2-4d3c-98ae-f42659d77b22" Version="9">
+		<VideoSettings ObjectRef="30"/>
+		<VideoCompilerClassIDFourCC>1061109567</VideoCompilerClassIDFourCC>
+		<VideoFileTypeFourCC>1096173910</VideoFileTypeFourCC>
+		<Compressor>1685288558</Compressor>
+		<Depth>24</Depth>
+		<Aspect43>false</Aspect43>
+		<Quality>100</Quality>
+		<UseDataRate>false</UseDataRate>
+		<DataRate>3500</DataRate>
+		<ForceRecompress>true</ForceRecompress>
+		<ForceRecompressValue>2</ForceRecompressValue>
+		<Deinterlace>false</Deinterlace>
+		<IgnoreVideoFilters>false</IgnoreVideoFilters>
+		<OptimizeStills>false</OptimizeStills>
+		<FramesAtMarkers>false</FramesAtMarkers>
+		<RealTimePreview>true</RealTimePreview>
+		<VideoFieldType>0</VideoFieldType>
+		<DoKeyframeEveryNFrames>false</DoKeyframeEveryNFrames>
+		<DoKeyframeEveryNFramesValue>0</DoKeyframeEveryNFramesValue>
+		<AddKeyframesAtMarkers>false</AddKeyframesAtMarkers>
+		<AddKeyframesAtEdits>false</AddKeyframesAtEdits>
+		<RelativeFrameSize>1</RelativeFrameSize>
+		<RenderDepth>0</RenderDepth>
+	</VideoCompileSettings>
+	<AudioCompileSettings ObjectID="19" ClassID="34b10007-ab6d-49a7-bac5-7b60d919e387" Version="6">
+		<AudioSettings ObjectRef="31"/>
+		<Compressor>1380013856</Compressor>
+		<Interleave>1</Interleave>
+		<SampleType>3</SampleType>
+	</AudioCompileSettings>
+	<VideoCompileSettings ObjectID="20" ClassID="db372db5-7de2-4d3c-98ae-f42659d77b22" Version="9">
+		<VideoSettings ObjectRef="32"/>
+		<VideoCompilerClassIDFourCC>1061109567</VideoCompilerClassIDFourCC>
+		<VideoFileTypeFourCC>1096173910</VideoFileTypeFourCC>
+		<Compressor>1685288558</Compressor>
+		<Depth>24</Depth>
+		<Aspect43>false</Aspect43>
+		<Quality>100</Quality>
+		<UseDataRate>false</UseDataRate>
+		<DataRate>3500</DataRate>
+		<ForceRecompress>true</ForceRecompress>
+		<ForceRecompressValue>2</ForceRecompressValue>
+		<Deinterlace>false</Deinterlace>
+		<IgnoreVideoFilters>false</IgnoreVideoFilters>
+		<OptimizeStills>false</OptimizeStills>
+		<FramesAtMarkers>false</FramesAtMarkers>
+		<RealTimePreview>true</RealTimePreview>
+		<VideoFieldType>0</VideoFieldType>
+		<DoKeyframeEveryNFrames>false</DoKeyframeEveryNFrames>
+		<DoKeyframeEveryNFramesValue>0</DoKeyframeEveryNFramesValue>
+		<AddKeyframesAtMarkers>false</AddKeyframesAtMarkers>
+		<AddKeyframesAtEdits>false</AddKeyframesAtEdits>
+		<RelativeFrameSize>1</RelativeFrameSize>
+		<RenderDepth>0</RenderDepth>
+	</VideoCompileSettings>
+	<AudioCompileSettings ObjectID="21" ClassID="34b10007-ab6d-49a7-bac5-7b60d919e387" Version="6">
+		<AudioSettings ObjectRef="33"/>
+		<Compressor>1380013856</Compressor>
+		<Interleave>1</Interleave>
+		<SampleType>3</SampleType>
+	</AudioCompileSettings>
+	<VideoCompileSettings ObjectID="22" ClassID="db372db5-7de2-4d3c-98ae-f42659d77b22" Version="9">
+		<VideoSettings ObjectRef="34"/>
+		<VideoCompilerClassIDFourCC>1061109567</VideoCompilerClassIDFourCC>
+		<VideoFileTypeFourCC>1096173910</VideoFileTypeFourCC>
+		<Compressor>1685288558</Compressor>
+		<Depth>24</Depth>
+		<Aspect43>false</Aspect43>
+		<Quality>100</Quality>
+		<UseDataRate>false</UseDataRate>
+		<DataRate>3500</DataRate>
+		<ForceRecompress>true</ForceRecompress>
+		<ForceRecompressValue>2</ForceRecompressValue>
+		<Deinterlace>false</Deinterlace>
+		<IgnoreVideoFilters>false</IgnoreVideoFilters>
+		<OptimizeStills>false</OptimizeStills>
+		<FramesAtMarkers>false</FramesAtMarkers>
+		<RealTimePreview>true</RealTimePreview>
+		<VideoFieldType>0</VideoFieldType>
+		<DoKeyframeEveryNFrames>false</DoKeyframeEveryNFrames>
+		<DoKeyframeEveryNFramesValue>0</DoKeyframeEveryNFramesValue>
+		<AddKeyframesAtMarkers>false</AddKeyframesAtMarkers>
+		<AddKeyframesAtEdits>false</AddKeyframesAtEdits>
+		<RelativeFrameSize>1</RelativeFrameSize>
+		<RenderDepth>0</RenderDepth>
+	</VideoCompileSettings>
+	<AudioCompileSettings ObjectID="23" ClassID="34b10007-ab6d-49a7-bac5-7b60d919e387" Version="6">
+		<AudioSettings ObjectRef="35"/>
+		<Compressor>1380013856</Compressor>
+		<Interleave>1</Interleave>
+		<SampleType>3</SampleType>
+	</AudioCompileSettings>
+	<VideoCompileSettings ObjectID="24" ClassID="db372db5-7de2-4d3c-98ae-f42659d77b22" Version="9">
+		<VideoSettings ObjectRef="36"/>
+		<VideoCompilerClassIDFourCC>1061109567</VideoCompilerClassIDFourCC>
+		<VideoFileTypeFourCC>1096173910</VideoFileTypeFourCC>
+		<Compressor>1685288558</Compressor>
+		<Depth>24</Depth>
+		<Aspect43>false</Aspect43>
+		<Quality>100</Quality>
+		<UseDataRate>false</UseDataRate>
+		<DataRate>3500</DataRate>
+		<ForceRecompress>true</ForceRecompress>
+		<ForceRecompressValue>2</ForceRecompressValue>
+		<Deinterlace>false</Deinterlace>
+		<IgnoreVideoFilters>false</IgnoreVideoFilters>
+		<OptimizeStills>false</OptimizeStills>
+		<FramesAtMarkers>false</FramesAtMarkers>
+		<RealTimePreview>true</RealTimePreview>
+		<VideoFieldType>0</VideoFieldType>
+		<DoKeyframeEveryNFrames>false</DoKeyframeEveryNFrames>
+		<DoKeyframeEveryNFramesValue>0</DoKeyframeEveryNFramesValue>
+		<AddKeyframesAtMarkers>false</AddKeyframesAtMarkers>
+		<AddKeyframesAtEdits>false</AddKeyframesAtEdits>
+		<RelativeFrameSize>1</RelativeFrameSize>
+		<RenderDepth>0</RenderDepth>
+	</VideoCompileSettings>
+	<AudioCompileSettings ObjectID="25" ClassID="34b10007-ab6d-49a7-bac5-7b60d919e387" Version="6">
+		<AudioSettings ObjectRef="37"/>
+		<Compressor>1380013856</Compressor>
+		<Interleave>1</Interleave>
+		<SampleType>3</SampleType>
+	</AudioCompileSettings>
+	<VideoCompileSettings ObjectID="26" ClassID="db372db5-7de2-4d3c-98ae-f42659d77b22" Version="9">
+		<VideoSettings ObjectRef="38"/>
+		<VideoCompilerClassIDFourCC>1061109567</VideoCompilerClassIDFourCC>
+		<VideoFileTypeFourCC>1096173910</VideoFileTypeFourCC>
+		<Compressor>1685288558</Compressor>
+		<Depth>24</Depth>
+		<Aspect43>false</Aspect43>
+		<Quality>100</Quality>
+		<UseDataRate>false</UseDataRate>
+		<DataRate>3500</DataRate>
+		<ForceRecompress>true</ForceRecompress>
+		<ForceRecompressValue>2</ForceRecompressValue>
+		<Deinterlace>false</Deinterlace>
+		<IgnoreVideoFilters>false</IgnoreVideoFilters>
+		<OptimizeStills>false</OptimizeStills>
+		<FramesAtMarkers>false</FramesAtMarkers>
+		<RealTimePreview>true</RealTimePreview>
+		<VideoFieldType>0</VideoFieldType>
+		<DoKeyframeEveryNFrames>false</DoKeyframeEveryNFrames>
+		<DoKeyframeEveryNFramesValue>0</DoKeyframeEveryNFramesValue>
+		<AddKeyframesAtMarkers>false</AddKeyframesAtMarkers>
+		<AddKeyframesAtEdits>false</AddKeyframesAtEdits>
+		<RelativeFrameSize>1</RelativeFrameSize>
+		<RenderDepth>0</RenderDepth>
+	</VideoCompileSettings>
+	<AudioCompileSettings ObjectID="27" ClassID="34b10007-ab6d-49a7-bac5-7b60d919e387" Version="6">
+		<AudioSettings ObjectRef="39"/>
+		<Compressor>1380013856</Compressor>
+		<Interleave>1</Interleave>
+		<SampleType>3</SampleType>
+	</AudioCompileSettings>
+	<VideoSettings ObjectID="28" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="29" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<VideoSettings ObjectID="30" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="31" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<VideoSettings ObjectID="32" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="33" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<VideoSettings ObjectID="34" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="35" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<VideoSettings ObjectID="36" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="37" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<VideoSettings ObjectID="38" ClassID="58474264-30c4-43a2-bba5-dc0812df8a3a" Version="9">
+		<FrameRate>10160640000</FrameRate>
+		<FrameSize>0,0,1920,1080</FrameSize>
+		<PixelAspectRatio>1,1</PixelAspectRatio>
+		<MaximumBitDepth>false</MaximumBitDepth>
+	</VideoSettings>
+	<AudioSettings ObjectID="39" ClassID="6baf5521-b132-4634-840e-13cec5bc86a4" Version="7">
+		<FrameRate>5292000</FrameRate>
+		<ChannelType>1</ChannelType>
+	</AudioSettings>
+	<ClipProjectItem ObjectUID="c2ccd56f-511d-47f4-a0b9-0002cd5467f0" ClassID="cb4e0ed7-aca1-4171-8525-e3658dec06dd" Version="1">
+		<ProjectItem Version="1">
+			<Node Version="1">
+				<Properties Version="1">
+					<project.icon.view.grid.order>0</project.icon.view.grid.order>
+				</Properties>
+			</Node>
+			<Name>Ajuste</Name>
+		</ProjectItem>
+		<MasterClip ObjectURef="c2ccd56f-4522-4617-9ef8-00035d00dec0"/>
+	</ClipProjectItem>
+	<MasterClip ObjectUID="c2ccd56f-4522-4617-9ef8-00035d00dec0" ClassID="fb11c33a-b0a9-4465-aa94-b6d5db2628cf" Version="11">
+		<LoggingInfo ObjectRef="40"/>
+		<Clips Version="1">
+			<Clip Index="0" ObjectRef="41"/>
+		</Clips>
+		<AudioClipChannelGroups ObjectRef="42"/>
+		<Name>Ajuste</Name>
+		<IsAdjustmentLayer>true</IsAdjustmentLayer>
+		<OriginatingProjectGuid>00000000-0000-0000-0000-000000000000</OriginatingProjectGuid>
+		<OriginatingMasterClipID>00000000-0000-0000-0000-000000000000</OriginatingMasterClipID>
+		<MasterClipChangeVersion>0</MasterClipChangeVersion>
+	</MasterClip>
+	<ClipLoggingInfo ObjectID="40" ClassID="77ab7fdd-dcdf-465d-9906-7a330ca1e738" Version="8">
+		<CaptureMode>2</CaptureMode>
+		<ClipName>Ajuste</ClipName>
+		<MediaFrameRate>10160640000</MediaFrameRate>
+		<TimecodeFormat>102</TimecodeFormat>
+	</ClipLoggingInfo>
+	<VideoClip ObjectID="41" ClassID="9308dbef-2440-4acb-9ab2-953b9a4e82ec" Version="11">
+		<Clip Version="18">
+			<Node Version="1">
+				<Properties Version="1">
+					<BE.Prefs.SyntheticMedia.DefaultIsDropFrame>true</BE.Prefs.SyntheticMedia.DefaultIsDropFrame>
+				</Properties>
+			</Node>
+			<Source ObjectRef="49"/>
+			<ClipID>c2ccd56f-4b82-4176-b238-0006d4feaef1</ClipID>
+			<InPoint>0</InPoint>
+			<OutPoint>1270080000000</OutPoint>
+			<InUse>false</InUse>
+		</Clip>
+	</VideoClip>
+	<ClipChannelGroupVectorSerializer ObjectID="42" ClassID="a3127a8c-95d4-456e-a7f5-171b3f922426" Version="1">
+	</ClipChannelGroupVectorSerializer>
+	<VideoMediaSource ObjectID="49" ClassID="e64ddf74-8fac-4682-8aa8-0e0ca2248949" Version="2">
+		<MediaSource Version="4">
+			<Content Version="10">
+			</Content>
+			<Media ObjectURef="c2ccd56f-f082-46ae-b697-0004c06dab70"/>
+		</MediaSource>
+		<OriginalDuration>10973491200000000</OriginalDuration>
+	</VideoMediaSource>
+	<Media ObjectUID="c2ccd56f-f082-46ae-b697-0004c06dab70" ClassID="7a5c103e-f3ac-4391-b6b4-7cc3d2f9a7ff" Version="27">
+		<VideoStream ObjectRef="52"/>
+		<FilePath>1112293707</FilePath>
+		<Infinite>true</Infinite>
+		<ImplementationID>42008e7a-de6f-4270-96de-7e287abb9b4b</ImplementationID>
+		<Title>Ajuste</Title>
+		<ActualMediaFilePath>1112293707</ActualMediaFilePath>
+		<ContentAndMetadataState>00000000-0000-0000-0000-000000000000</ContentAndMetadataState>
+		<ConformedAudioRate>9223372036854775807</ConformedAudioRate>
+	</Media>
+	<VideoStream ObjectID="52" ClassID="a36e4719-3ec6-4a0c-ab11-8b4aab377aa5" Version="19">
+		<IsStill>true</IsStill>
+		<IsContinuousTime>true</IsContinuousTime>
+		<SelectedColorSpace>{}</SelectedColorSpace>
+		<OverriddenColorSpace>{}</OverriddenColorSpace>
+		<InputLUTSpecified>false</InputLUTSpecified>
+		<InputLUTID>00000000-0000-0000-0000-000000000000</InputLUTID>
+		<FrameRate>10160640000</FrameRate>
+		<FrameRect>0,0,1920,1080</FrameRect>
+		<Duration>10973491200000000</Duration>
+		<CodecType>1380013856</CodecType>
+		<FieldTypeIsUncertain>true</FieldTypeIsUncertain>
+	</VideoStream>
+</PremiereData>

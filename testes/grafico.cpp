@@ -407,7 +407,7 @@ int main(int, char** v) {
         auto visivel = [&] { return g_faixa.h && IsWindowVisible(g_faixa.h); };
         desenha(); CONFERE(g_lista.es.size() == 3 && g_lista.es[2].nome == "Transform" && g_lista.es[2].alt == 200);
         falar(p, "F\t1\tn1\t\t\t\t"); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 100, 300));
-        falar(p, "F\t1\tn1\tn9\tKPrime Adjustment 1080x1920 60 · V5\t\t1,2,Transform");
+        falar(p, "F\t1\tn1\tn9\tCamada de ajuste 1080x1920 60 · V5\t\t1,2,Transform");
         CONFERE(visivel() && g_rPreso.top == 270 && g_rPreso.bottom == 470 && g_rPreso.right == 928);
         foto(g_faixa.h, std::string(v[1]) + "/presa.bmp");
         CONFERE(pega(WM_LBUTTONDOWN, 200, 300) && pega(WM_LBUTTONUP, 600, 700) && !pega(WM_LBUTTONUP, 600, 700));  // a subida também some, uma vez

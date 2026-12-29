@@ -11,8 +11,12 @@ const require = createRequire(import.meta.url), aqui = path.dirname(fileURLToPat
 export const dormir = (ms) => new Promise((f) => setTimeout(f, ms));
 export const raiz = path.join(aqui, '..', '..');
 
+// Quem roda os scripts no Premiere é a Ponte Claude, à parte deste projeto. PONTE_CLAUDE diz onde ela está.
+const servidor = process.env.PONTE_CLAUDE || path.join(raiz, '..', 'ponteclaude', 'mcp', 'servidor.mjs');
+
 export function abrir() {
-  const p = spawn(process.execPath, [path.join(raiz, '..', 'ponteclaude', 'mcp', 'servidor.mjs')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+  if (!fs.existsSync(servidor)) throw new Error('Não achei a Ponte Claude em ' + servidor + '. Ponha em PONTE_CLAUDE o caminho do servidor.mjs dela');
+  const p = spawn(process.execPath, [servidor], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
   const espera = new Map();
   let n = 0, resto = '';
   p.stdout.setEncoding('utf8');

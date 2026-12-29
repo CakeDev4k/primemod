@@ -2,21 +2,17 @@
 // Rode depois de cena.mjs. As fotos saem do próprio Premiere e são contadas com Python (PIL).
 import fs from 'node:fs';
 import path from 'node:path';
-import vm from 'node:vm';
 import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { P, montar, animar, motor, dormir } from './base.mjs';
-import { pede, raiz } from './ponte.mjs';
 const sai = path.resolve(process.argv[2]).replace(/\\/g, '/'); fs.mkdirSync(sai, { recursive: true });
 let falhas = 0;
 const confere = (nome, ok, mais = '') => { if (!ok) falhas++; console.log(ok ? 'ok    ' : 'FALHOU', nome, mais); };
 const info = await P.js('var s=app.project.activeSequence;return {W:s.frameSizeHorizontal,H:s.frameSizeVertical,tb:String(s.timebase),n:s.videoTracks.numTracks};');
 
-// Camada de ajuste: o script não cria; importa um projeto mínimo, montado como o KPrime faz.
-const ctx = vm.createContext({ KPrimeHost: {} });
-vm.runInContext(fs.readFileSync(path.join(raiz, '..', '..', 'com.threshold.kprime', 'jsx', 'ppro', 'project_items.jsx'), 'utf8'), ctx);
-const fps = String(Math.round(254016000000 / Number(info.tb)));
-fs.writeFileSync(sai + '/ajuste.prproj', zlib.gzipSync(ctx.KPrimeHost._kpSyntheticProjectXml('adjustment', { width: info.W, height: info.H, par: '1.0', fps, parNum: 1, parDen: 1, frameTicks: info.tb }, 'Ajuste')));
+// Camada de ajuste: o script não cria; importa um projeto mínimo com uma só. Ele é de 1920x1080 a 25 fps.
+if (info.W !== 1920 || info.H !== 1080 || info.tb !== '10160640000') throw new Error('Rode cena.mjs antes: a camada de teste é de 1920x1080 a 25 fps');
+fs.writeFileSync(sai + '/ajuste.prproj', zlib.gzipSync(fs.readFileSync(new URL('./ajuste.xml', import.meta.url))));
 const acha = 'function acha(b,n){var i,x,r;for(i=0;i<b.children.numItems;i++){x=b.children[i];if(x.type===2){r=acha(x,n);if(r)return r;}else if(x.name===n)return x;}return null;}';
 await P.js(`${acha}if(!acha(app.project.rootItem,"Ajuste"))app.project.importFiles([${JSON.stringify(sai + '/ajuste.prproj')}],true,app.project.rootItem,false);return !!acha(app.project.rootItem,"Ajuste");`);
 

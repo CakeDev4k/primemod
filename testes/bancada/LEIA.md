@@ -1,10 +1,13 @@
 # Bancada do Parenting (Premiere de verdade)
 
-Precisa do Premiere 2027 aberto, do painel Ponte Claude e do gravador instalado. Toda chamada
+Só para quem mexe no projeto: os testes comuns, em `testes/`, não precisam de nada disto.
+
+Precisa do Premiere 2027 aberto, da Ponte Claude (à parte; a variável `PONTE_CLAUDE` aponta para o `servidor.mjs`
+dela), do gravador instalado e, para comparar imagens, de Python com Pillow. Toda chamada
 confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e não mexe em nada.
 
 - `ponte.mjs`, `base.mjs`: conversa com o Premiere e montagem da cena
-- `cena.mjs <pasta com fundo.png, pai.png e filho.png>`: cria a sequência "Parent bancada"
+- `cena.mjs [pasta com fundo.png, pai.png e filho.png]`: usa `midia/` se não disser outra; cria a sequência "Parent bancada"
 - `velocidade.mjs`: tempo de ligar e refazer, por etapa
 - `estabilidade.mjs`: precisão quadro a quadro, Ctrl+Z, refazer, corte, avô, 20 edições seguidas
 - `grande.mjs 400`: peso de uma sequência cheia

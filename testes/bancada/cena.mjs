@@ -1,6 +1,8 @@
-// Monta a sequência de teste: node cena.mjs <pasta das imagens>
+// Monta a sequência de teste: node cena.mjs [pasta das imagens]
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { abrir } from './ponte.mjs';
-const P = abrir(), d = process.argv[2].replace(/\\/g, '/');
+const P = abrir(), d = path.resolve(process.argv[2] || fileURLToPath(new URL('./midia', import.meta.url))).replace(/\\/g, '/');
 const r = await P.js(`var d=${JSON.stringify(d)},i,l,a,s,t;app.project.importFiles([d+"/fundo.png",d+"/pai.png",d+"/filho.png"],true,app.project.rootItem,false);
 var g={};for(i=0;i<app.project.rootItem.children.numItems;i++){a=app.project.rootItem.children[i];g[a.name]=a;}
 s=app.project.createNewSequenceFromClips("Parent bancada",[g["fundo.png"]],app.project.rootItem);app.project.activeSequence=s;
