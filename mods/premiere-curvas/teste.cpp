@@ -13,6 +13,8 @@ static std::vector<std::pair<UINT, LPARAM>> g_cliques;
 static SHORT falsaTecla(int k) { return (k == VK_LBUTTON && g_falsoBotao) || (k == VK_ESCAPE && g_falsoEsc) ? (SHORT)0x8000 : 0; }
 static BOOL falsoCursor(POINT* p) { *p = g_falsoMouse; return TRUE; }
 static HWND falsaSob(POINT p) { RECT r; GetWindowRect(g_falsaTimeline, &r); return PtInRect(&r, p) ? g_falsaTimeline : nullptr; }
+static SHORT falsoTeclado(int);  // o teclado de verdade pode ter um Ctrl apertado na hora
+#define GetKeyState falsoTeclado
 #define GetAsyncKeyState falsaTecla
 #define GetCursorPos falsoCursor
 #define WindowFromPoint falsaSob
@@ -26,6 +28,7 @@ static BOOL falsoMonitor(HMONITOR, MONITORINFO* m) { m->rcWork = {-4000, 0, -300
 #define WH_MOD
 #include "../../nativo/compat/windhawk_api.h"
 #include "mod.cpp"
+static SHORT falsoTeclado(int) { return 0; }
 
 static int g_erros = 0;
 #define CONFERE(c) do { if (!(c)) { printf("FALHOU linha %d: %s\n", __LINE__, #c); g_erros++; } } while (0)
