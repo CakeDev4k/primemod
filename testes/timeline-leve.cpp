@@ -71,6 +71,9 @@ static void Caso(const char* nome, bool devePular, const std::function<void()>& 
 }
 
 int main() {
+    // O teste passa de 5 s sem ler mensagens num PC ocupado. O Windows então dá a janela por travada e mexe
+    // na fila de redesenho por conta própria, e a comparação acusava o mod.
+    DisableProcessWindowsGhosting();
 #define ORIG(f) f##_Original = f
     ORIG(BeginPaint); ORIG(ValidateRect); ORIG(ValidateRgn); ORIG(RedrawWindow); ORIG(UpdateWindow);
     ORIG(ScrollWindow); ORIG(ScrollWindowEx); ORIG(ShowWindow); ORIG(SetWindowPos);
