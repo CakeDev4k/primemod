@@ -2,28 +2,31 @@
 // usuário desviado para uma chave de teste, para não tocar no de verdade.
 #include <windows.h>
 #include <stdio.h>
-#ifndef MN_GETHMENU
-#define MN_GETHMENU 0x01E1
-#endif
+static int g_escolha;
+// No lugar do TrackPopupMenuEx do Windows, posto antes de o motor entrar. Um menu de verdade fecha
+// ou perde a tecla conforme o que a pessoa faz no PC, e o teste falhava sem defeito nenhum no mod.
+static BOOL WINAPI MenuFalso(HMENU u, UINT f, int, int, HWND h, LPTPMPARAMS) {
+    wchar_t b[128] = L""; GetMenuStringW(u, 4, b, 128, MF_BYPOSITION);
+    printf("itens %d quinto %ls\n", GetMenuItemCount(u), b); fflush(stdout);
+    const UINT id = GetMenuItemID(u, g_escolha); SetLastError(0);
+    if (f & TPM_RETURNCMD) return (BOOL)id;
+    PostMessageW(h, WM_COMMAND, id, 0); return TRUE;
+}
+static bool TrocarMenu() {
+    BYTE* p = (BYTE*)GetProcAddress(GetModuleHandleW(L"user32.dll"), "TrackPopupMenuEx"); DWORD v;
+    BYTE s[16] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0, 0x90, 0x90, 0x90, 0x90}; void* f = (void*)MenuFalso; memcpy(s + 2, &f, 8);
+    if (!p || !VirtualProtect(p, 16, PAGE_EXECUTE_READWRITE, &v)) return false;
+    memcpy(p, s, 16); VirtualProtect(p, 16, v, &v); FlushInstructionCache(GetCurrentProcess(), p, 16); return true;
+}
 static LRESULT CALLBACK P(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_DESTROY) PostQuitMessage(0);
     // WM_APP: abre o menu da timeline (wParam 1 = com TPM_RETURNCMD, +2 = o menu do clipe) e escolhe o item lParam sozinho.
     if (m == WM_APP) {
-        static LPARAM escolha; escolha = l;
+        g_escolha = (int)l;
         HMENU u = CreatePopupMenu();
         const wchar_t* c[] = {L"Cut", L"Copy", L"Clear", L"&Nest...", L"Rename...", L"Label"};
         const wchar_t* t[] = {L"Close Panel", L"Work Area Bar", L"Create Preset from Sequence...", L"&Reveal Sequence in Project\tX", L"Link Media...", L"Label"};
         for (int i = 0; i < 6; i++) AppendMenuW(u, MF_STRING, 100 + i, w & 2 ? c[i] : t[i]);
-        SetTimer(h, 2, 150, [](HWND w, UINT, UINT_PTR id, DWORD) {
-            KillTimer(w, id);
-            HWND p = FindWindowW(L"#32768", nullptr); DWORD pid = 0;
-            if (p) GetWindowThreadProcessId(p, &pid);
-            if (pid != GetCurrentProcessId()) { EndMenu(); return; }
-            HMENU u = (HMENU)SendMessageW(p, MN_GETHMENU, 0, 0); wchar_t b[128] = L"";
-            GetMenuStringW(u, 4, b, 128, MF_BYPOSITION);
-            printf("itens %d quinto %ls\n", GetMenuItemCount(u), b); fflush(stdout);
-            PostMessageW(p, 0x01E5, escolha, 0); PostMessageW(p, WM_KEYDOWN, VK_RETURN, 0);
-        });
         int r = TrackPopupMenuEx(u, w & 1 ? TPM_RETURNCMD : 0, -2900, -2900, h, nullptr);
         printf("menu %d sobra %d\n", r, GetMenuItemCount(u)); fflush(stdout);
         DestroyMenu(u); return 0;
@@ -33,6 +36,7 @@ static LRESULT CALLBACK P(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 int main() {
+    if (!TrocarMenu()) return 1;
     HKEY k;
     RegCreateKeyW(HKEY_CURRENT_USER, L"Software\\ThresholdModsHospedeiro", &k);
     RegOverridePredefKey(HKEY_CURRENT_USER, k);
