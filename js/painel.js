@@ -15,34 +15,62 @@
     return b;
   }
 
-  function lista() {
-    const c = $('#corpo');
-    c.textContent = '';
-    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = true; $('#premiere').hidden = false;
-    for (const m of mods) {
-      const a = el('article', 'mod'), t = el('div', 'topo'), abre = el('button', 'cresce abre');
-      abre.append(el('b', '', m.nome), el('small', '', m.nota || m.resumo));
-      abre.onclick = () => ir(m.id);
-      const eng = el('button', 'icone', '⚙'); eng.setAttribute('aria-label', 'Configurar ' + m.nome); eng.onclick = abre.onclick;
-      t.append(abre, eng, interruptor(m.nome, m.ligado, (v) => alternar(m, v)));
-      a.append(t);
-      if (m.aviso) {
-        const v = el('div', 'aviso');
-        v.append(el('span', 'cresce', m.aviso));
-        if (m.acao) { const b = el('button', 'menor', m.acao === 'windhawk' ? 'Passar para cá' : 'Religar'); b.disabled = ocupado; b.onclick = () => (m.acao === 'windhawk' ? windhawk() : religar(m)); v.append(b); }
-        a.append(v);
-      }
-      c.append(a);
-    }
-    for (const p of Mods.PAINEIS) {
-      const a = el('article', 'mod'), t = el('div', 'topo'), x = el('div', 'cresce'), b = el('button', 'menor', 'Abrir');
-      x.append(el('b', '', p.nome), el('small', '', p.resumo));
-      b.onclick = () => cep.requestOpenExtension(p.id, '');
-      t.append(x, b); a.append(t); c.append(a);
-    }
+  function botao(classe, icone, texto) {
+    const b = el('button', classe);
+    b.append(Icones.icone(icone), el('span', '', texto));
+    return b;
+  }
+  const quadro = (m, ligado, classe) => { const q = el('span', 'quadro' + (ligado ? ' ligado' : '') + (classe ? ' ' + classe : '')); q.append(Icones.icone(Icones.doMod(m).icone)); return q; };
+
+  function aviso(m) {
+    const v = el('div', 'aviso');
+    v.append(Icones.icone('aviso'), el('span', 'cresce', m.aviso));
+    if (m.acao) { const b = el('button', 'menor', m.acao === 'windhawk' ? 'Passar para cá' : 'Religar'); b.disabled = ocupado; b.onclick = () => (m.acao === 'windhawk' ? windhawk() : religar(m)); v.append(b); }
+    return v;
   }
 
-  function ir(id) { tela = id; Cor.fechar(); $('#corpo').scrollTop = 0; desenhar(); }
+  function item(m) {
+    const a = el('article', 'item'), t = el('div', 'topo'), abre = el('button', 'cresce abre'), x = el('span', 'cresce'), s = el('small', '', m.nota || m.resumo);
+    s.title = m.resumo;
+    x.append(el('b', '', m.nome), s);
+    abre.append(quadro(m, m.ligado), x, Icones.icone('abre', 'seta'));
+    abre.onclick = () => ir(m.id);
+    t.append(abre, interruptor(m.nome, m.ligado, (v) => alternar(m, v)));
+    a.append(t);
+    if (m.aviso) a.append(aviso(m));
+    return a;
+  }
+  // Um painel à parte: não liga nem desliga, só abre.
+  function atalho(p) {
+    const a = el('article', 'item'), t = el('div', 'topo'), abre = el('button', 'cresce abre'), x = el('span', 'cresce'), s = el('small', '', p.resumo);
+    s.title = p.resumo;
+    x.append(el('b', '', p.nome), s);
+    abre.append(quadro(p, false), x, Icones.icone('janela', 'seta'));
+    abre.setAttribute('aria-label', 'Abrir o painel ' + p.nome);
+    abre.onclick = () => cep.requestOpenExtension(p.id, '');
+    t.append(abre); a.append(t);
+    return a;
+  }
+
+  function lista() {
+    const c = $('#corpo'), onde = c.scrollTop;
+    c.textContent = '';
+    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = true; $('#premiere').hidden = false;
+    for (const [g, nome, icone] of Icones.GRUPOS) {
+      const daqui = mods.map((m) => Object.assign({}, daLista(m.id), m)).filter((m) => Icones.doMod(m).grupo === g), paineis = Mods.PAINEIS.filter((p) => Icones.doMod(p).grupo === g);
+      if (!daqui.length && !paineis.length) continue;
+      const s = el('section', 'secao'), h = el('h2'), q = el('div', 'quadra');
+      h.append(Icones.icone(icone), el('span', 'cresce', nome));
+      if (daqui.length) h.append(el('small', '', daqui.filter((m) => m.ligado).length + ' de ' + daqui.length + (daqui.length === 1 ? ' ligado' : ' ligados')));
+      q.append(...daqui.map((m) => item(mod(m.id))), ...paineis.map(atalho));
+      s.append(h, q); c.append(s);
+    }
+    c.scrollTop = onde;
+  }
+
+  let rolagem = 0;
+  // Ao voltar, a lista reaparece onde estava.
+  function ir(id) { const c = $('#corpo'); if (id && !tela) rolagem = c.scrollTop; tela = id; Cor.fechar(); desenhar(); c.scrollTop = id ? 0 : rolagem; }
 
   // Grava depois de um instante parado: arrastar um controle muda muitas vezes por segundo.
   const pendentes = {};
@@ -59,16 +87,24 @@
   }
 
   function opcoes(id) {
-    const m = mod(id), cat = daLista(id), c = $('#corpo');
+    const m = mod(id), cat = daLista(id), c = $('#corpo'), onde = c.scrollTop;
     c.textContent = '';
-    $('#titulo').textContent = m.nome; $('#voltar').hidden = false; $('#premiere').hidden = true;
-    const lig = el('div', 'linha forte');
-    lig.append(el('span', 'cresce', m.ligado ? 'Ligado' : 'Desligado'), interruptor(m.nome, m.ligado, (v) => alternar(m, v)));
-    c.append(lig);
+    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    const capa = el('section', 'capa'), t = el('div', 'topo'), x = el('div', 'cresce');
+    x.append(el('b', '', m.nome), el('small', '', m.ligado ? 'Ligado' : 'Desligado'));
+    t.append(quadro(Object.assign({}, cat, m), m.ligado, 'grande'), x, interruptor(m.nome, m.ligado, (v) => alternar(m, v)));
+    capa.append(t, el('p', '', m.resumo));
+    if (m.nota) capa.append(el('p', 'nota', m.nota));
+    if (m.aviso) capa.append(aviso(m));
+    c.append(capa);
+    // As linhas seguidas ficam no mesmo quadro; um título ou a paleta começa outro.
+    let q = null;
+    const linha = (l) => { if (!q) c.append(q = el('div', 'quadra')); q.append(l); };
+    if (cat.opcoes.length && !['titulo', 'paleta'].includes(cat.opcoes[0].tipo)) c.append(el('h3', '', 'Ajustes'));
     for (const o of cat.opcoes) {
       if (o.so && m.valores[o.so[0]] !== o.so[1]) continue;
-      if (o.tipo === 'titulo') { c.append(el('h3', '', o.nome)); continue; }
-      if (o.tipo === 'paleta') { paleta(c, id, o); continue; }
+      if (o.tipo === 'titulo') { q = null; c.append(el('h3', '', o.nome)); continue; }
+      if (o.tipo === 'paleta') { q = null; c.append(el('h3', '', o.nome)); paleta(c, id, o); continue; }
       const l = el('div', 'linha'), v = m.valores[o.chave], nome = el('span', 'cresce', o.nome);
       l.append(nome);
       if (o.dica) nome.append(dica(o.dica));
@@ -87,17 +123,18 @@
         l.append(cx, n);
       }
       if (o.tipo === 'cor') cor(l, id, o);
-      c.append(l);
+      linha(l);
     }
-    const r = el('button', 'texto', 'Voltar ao padrão');
+    const r = botao('texto', 'desfazer', 'Voltar ao padrão');
     r.onclick = () => { const p = {}; for (const o of cat.opcoes) if (o.chave) p[o.chave] = (padroes[id] || {})[o.chave] !== undefined ? padroes[id][o.chave] : o.padrao || ''; mudar(id, p, true); desenhar(); };
     if (cat.opcoes.length) c.append(r);
+    c.scrollTop = onde;
   }
 
   function cor(l, id, o) {
     const b = el('button', 'amostra'), t = el('code');
     const pintar = () => { const v = Mods.normalizarCor(mod(id).valores[o.chave]); b.style.background = v || 'transparent'; b.classList.toggle('vazia', !v); t.textContent = v || 'automático'; limpar.hidden = !o.opcional || !v; };
-    const limpar = el('button', 'icone', '×'); limpar.setAttribute('aria-label', 'Voltar ' + o.nome + ' ao automático');
+    const limpar = el('button', 'icone'); limpar.append(Icones.icone('limpar')); limpar.setAttribute('aria-label', 'Voltar ' + o.nome + ' ao automático');
     limpar.onclick = () => { mudar(id, { [o.chave]: '' }, true); pintar(); };
     b.setAttribute('aria-label', 'Cor: ' + o.nome);
     b.onclick = () => Cor.abrir(b, mod(id).valores[o.chave], (v) => { mudar(id, { [o.chave]: v }); pintar(); });
@@ -124,13 +161,13 @@
     g.append(meu);
     c.append(g);
     if (atual !== 'custom') {
-      const p = lista.find((x) => x.id === atual), b = el('button', 'menor largo', 'Editar as cores desta paleta');
+      const p = lista.find((x) => x.id === atual), b = botao('menor largo', 'lapis', 'Editar as cores desta paleta');
       b.disabled = !p;
       b.onclick = () => { const n = { [o.chave]: 'custom' }; for (const k of Mods.CORES) n['customTheme.' + k] = p[k] || ''; mudar(id, n, true); desenhar(); };
       c.append(b);
       return;
     }
-    const l = el('div', 'dupla'), copia = el('button', 'menor', 'Copiar tema'), cola = el('button', 'menor', 'Colar tema');
+    const l = el('div', 'dupla'), copia = botao('menor', 'copiar', 'Copiar tema'), cola = botao('menor', 'colar', 'Colar tema');
     const area = (texto) => { const t = el('textarea', 'fora'); t.value = texto || ''; document.body.append(t); t.focus(); t.select(); return t; };
     copia.onclick = () => { const t = area(Mods.temaTexto(mod(id).valores)); document.execCommand('copy'); t.remove(); recado('Tema copiado', 'bom'); };
     cola.onclick = () => { const t = area(); document.execCommand('paste'); const n = Mods.lerTema(t.value); t.remove(); if (!n) return recado('Copie um tema antes de colar', 'ruim'); mudar(id, n, true); desenhar(); recado('Tema colado', 'bom'); };
@@ -189,6 +226,7 @@
     desenhar();
   }
 
+  $('#voltar').append(Icones.icone('voltar'));
   $('#voltar').onclick = () => { ir(''); ler(); };
   addEventListener('focus', () => { if (!ocupado) ler(); });
   $('#premiere').textContent = versao ? 'Premiere ' + versao : '';

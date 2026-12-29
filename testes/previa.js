@@ -12,7 +12,7 @@
   const reg = { 'Config\\premiere-pro-theme': { Ligado: '1' }, 'Config\\premiere-pro-theme\\Opcoes': { palette: 'threshold' }, 'Config\\premiere-timeline-leve': { Ligado: '1' },
     'premiere-pro-theme': { Pid: '7', Motor: caso === 'windhawk' ? 'windhawk' : 'ligado' }, 'premiere-timeline-leve': { Pid: '7', Motor: caso || 'ligado' } };
   window.gravou = [];
-  window.Sistema = { ler: async () => JSON.parse(JSON.stringify(reg)), gravar: async (m) => { gravou.push(m); for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, carregar: async () => 0, pid: () => '7', primeiraVez: async () => false,
+  window.Sistema = { ler: async () => JSON.parse(JSON.stringify(reg)), gravar: async (m) => { gravou.push(m); for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, carregar: async () => 0, acordar: () => {}, pid: () => '7', primeiraVez: async () => false,
     padroes: () => ({ 'premiere-pro-theme': { strength: '100', ceiling: '28', highlight: 'true', dvauiHook: 'true', brushHook: 'true', menuHook: 'true', nativeDarkMode: 'true', gdiHook: 'true', monitorBand: 'false', uxpPanels: 'false', 'customTheme.base': '#050505' } }),
     largarWindhawk: async () => { reg['premiere-pro-theme'].Motor = reg['premiere-timeline-leve'].Motor = 'ligado'; return 'ok'; } };
 })();
