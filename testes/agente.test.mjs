@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url), raiz = path.dirname(path.dirname
 const espera = (ms) => new Promise((f) => setTimeout(f, ms));
 
 async function agente(reg) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-agente-')), pedidos = path.join(tmp, 'ThresholdMods', 'pedidos'), scripts = [], ditos = [];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-agente-')), pedidos = path.join(tmp, 'ThresholdMods', 'pedidos'), scripts = [], ditos = [], ordem = [];
   let aviso = null;
   const w = { console: { log: (t) => ditos.push(t) }, process: { env: { LOCALAPPDATA: tmp } }, setTimeout, setInterval: () => 0, URL,
     require: (n) => (n === 'fs' ? { ...fs, watch: (p, f) => { aviso = f; } } : n === 'net' ? { connect: () => ({ setEncoding() {}, on() {} }) } : require(n)) };
@@ -25,12 +25,12 @@ async function agente(reg) {
   w.Base = { cep, host: async (n) => { scripts.push('host ' + n); return { seq: 's', clipes: [{ id: 'a' }], filhos: [{ id: 'a' }] }; } };
   w.Vivo = { ligados: () => [], soltar: async (s, ids) => { scripts.push('soltar ' + ids); }, grafico() {}, pedido() {}, olha() {} };
   w.Gravador = { dormir: espera };
-  w.Sistema = { ler: async () => reg, primeiraVez: async () => false, carregar: async () => 0, pid: () => '7' };
+  w.Sistema = { ler: async () => reg, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); }, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
   for (const f of ['js/mods.js', 'js/agente-mods.js', 'js/agente.js']) roda(f);
   for (let i = 0; i < 100 && !aviso; i++) await espera(10);
   assert.ok(aviso, 'o agente não terminou de abrir: ' + ditos);
   let n = 0;
-  return { scripts, ditos, pedidos, dados: path.dirname(pedidos), fim: () => fs.rmSync(tmp, { recursive: true }),
+  return { scripts, ditos, ordem, pedidos, dados: path.dirname(pedidos), fim: () => fs.rmSync(tmp, { recursive: true }),
     async pede(nome, t = '') { scripts.length = 0; fs.writeFileSync(path.join(pedidos, nome === 'acordar' ? nome : `${nome}-7-${++n}`), t); aviso(); await espera(250); } };
 }
 const on = (id, op) => ({ ['Config\\' + id]: { Ligado: '1' }, ...(op && { ['Config\\' + id + '\\Opcoes']: op }) });
@@ -50,6 +50,7 @@ test('duplicar: o script certo, com as opções da pessoa e os padrões', async 
 
 test('aninhar e tirar só o Parent: respondem à janela nativa', async () => {
   const a = await agente(on(AN));
+  assert.deepEqual(a.ordem.slice(0, 2), ['quedas', 'carregar'], 'a queda é vista antes de os mods entrarem');
   assert.match(a.scripts[0], /^\$\.thresholdAninhar \|\| \$\.evalFile\(.*aninhar\.jsx"\); \$\.thresholdAninhar\.estado/);
   await a.pede('aninhar-abriu', '0\tNested Sequence \t');
   assert.equal(fs.readFileSync(path.join(a.dados, 'aninhar-7.txt'), 'utf8'), 'Nested Sequence 01\tolho.png\t\t');

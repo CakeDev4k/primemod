@@ -36,14 +36,15 @@
     return s;
   }
 
-  function aceita(p) {
-    if (!p) return '';
-    if (p.de === p.ate) return '. Só no ' + p.de;
-    return '. Vale ' + [p.de && 'do ' + p.de, p.ate && 'até o ' + p.ate].filter(Boolean).join(' ');
+  function testado(p) {
+    if (!p.de && !p.ate) return '';
+    if (p.de === p.ate) return '. Testado no ' + p.de;
+    return '. Testado ' + [p.de && 'do ' + p.de, p.ate && 'até o ' + p.ate].filter(Boolean).join(' ');
   }
 
   // reg: HKCU\Software\ThresholdMods. aberto: pid do Premiere deste painel, ou ''.
   function montar(reg, versao, aberto) {
+    const aqui = (reg.Motor || {}).Premiere || versao;
     return CATALOGO.map((c) => {
       const cfg = reg['Config\\' + c.id] || {}, op = reg['Config\\' + c.id + '\\Opcoes'] || {}, st = reg[c.id] || {};
       const m = { id: c.id, nome: c.nome, resumo: c.resumo, icone: c.icone, grupo: c.grupo, ligado: cfg.Ligado === '1', valores: {}, aviso: '', acao: '', nota: '' };
@@ -54,8 +55,10 @@
       if (!m.ligado) return m;
       const e = aberto && String(st.Pid) === String(aberto) ? st.Motor : '';
       if (e === 'windhawk') { m.aviso = 'Ainda ligado pelo Windhawk'; m.acao = 'windhawk'; }
-      else if (e === 'seguro') { m.aviso = 'Desligado por segurança: o Premiere fechou logo depois de carregá-lo'; m.acao = 'religar'; }
-      else if (e === 'versao') m.aviso = 'Não funciona no Premiere ' + (versao || 'aberto') + aceita(c.premiere);
+      else if (e === 'seguro') { m.aviso = st.Motivo === 'queda' ? 'Desligado por segurança: o Premiere caiu dentro dele' : 'Desligado por segurança: o Premiere fechou logo depois de carregá-lo'; m.acao = 'religar'; }
+      else if (e === 'versao') m.aviso = 'Não funciona no Premiere ' + (aqui || 'aberto') + testado(c.premiere);
+      else if (e === 'testar') { m.aviso = 'Ainda não testado no Premiere ' + aqui + testado(c.premiere); m.acao = 'mesmo'; m.mesmo = aqui; }
+      else if (e === 'arquivo') m.aviso = 'O arquivo deste mod está incompleto ou foi trocado. Instale os mods de novo';
       else if (e === 'recusado' || e === 'erro') m.aviso = 'Não conseguiu carregar neste Premiere';
       const n = e === 'ligado' ? Number(st.Desfeitas) || 0 : 0;
       if (n) m.nota = n === 1 ? '1 limpeza de RAM desfeita' : n + ' limpezas de RAM desfeitas';

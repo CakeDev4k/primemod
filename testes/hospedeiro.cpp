@@ -46,7 +46,7 @@ int main() {
     ShowWindow(h, SW_SHOWNOACTIVATE);
     SetTimer(h, 1, 15, [](HWND w, UINT, UINT_PTR, DWORD) { InvalidateRect(w, 0, TRUE); UpdateWindow(w); });
     printf("pronto %llu\n", (unsigned long long)(ULONG_PTR)h); fflush(stdout);
-    CreateThread(0, 0, [](void* w) -> DWORD { int a, b; while (scanf("%d %d", &a, &b) == 2) PostMessageW((HWND)w, WM_APP, a, b); return 0; }, h, 0, 0);
+    CreateThread(0, 0, [](void* w) -> DWORD { int a, b; while (scanf("%d %d", &a, &b) == 2) if (a == 99) { SetErrorMode(0); __fastfail(7); } else PostMessageW((HWND)w, WM_APP, a, b); return 0; }, h, 0, 0);
     MSG m;
     while (GetMessageW(&m, 0, 0, 0) > 0) { TranslateMessage(&m); DispatchMessageW(&m); }
     return 0;

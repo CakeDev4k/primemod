@@ -6,6 +6,7 @@
   "icone": "memoria",
   "grupo": "desempenho",
   "ordem": 40,
+  "premiere": {},
   "bibliotecas": ["psapi", "user32", "advapi32"],
   "opcoes": [
     { "tipo": "liga", "chave": "religar", "nome": "Desfazer limpezas de RAM", "padrao": "true", "dica": "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso" },

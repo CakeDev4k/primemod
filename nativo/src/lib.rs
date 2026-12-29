@@ -1,11 +1,15 @@
 //! O motor dos mods: entra no Premiere pelo `carregar.exe`, liga os mods que o
 //! painel pediu e acompanha as mudanças sem reiniciar nada.
 pub mod alcas;
+pub mod ficha;
 pub mod gancho;
 pub mod registro;
+pub mod sessao;
 
 use gancho::Motor;
 use registro::*;
+use ficha::Ficha;
+use sessao::Sessao;
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_void};
 use std::path::PathBuf;
@@ -93,6 +97,9 @@ unsafe extern "C" fn log(dono: usize, t: *const u16) {
 type Fn0 = unsafe extern "C" fn();
 type FnInit = unsafe extern "C" fn() -> i32;
 
+/// O que não muda enquanto este Premiere está aberto.
+struct Aqui { mods: PathBuf, versao: [u32; 3], sessao: Sessao }
+
 struct Mod { id: String, dono: usize, base: isize, desistiu: bool, queria: bool, motivo: &'static str, prova: Option<std::time::Instant> }
 
 unsafe fn funcao(base: isize, nome: &str) -> Option<unsafe extern "system" fn() -> isize> {
@@ -126,8 +133,18 @@ fn ler_opcoes(mods: &std::path::Path, id: &str) -> BTreeMap<String, String> {
 }
 
 impl Mod {
-    unsafe fn ligar(&mut self, mods: &std::path::Path) -> &'static str {
+    unsafe fn ligar(&mut self, aqui: &Aqui) -> &'static str {
+        let mods = &aqui.mods;
         if pelo_windhawk(&self.id) { return "windhawk"; }
+        let Some(ficha) = Ficha::ler(mods, &self.id) else { return "arquivo" };
+        if !ficha.aceita(aqui.versao) {
+            if ficha.firme { return "versao"; }
+            // A pessoa pode insistir, e vale só para esta versão do Premiere.
+            if ler(&format!("{RAIZ}\\Config\\{}", self.id), "Mesmo") != Some(ficha::escrita(aqui.versao)) { return "testar"; }
+        }
+        // Conferido na memória e gravado dela: o que entra é exatamente o que foi conferido.
+        let Ok(dll) = std::fs::read(mods.join(format!("{}.dll", self.id))) else { return "arquivo" };
+        if ficha::sha256(&dll).as_deref() != Some(&ficha.sha256) { return "arquivo"; }
         self.desistiu = true;
         // Uma cópia nova a cada vez: o mod espera a memória dele zerada, e o
         // arquivo de origem fica livre para ser atualizado.
@@ -136,11 +153,12 @@ impl Mod {
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
         self.dono = N.fetch_add(1, Ordering::SeqCst);
         let copia = exec.join(format!("{}-{}-{}.dll", self.id, GetCurrentProcessId(), self.dono));
-        if let Err(e) = std::fs::copy(mods.join(format!("{}.dll", self.id)), &copia) { anotar(&format!("{}: {e}", self.id)); return "erro"; }
+        if let Err(e) = std::fs::write(&copia, &dll) { anotar(&format!("{}: {e}", self.id)); return "erro"; }
         let base = LoadLibraryW(w(&copia.to_string_lossy()).as_ptr()) as isize;
         if base == 0 { anotar(&format!("{}: LoadLibrary {}", self.id, GetLastError())); return "erro"; }
         let (Some(con), Some(init)) = (funcao(base, "Th_Conectar"), funcao(base, "Wh_ModInit")) else { return "erro" };
         OPCOES.lock().unwrap_or_else(|e| e.into_inner()).insert(self.dono, ler_opcoes(mods, &self.id));
+        aqui.sessao.entrou(&self.id, &ficha.versao); // antes de ele rodar: a queda pode ser já aqui
         let con: unsafe extern "C" fn(*const Api, usize) = std::mem::transmute(con);
         con(&API, self.dono);
         let init: FnInit = std::mem::transmute(init);
@@ -151,6 +169,7 @@ impl Mod {
         if init() == 0 {
             if sem_trava { gravar(&chave, "Estado", "recusado"); }
             com_motor(|m| m.soltar(self.dono));
+            aqui.sessao.saiu(&self.id);
             anotar(&format!("{}: o mod recusou carregar", self.id));
             return "recusado";
         }
@@ -162,13 +181,14 @@ impl Mod {
         "ligado"
     }
 
-    unsafe fn desligar(&mut self) {
+    unsafe fn desligar(&mut self, aqui: &Aqui) {
         if let Some(f) = funcao(self.base, "Wh_ModBeforeUninit") { std::mem::transmute::<_, Fn0>(f)(); }
         com_motor(|m| m.soltar(self.dono));
         if let Some(f) = funcao(self.base, "Wh_ModUninit") { std::mem::transmute::<_, Fn0>(f)(); }
         // A DLL fica na memória de propósito: uma thread pode estar no meio de
         // uma função dela, e tirá-la derrubaria o Premiere.
         self.base = 0;
+        aqui.sessao.saiu(&self.id);
         if self.prova.take().is_some() { gravar(&format!("{RAIZ}\\{}", self.id), "Estado", "desligado"); }
         anotar(&format!("{}: desligado", self.id));
     }
@@ -176,7 +196,7 @@ impl Mod {
 
 fn estado(id: &str) -> String { ler(&format!("{RAIZ}\\{id}"), "Estado").unwrap_or_default() }
 
-unsafe fn sincronizar(lista: &mut [Mod], mods: &std::path::Path) {
+unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) {
     for m in lista.iter_mut() {
         let quer = ler(&format!("{RAIZ}\\Config\\{}", m.id), "Ligado").as_deref() == Some("1");
         let chave = format!("{RAIZ}\\{}", m.id);
@@ -186,15 +206,20 @@ unsafe fn sincronizar(lista: &mut [Mod], mods: &std::path::Path) {
             m.desistiu = false;
         }
         m.queria = quer;
-        if m.base != 0 && !quer { m.desligar(); m.motivo = "desligado"; }
+        if m.base != 0 && !quer { m.desligar(aqui); m.motivo = "desligado"; }
         else if m.base == 0 && !quer { m.motivo = "desligado"; }
         else if m.base == 0 {
             let e = estado(&m.id);
             if e == "desligado" { m.desistiu = m.desistiu && m.motivo != "seguro"; }
             if e == "seguro" { m.motivo = "seguro"; }
-            else if !m.desistiu { m.motivo = m.ligar(mods); if m.motivo == "recusado" && estado(&m.id) == "versao" { m.motivo = "versao"; } }
+            else if !m.desistiu {
+                let r = m.ligar(aqui);
+                if r != m.motivo && matches!(r, "testar" | "versao" | "arquivo") { anotar(&format!("{}: não entrou ({r})", m.id)); }
+                m.motivo = r;
+                if m.motivo == "recusado" && estado(&m.id) == "versao" { m.motivo = "versao"; }
+            }
         } else {
-            let novas = ler_opcoes(mods, &m.id);
+            let novas = ler_opcoes(&aqui.mods, &m.id);
             let mudou = { let mut o = OPCOES.lock().unwrap_or_else(|e| e.into_inner()); o.insert(m.dono, novas.clone()).as_ref() != Some(&novas) };
             if mudou { if let Some(f) = funcao(m.base, "Wh_ModSettingsChanged") { std::mem::transmute::<_, Fn0>(f)(); } }
         }
@@ -218,7 +243,12 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
             let e = estado(&m.id);
             // O Windhawk põe os dele mais cedo, e "carregando" então é desta abertura, não uma queda.
             if (e == "carregando" && !pelo_windhawk(&m.id)) || e == "seguro" { gravar(&format!("{RAIZ}\\{}", m.id), "Estado", "seguro"); }
+            // Sem isto, o aviso falaria de uma queda antiga.
+            if e == "carregando" { gravar(&format!("{RAIZ}\\{}", m.id), "Motivo", ""); }
         }
+        let versao = ficha::versao_daqui();
+        gravar(&format!("{RAIZ}\\Motor"), "Premiere", &ficha::escrita(versao));
+        let aqui = Aqui { mods, versao, sessao: Sessao::abrir(&pasta_dados(), &ficha::escrita(versao)) };
         let mut chave: HKEY = std::ptr::null_mut();
         if RegCreateKeyExW(HKEY_CURRENT_USER, w(&format!("{RAIZ}\\Config")).as_ptr(), 0, std::ptr::null(), 0, KEY_NOTIFY | KEY_READ, std::ptr::null(), &mut chave, std::ptr::null_mut()) != 0 { return; }
         let ev = CreateEventW(std::ptr::null(), 0, 0, std::ptr::null());
@@ -227,7 +257,7 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
         loop {
             // O aviso é pedido antes de ler: mudança no meio do caminho não se perde.
             if RegNotifyChangeKeyValue(chave, 1, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, ev, 1) != 0 { return; }
-            sincronizar(&mut lista, &mods);
+            sincronizar(&mut lista, &aqui);
             while lista.iter().any(|m| m.prova.is_some()) {
                 if WaitForSingleObject(ev, 1000) == WAIT_OBJECT_0 { SetEvent(ev); break; }
                 for m in lista.iter_mut() {

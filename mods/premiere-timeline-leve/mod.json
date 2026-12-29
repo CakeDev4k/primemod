@@ -6,7 +6,7 @@
   "icone": "raio",
   "grupo": "desempenho",
   "ordem": 30,
-  "premiere": { "de": "27.0.1", "ate": "27.0.1" },
+  "premiere": { "de": "27.0.1", "ate": "27.0.1", "firme": true },
   "bibliotecas": ["gdi32", "version", "advapi32"],
   "opcoes": [
     { "tipo": "escolha", "chave": "modo", "nome": "Modo", "padrao": "pular", "valores": [["pular", "Rápido"], ["conferir", "Conferir"]], "dica": "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro" },

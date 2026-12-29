@@ -1,6 +1,7 @@
 //! Põe o motor no Premiere que abriu este programa (ou no do pid dado) e sai.
 //! Usa o gancho de mensagens do próprio Windows; não precisa de administrador.
 #![windows_subsystem = "windows"]
+use motor::ficha::sha256;
 use motor::registro::{gravar, w, RAIZ};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
@@ -43,7 +44,7 @@ fn main() {
     std::process::exit(codigo);
 }
 
-// 0 pronto, 2 não achou o Premiere, 3 sem janela, 4 o Windows recusou, 5 o motor não entrou.
+// 0 pronto, 2 não achou o Premiere, 3 sem janela, 4 o Windows recusou, 5 o motor não entrou, 6 motor.dll incompleto ou trocado.
 unsafe fn rodar() -> i32 {
     let ps = processos();
     let mut pid = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(0u32);
@@ -74,7 +75,9 @@ unsafe fn rodar() -> i32 {
     let exec = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("ThresholdMods").join("exec");
     let _ = std::fs::create_dir_all(&exec);
     let copia = exec.join(format!("motor-{pid}.dll"));
-    let _ = std::fs::copy(pasta.join("motor.dll"), &copia);
+    let (Ok(dll), Ok(certo)) = (std::fs::read(pasta.join("motor.dll")), std::fs::read_to_string(pasta.join("motor.sha256"))) else { return 6 };
+    if sha256(&dll).as_deref() != Some(certo.trim()) { return 6; }
+    let _ = std::fs::write(&copia, &dll);
     let dll = LoadLibraryW(w(&copia.to_string_lossy()).as_ptr());
     if dll.is_null() { return 4; }
     let Some(f) = GetProcAddress(dll, c"th_entrada".as_ptr() as *const u8) else { return 4 };

@@ -7,7 +7,7 @@
   "icone": "paleta",
   "grupo": "aparencia",
   "ordem": 10,
-  "premiere": { "ate": "27.0" },
+  "premiere": { "ate": "27.0", "firme": true },
   "bibliotecas": ["dwmapi", "gdi32", "advapi32"],
   "opcoes": [
     { "tipo": "paleta", "chave": "palette", "nome": "Paleta", "padrao": "onyx" },

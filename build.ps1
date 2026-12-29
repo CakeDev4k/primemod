@@ -38,8 +38,12 @@ $erros = @(if (!$So) { @{ cargo = $true } }) + $mods | ForEach-Object -Parallel 
   if ($LASTEXITCODE) { "$($m.id): $($s -join "`n")" }
 }
 if ($erros) { Write-Host ($erros -join "`n"); exit 1 }
-if (!$So) { Copy-Item "$raiz\nativo\target\release\motor.dll", "$raiz\nativo\target\release\carregar.exe" $bin -Force }
-node "$raiz\catalogo.mjs" "$bin\mods" $PastaMods
+if (!$So) {
+  Copy-Item "$raiz\nativo\target\release\motor.dll", "$raiz\nativo\target\release\carregar.exe" $bin -Force
+  # O carregador confere o motor por aqui antes de usar.
+  [IO.File]::WriteAllText("$bin\motor.sha256", (Get-FileHash "$bin\motor.dll").Hash.ToLower())
+}
+node "$raiz\catalogo.mjs" "$bin\mods" $PastaMods @(if ($So) { $So })
 if ($LASTEXITCODE) { exit 1 }
 # O motor carrega toda DLL ligada que achar, mesmo a de um mod que saiu do projeto.
 Get-ChildItem "$bin\mods\*.dll" | Where-Object { $_.BaseName -notin $todos } | ForEach-Object { Write-Host "Aviso: $($_.Name) nao vem de $PastaMods. Apague se nao usa mais." }

@@ -6,6 +6,7 @@
   try { fs.mkdirSync(pedidos, { recursive: true }); } catch (e) { return; }
   const reg = await Sistema.ler();
   await Sistema.primeiraVez(reg);
+  try { await Sistema.verQuedas(); } catch (e) { console.log('quedas: ' + e.message); }
   const agora = await Sistema.ler();
   // Sem mod ligado, nada entra no Premiere: o painel chama o carregador ao ligar o primeiro.
   if (Mods.CATALOGO.some((c) => (agora['Config\\' + c.id] || {}).Ligado === '1')) for (let i = 0; i < 5 && (await Sistema.carregar()); i++) await new Promise((f) => setTimeout(f, 4000));

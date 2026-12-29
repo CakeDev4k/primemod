@@ -128,3 +128,7 @@ main > h3 { margin: 18px 2px 7px; font-size: 12px; color: var(--soft); }
 .menor .svg, .texto .svg { width: 14px; height: 14px; margin-right: 7px; }
 button.menor, button.texto { display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 310px) { .quadro { margin-right: 9px; } .item .seta { display: none; } .faixa { width: 30%; } }
+/* Quedas */
+.capa + .capa { margin-top: 10px; }
+.capa > b, .capa > small { display: block; }
+.capa > .aviso, .capa > .menor { margin-top: 10px; }

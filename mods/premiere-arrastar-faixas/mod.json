@@ -6,6 +6,7 @@
   "icone": "faixas",
   "grupo": "edicao",
   "ordem": 50,
+  "premiere": { "de": "27.0", "ate": "27.0" },
   "bibliotecas": ["gdi32"],
   "opcoes": []
 }

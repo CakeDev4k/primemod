@@ -29,7 +29,7 @@
     return fila;
   }
 
-  // 0 pronto, 2 sem Premiere, 3 sem janela, 4 recusado, 5 não entrou.
+  // 0 pronto, 2 sem Premiere, 3 sem janela, 4 recusado, 5 não entrou, 6 motor incompleto.
   async function carregar() {
     const r = await rodar(path.join(pasta, 'bin', 'carregar.exe'), [], 100000);
     const m = /\d+/.exec(r.out);
@@ -41,6 +41,19 @@
   function acordar() {
     try { const d = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'pedidos'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'acordar'), ''); } catch (e) { /* vale na próxima abertura */ }
   }
+
+  // Quedas desde a última vez. Se o Premiere parou dentro de um mod, ele espera um "Religar".
+  const dados = path.join(process.env.LOCALAPPDATA, 'ThresholdMods'), lista = path.join(dados, 'quedas.json');
+  async function verQuedas() {
+    const vivo = (p) => { try { process.kill(p, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+    const novas = await raiz.Quedas.ver({ fs, path, dados, rodar, wevtutil: path.join(sis, 'wevtutil.exe'), apps: ['Adobe Premiere Pro.exe', 'Adobe Premiere Pro (Beta).exe'], vivo });
+    const m = {};
+    for (const q of novas) if (M.CATALOGO.some((c) => c.id === q.culpado)) m[q.culpado] = { Estado: 'seguro', Motivo: 'queda' };
+    if (Object.keys(m).length) await gravar(m);
+    return novas;
+  }
+  const quedas = () => raiz.Quedas.guardadas(fs, lista);
+  const esquecerQuedas = () => { try { fs.unlinkSync(lista); return true; } catch (e) { return e.code === 'ENOENT'; } };
 
   async function primeiraVez(reg) {
     if (!M.CATALOGO.length || M.CATALOGO.some((c) => reg['Config\\' + c.id])) return false;
@@ -57,5 +70,5 @@
     return r.codigo === 0 ? 'ok' : r.codigo === 5 ? 'cancelado' : 'erro';
   }
 
-  raiz.Sistema = { ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, pid: () => pid };
+  raiz.Sistema = { ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, verQuedas, quedas, esquecerQuedas, pid: () => pid };
 })(window);

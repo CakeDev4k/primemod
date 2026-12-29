@@ -25,7 +25,7 @@
   function aviso(m) {
     const v = el('div', 'aviso');
     v.append(Icones.icone('aviso'), el('span', 'cresce', m.aviso));
-    if (m.acao) { const b = el('button', 'menor', m.acao === 'windhawk' ? 'Passar para cá' : 'Religar'); b.disabled = ocupado; b.onclick = () => (m.acao === 'windhawk' ? windhawk() : religar(m)); v.append(b); }
+    if (m.acao) { const [t, faz] = { windhawk: ['Passar para cá', windhawk], religar: ['Religar', () => religar(m)], mesmo: ['Usar assim mesmo', () => insistir(m)] }[m.acao], b = el('button', 'menor', t); b.disabled = ocupado; b.onclick = faz; v.append(b); }
     return v;
   }
 
@@ -65,7 +65,36 @@
       q.append(...daqui.map((m) => item(mod(m.id))), ...paineis.map(atalho));
       s.append(h, q); c.append(s);
     }
+    const qs = Sistema.quedas();
+    if (qs.length) {
+      const s = el('section', 'secao'), h = el('h2'), q = el('div', 'quadra'), a = el('article', 'item'), t = el('div', 'topo'), abre = el('button', 'cresce abre'), x = el('span', 'cresce'), i = el('span', 'quadro');
+      h.append(Icones.icone('aviso'), el('span', 'cresce', 'Quedas do Premiere'));
+      i.append(Icones.icone('aviso'));
+      x.append(el('b', '', 'Última: ' + dia(qs[0].quando)), el('small', '', 'Veja o que estava ligado'));
+      abre.append(i, x, Icones.icone('abre', 'seta')); abre.onclick = () => ir('#quedas');
+      t.append(abre); a.append(t); q.append(a); s.append(h, q); c.append(s);
+    }
     c.scrollTop = onde;
+  }
+  const dia = (iso) => { const d = new Date(iso), n = (v) => String(v).padStart(2, '0'); return `${n(d.getDate())}/${n(d.getMonth() + 1)}, ${n(d.getHours())}:${n(d.getMinutes())}`; };
+  const nome = (id) => (daLista(id) || { nome: id === 'motor' ? 'motor dos mods' : id }).nome;
+
+  function quedas() {
+    const c = $('#corpo'), qs = Sistema.quedas(), h = el('h3', '', 'Quedas do Premiere');
+    c.textContent = '';
+    $('#titulo').textContent = 'Mods'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    h.append(dica('Estar ligado não quer dizer que causou. Se os mesmos mods aparecem sempre, desligue um de cada vez'));
+    c.append(h);
+    if (!qs.length) c.append(el('p', 'vazio', 'Nenhuma queda anotada'));
+    for (const q of qs) {
+      const a = el('section', 'capa'), b = botao('menor', 'copiar', 'Copiar para pedir ajuda');
+      a.append(el('b', '', dia(q.quando)), el('small', '', `Premiere ${q.premiere}, parou em ${q.onde}`));
+      if (q.culpado) { const v = el('div', 'aviso'); v.append(Icones.icone('aviso'), el('span', 'cresce', 'Parou dentro de: ' + nome(q.culpado))); a.append(v); }
+      a.append(el('p', '', q.mods.length ? 'Ligados: ' + q.mods.map((m) => nome(m.id)).join(', ') : 'Nenhum mod ligado'));
+      b.onclick = () => { copiar(Quedas.emTexto(q)); recado('Copiado', 'bom'); };
+      a.append(b); c.append(a);
+    }
+    if (qs.length) { const r = botao('texto', 'limpar', 'Limpar lista'); r.onclick = () => { if (!Sistema.esquecerQuedas()) recado('Não consegui limpar', 'ruim'); desenhar(); }; c.append(r); }
   }
 
   let rolagem = 0;
@@ -168,14 +197,16 @@
       return;
     }
     const l = el('div', 'dupla'), copia = botao('menor', 'copiar', 'Copiar tema'), cola = botao('menor', 'colar', 'Colar tema');
-    const area = (texto) => { const t = el('textarea', 'fora'); t.value = texto || ''; document.body.append(t); t.focus(); t.select(); return t; };
-    copia.onclick = () => { const t = area(Mods.temaTexto(mod(id).valores)); document.execCommand('copy'); t.remove(); recado('Tema copiado', 'bom'); };
+    copia.onclick = () => { copiar(Mods.temaTexto(mod(id).valores)); recado('Tema copiado', 'bom'); };
     cola.onclick = () => { const t = area(); document.execCommand('paste'); const n = Mods.lerTema(t.value); t.remove(); if (!n) return recado('Copie um tema antes de colar', 'ruim'); mudar(id, n, true); desenhar(); recado('Tema colado', 'bom'); };
     l.append(copia, cola);
     c.append(l);
   }
 
-  function desenhar() { if (tela && mod(tela)) opcoes(tela); else lista(); }
+  const area = (texto) => { const t = el('textarea', 'fora'); t.value = texto || ''; document.body.append(t); t.focus(); t.select(); return t; };
+  const copiar = (texto) => { const t = area(texto); document.execCommand('copy'); t.remove(); };
+
+  function desenhar() { if (tela === '#quedas') quedas(); else if (tela && mod(tela)) opcoes(tela); else lista(); }
 
   async function ler() {
     const reg = await Sistema.ler();
@@ -196,14 +227,19 @@
   async function entrar() {
     const r = await Sistema.carregar();
     if (!r) Sistema.acordar();
-    if (r) recado(r === 3 ? 'O Premiere ainda está abrindo. Tente de novo em instantes' : 'Os mods não entraram no Premiere (' + r + ')', 'ruim');
+    if (r) recado(r === 3 ? 'O Premiere ainda está abrindo. Tente de novo em instantes' : r === 6 ? 'O motor dos mods está incompleto. Instale os mods de novo' : 'Os mods não entraram no Premiere (' + r + ')', 'ruim');
     return !r;
   }
   // O motor responde em menos de um segundo; o Tema pode levar um pouco mais.
   async function acompanhar() { for (const t of [350, 900, 1800]) { await new Promise((f) => setTimeout(f, t)); await ler(); } }
 
   async function religar(m) {
-    await Sistema.gravar({ [m.id]: { Estado: 'desligado' }, Config: { Pulso: String(Date.now()) } });
+    await Sistema.gravar({ [m.id]: { Estado: 'desligado', Motivo: '' }, Config: { Pulso: String(Date.now()) } });
+    await acompanhar();
+  }
+  // Vale só para esta versão do Premiere. Se ele cair logo depois, o modo seguro segura o mod.
+  async function insistir(m) {
+    if (!(await Sistema.gravar({ ['Config\\' + m.id]: { Mesmo: m.mesmo } }))) return recado('Não consegui salvar', 'ruim');
     await acompanhar();
   }
   async function windhawk() {

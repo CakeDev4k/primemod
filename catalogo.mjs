@@ -1,8 +1,9 @@
-// Lê mods/<id>/mod.json, confere, e grava em bin/mods o que o painel (catalogo.js) e o motor (<id>.padroes) usam.
+// Lê mods/<id>/mod.json, confere, e grava em bin/mods o que o painel (catalogo.js) e o motor (<id>.padroes e <id>.ficha) usam.
 //   node catalogo.mjs --lista [pasta dos mods]          o que o build.ps1 compila
-//   node catalogo.mjs <pasta de saída> [pasta dos mods]
+//   node catalogo.mjs <pasta de saída> [pasta dos mods] [só a ficha deste mod]
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { NOMES, GRUPOS } = createRequire(import.meta.url)('./js/icones.js');
@@ -72,7 +73,7 @@ export function erros(id, m, arquivos, fonte) {
   falta(m.grupo === undefined || GRUPOS.some((g) => g[0] === m.grupo), `"grupo" é um destes: ${GRUPOS.map((g) => g[0]).join(', ')}`);
   falta(m.ordem === undefined || Number.isFinite(m.ordem), '"ordem" precisa ser um número');
   const p = m.premiere;
-  falta(p === undefined || (p && typeof p === 'object' && Object.keys(p).length > 0 && Object.keys(p).every((k) => ['de', 'ate'].includes(k) && versao(p[k]))), '"premiere" aceita só "de" e "ate", como 27.0.1');
+  falta(p && typeof p === 'object' && !Array.isArray(p) && Object.keys(p).every((k) => (k === 'firme' ? p.firme === true : ['de', 'ate'].includes(k) && versao(p[k]))), '"premiere" diz em que versões foi testado: { "de": "27.0", "ate": "27.0" }, ou {} se não depende da versão');
   // Vão para a linha do compilador: nada além do nome.
   falta(Array.isArray(m.bibliotecas) && m.bibliotecas.every((b) => typeof b === 'string' && /^[a-z0-9]+$/.test(b)), '"bibliotecas" é uma lista de nomes, como "gdi32"');
   falta(arquivos.includes('mod.cpp'), 'falta mod.cpp');
@@ -122,9 +123,15 @@ export function ler(pasta = PASTA) {
   return r.sort((a, b) => (a.ordem ?? 1000) - (b.ordem ?? 1000) || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-export function gravar(saida, pasta = PASTA) {
+// so: o único que acabou de ser compilado. A ficha dos outros continua valendo para a DLL que eles têm.
+export function gravar(saida, pasta = PASTA, so = '') {
   const mods = ler(pasta);
   for (const m of mods) {
+    const dll = path.join(saida, m.id + '.dll'), { de, ate, firme } = m.premiere;
+    if ((!so || so === m.id) && fs.existsSync(dll)) {
+      const f = { versao: m.versao, ...(de && { de }), ...(ate && { ate }), ...(firme && { firme: 1 }), sha256: createHash('sha256').update(fs.readFileSync(dll)).digest('hex') };
+      fs.writeFileSync(path.join(saida, m.id + '.ficha'), Object.entries(f).map(([k, v]) => `${k}=${v}\n`).join(''));
+    }
     fs.writeFileSync(path.join(saida, m.id + '.padroes'), Object.entries(doMotor(m)).map(([k, v]) => `${k}=${v}\n`).join(''));
     const cores = paletas(fs.readFileSync(path.join(pasta, m.id, 'mod.cpp'), 'utf8').replace(/\r/g, ''));
     if (cores.length) fs.writeFileSync(path.join(saida, 'paletas.js'), 'window.PALETAS = ' + JSON.stringify(cores) + ';\n');
@@ -134,9 +141,9 @@ export function gravar(saida, pasta = PASTA) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [oque, pasta] = process.argv.slice(2);
+  const [oque, pasta, so] = process.argv.slice(2);
   try {
     if (oque === '--lista') console.log(JSON.stringify(ler(pasta).map((m) => ({ id: m.id, libs: m.bibliotecas.map((b) => '-l' + b) }))));
-    else for (const m of gravar(oque, pasta)) console.log(`${m.id} ${m.versao}: ${m.opcoes.filter((o) => o.chave).length} opções`);
+    else for (const m of gravar(oque, pasta, so)) console.log(`${m.id} ${m.versao}: ${m.opcoes.filter((o) => o.chave).length} opções`);
   } catch (e) { console.error(e.message); process.exit(1); }
 }

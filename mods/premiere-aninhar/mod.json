@@ -6,6 +6,7 @@
   "icone": "aninhar",
   "grupo": "edicao",
   "ordem": 60,
+  "premiere": { "de": "27.0", "ate": "27.0" },
   "bibliotecas": ["d2d1", "dwrite", "dwmapi", "gdi32", "user32", "advapi32"],
   "agente": ["aninhar.js", "atributos.js", "agente.js"],
   "opcoes": []

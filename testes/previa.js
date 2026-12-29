@@ -12,6 +12,8 @@
   const reg = { 'Config\\premiere-pro-theme': { Ligado: '1' }, 'Config\\premiere-pro-theme\\Opcoes': { palette: 'threshold' }, 'Config\\premiere-timeline-leve': { Ligado: '1' },
     'premiere-pro-theme': { Pid: '7', Motor: caso === 'windhawk' ? 'windhawk' : 'ligado' }, 'premiere-timeline-leve': { Pid: '7', Motor: caso || 'ligado' } };
   window.gravou = [];
-  window.Sistema = { ler: async () => JSON.parse(JSON.stringify(reg)), gravar: async (m) => { gravou.push(m); for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, carregar: async () => 0, acordar: () => {}, pid: () => '7', primeiraVez: async () => false,
+  window.Sistema = { ler: async () => JSON.parse(JSON.stringify(reg)), gravar: async (m) => { gravou.push(m); for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, carregar: async () => 0, esquecerQuedas: () => { window.lista = []; return true; }, quedas: () => window.lista || (caso === 'quedas' ? [
+      { quando: '2026-12-29T01:00:08.031Z', premiere: '27.0.1', motor: '0.2.0', onde: 'ucrtbase.dll', codigo: 'c0000409', culpado: '', mods: ['premiere-pro-theme', 'premiere-curvas', 'premiere-timeline-leve'].map((id) => ({ id, versao: '0.1.0' })) },
+      { quando: '2026-12-27T18:30:00.000Z', premiere: '27.0.1', motor: '0.2.0', onde: 'premiere-curvas.dll', codigo: 'c0000005', culpado: 'premiere-curvas', mods: [{ id: 'premiere-curvas', versao: '0.1.0' }] }] : []), acordar: () => {}, pid: () => '7', primeiraVez: async () => false,
     largarWindhawk: async () => { reg['premiere-pro-theme'].Motor = reg['premiere-timeline-leve'].Motor = 'ligado'; return 'ok'; } };
 })();

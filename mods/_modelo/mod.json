@@ -5,6 +5,7 @@
   "versao": "0.1.0",
   "icone": "peca",
   "grupo": "outros",
+  "premiere": { "de": "27.0", "ate": "27.0" },
   "bibliotecas": [],
   "opcoes": [
     { "tipo": "liga", "chave": "exemplo", "nome": "Uma opção", "padrao": "true", "dica": "O que acontece quando ela está ligada" }

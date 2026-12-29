@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { ler, erros, gravar, PASTA } from '../catalogo.mjs';
 const { criar } = createRequire(import.meta.url)('../js/agente-mods.js');
 
-const base = (o) => ({ nome: 'a', resumo: 'b', autor: 'c', versao: '0.1.0', bibliotecas: [], opcoes: [], ...o });
+const base = (o) => ({ nome: 'a', resumo: 'b', autor: 'c', versao: '0.1.0', premiere: {}, bibliotecas: [], opcoes: [], ...o });
 const liga = (o) => ({ tipo: 'liga', chave: 'x', nome: 'X', padrao: 'true', ...o });
 const de = (o, fonte) => erros('meu-mod', base(o), ['mod.cpp', 'agente.js'], fonte).join('\n');
 
@@ -21,7 +21,11 @@ test('uma pasta nova aparece sozinha; o modelo, não', () => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-catalogo-')), novo = path.join(t, 'premiere-novo');
   fs.mkdirSync(novo); fs.mkdirSync(path.join(t, '_modelo'));
   for (const f of ['mod.json', 'mod.cpp']) fs.copyFileSync(path.join(PASTA, '_modelo', f), path.join(novo, f));
+  fs.writeFileSync(path.join(t, 'premiere-novo.dll'), 'abc');
   gravar(t, t);
+  const ficha = () => fs.readFileSync(path.join(t, 'premiere-novo.ficha'), 'utf8'), era = ficha();
+  assert.equal(era, 'versao=0.1.0\nde=27.0\nate=27.0\nsha256=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n');
+  fs.writeFileSync(path.join(t, 'premiere-novo.dll'), 'outra'); gravar(t, t, 'premiere-outro'); assert.equal(ficha(), era, 'só quem foi compilado ganha ficha nova');
   const w = {};
   new Function('window', fs.readFileSync(path.join(t, 'catalogo.js'), 'utf8'))(w);
   assert.deepEqual(w.CATALOGO.map((m) => [m.id, m.nome]), [['premiere-novo', 'Meu mod']]);
@@ -34,7 +38,7 @@ test('uma pasta nova aparece sozinha; o modelo, não', () => {
 test('erro no mod.json é dito pelo nome', () => {
   assert.equal(de({ opcoes: [liga()], premiere: { ate: '27.0' }, agente: ['agente.js'], bibliotecas: ['d2d1'] }), '');
   for (const [o, msg] of [
-    [{ nome: '' }, /falta "nome"/], [{ versao: '1' }, /versao/], [{ extra: 1 }, /desconhecido "extra"/], [{ icone: 'nada' }, /icone/], [{ grupo: 'nada' }, /aparencia, edicao/], [{ premiere: { ate: 'todas' } }, /premiere/],
+    [{ nome: '' }, /falta "nome"/], [{ versao: '1' }, /versao/], [{ extra: 1 }, /desconhecido "extra"/], [{ icone: 'nada' }, /icone/], [{ grupo: 'nada' }, /aparencia, edicao/], [{ premiere: { ate: 'todas' } }, /premiere/], [{ premiere: undefined }, /premiere/], [{ premiere: { firme: 1 } }, /premiere/],
     [{ bibliotecas: ['gdi32 -o x'] }, /bibliotecas/], [{ agente: ['../x.js'] }, /agente/], [{ agente: ['outro.js'] }, /outro\.js/], [{ opcoes: undefined }, /opcoes/],
     [{ opcoes: [liga({ padrao: true })] }, /x: "padrao"/], [{ opcoes: [liga(), liga()] }, /repetida/], [{ opcoes: [liga({ tipo: 'toString' })] }, /tipo desconhecido/],
     [{ opcoes: [liga({ padroa: 1 })] }, /"padroa"/], [{ opcoes: [liga({ so: ['y', '1'] })] }, /"so"/], [{ opcoes: [null] }, /opção 1/],

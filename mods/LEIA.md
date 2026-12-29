@@ -23,7 +23,7 @@ um mod novo não mexe em mais nada do projeto.
 | `nome`, `resumo`, `autor` | Aparecem no painel. Uma linha cada |
 | `versao` | Como `0.1.0`. Suba a cada mudança |
 | `licenca` | Opcional, como `MIT` |
-| `premiere` | Opcional: `{ "de": "27.0.1", "ate": "27.0" }`, um ou os dois. `27.0` inclui 27.0.1. Por enquanto só aparece no aviso do painel: **quem recusa a versão errada é o `mod.cpp`**, devolvendo `FALSE` |
+| `premiere` | Em que versões você testou: `{ "de": "27.0", "ate": "27.0" }`. `27.0` inclui 27.0.1. Fora delas o mod não entra, e o painel oferece "Usar assim mesmo". Com `"firme": true` não oferece: use se o mod depende de endereços internos. `{}` é para quem não depende da versão |
 | `bibliotecas` | As do Windows que o código usa, sem o `-l`: `["gdi32"]` |
 | `icone`, `grupo` | Opcionais. O ícone é um nome de `js/icones.js`; o grupo é `aparencia`, `edicao`, `desempenho` ou `outros` |
 | `ordem` | Opcional. Lugar no grupo; sem ela, vai para o fim, por nome |
@@ -50,6 +50,7 @@ O tipo `paleta` é do Tema. Erro no `mod.json` para a montagem e diz qual é.
 `WindhawkModSettings`: a montagem confere se ele diz o mesmo que o `mod.json`.
 
 - Exporte `Th_SemTrava`, como no modelo, a não ser que o mod cuide do próprio modo seguro.
+- Se o Premiere cair dentro da sua DLL, na abertura seguinte o mod espera um "Religar". O painel lista as quedas e o que estava ligado.
 - Procure o que vai interceptar e, se não achar, devolva `FALSE`. Nunca escreva num endereço fixo sem conferir.
 - O mod pode ser ligado e desligado com o Premiere aberto. Desfaça tudo em `Wh_ModUninit`.
 - Texto na tela: o Premiere tem vários idiomas. Não procure menus só pelo nome em inglês.

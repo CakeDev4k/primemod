@@ -21,8 +21,13 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
   ligados e acompanha as mudanças na hora.
 - O agente também carrega os scripts dos mods ligados (`mods/<id>/agente.js`) e entrega a eles os pedidos das DLLs.
 - Os mods são o mesmo código que roda no Windhawk, compilado contra `nativo/compat`.
-- Modo seguro: Premiere fechado até 20 s depois de um mod entrar = esse mod espera
-  um "Religar". Versão não aceita = o mod não carrega.
+- Modo seguro: Premiere fechado até 20 s depois de um mod entrar, ou caído dentro da DLL dele = esse mod
+  espera um "Religar".
+- Versão: fora das que o `mod.json` diz testadas, o mod não entra. "Usar assim mesmo" vale só para aquela versão.
+- Arquivo: `bin/mods/<id>.ficha` leva o SHA-256 da DLL, e `bin/motor.sha256` o do motor. Diferente = não entra. Pega
+  arquivo incompleto ou misturado; não prova quem fez, porque a ficha viaja junto. Isso fica para o instalador.
+- Quedas: o motor anota os mods ligados em `%LOCALAPPDATA%\ThresholdMods\sessoes`, e na abertura seguinte `js/quedas.js` cruza
+  com o registro de erros do Windows. As últimas 20 ficam no painel. Premiere travado e encerrado à força não é contado.
 - Mesmo mod ainda ligado no Windhawk: o motor não carrega em dobro, e o painel
   oferece "Passar para cá" (`aplicar.ps1`, pede administrador uma vez).
 - Log: `%LOCALAPPDATA%\ThresholdMods\log.txt`.

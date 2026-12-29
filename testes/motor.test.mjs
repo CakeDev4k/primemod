@@ -7,7 +7,8 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const M = createRequire(import.meta.url)('../js/mods.js');
+import { createHash } from 'node:crypto';
+const M = createRequire(import.meta.url)('../js/mods.js'), Q = createRequire(import.meta.url)('../js/quedas.js');
 const pasta = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const comp = 'C:\\Program Files\\Windhawk\\Compiler';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-motor-'));
@@ -22,7 +23,7 @@ async function ate(k, n, v, ms = 6000) { const t = Date.now(); while (Date.now()
 const bin = path.join(tmp, 'bin');
 fs.mkdirSync(path.join(bin, 'mods'), { recursive: true }); // cpSync derruba o Node com "Extensões" no caminho
 for (const f of fs.readdirSync(path.join(pasta, 'bin', 'mods'))) fs.copyFileSync(path.join(pasta, 'bin', 'mods', f), path.join(bin, 'mods', f));
-for (const f of ['motor.dll', 'carregar.exe']) fs.copyFileSync(path.join(pasta, 'bin', f), path.join(bin, f));
+for (const f of ['motor.dll', 'motor.sha256', 'carregar.exe']) fs.copyFileSync(path.join(pasta, 'bin', f), path.join(bin, f));
 {
   // Com o nome de verdade, o Windhawk instalado neste PC entraria junto.
   const f = path.join(bin, 'carregar.exe'), b = fs.readFileSync(f);
@@ -34,12 +35,19 @@ for (const f of ['motor.dll', 'carregar.exe']) fs.copyFileSync(path.join(pasta, 
   assert.ok(n, 'registro não achado no carregador');
   fs.writeFileSync(f, b);
 }
+function ficha(id, muda) {
+  const f = path.join(bin, 'mods', id + '.ficha');
+  let t = fs.readFileSync(f, 'utf8');
+  for (const [k, v] of Object.entries(muda)) t = t.replace(new RegExp(`^${k}=.*$`, 'm'), `${k}=${v}`);
+  fs.writeFileSync(f, t);
+}
 for (const id of [TEMA, LEVE]) {
   const f = path.join(bin, 'mods', id + '.dll'), b = fs.readFileSync(f), de = Buffer.from('Local\\ThresholdMods-', 'utf16le');
   const i = b.indexOf(de);
   assert.ok(i > 0);
   Buffer.from('Local\\TesteDeMods0-', 'utf16le').copy(b, i);
   fs.writeFileSync(f, b);
+  ficha(id, { sha256: createHash('sha256').update(b).digest('hex') });
 }
 {
   // Um mod feito só com a pasta copiada do modelo.
@@ -154,4 +162,50 @@ test('queda na carga: modo seguro na próxima, e religar funciona', async () => 
   assert.equal(le(LEVE, 'Motor'), 'seguro');
   await ate(TEMA, 'Estado', 'ligado', 24000);
   vivo();
+});
+
+test('arquivo trocado e versão não testada ficam de fora; insistir vale só para esta versão', async () => {
+  const dll = path.join(bin, 'mods', NOVO + '.dll'), certa = fs.readFileSync(dll), liga = async (v) => { grava(`Config\\${NOVO}`, 'Ligado', v); if (v === '0') await ate(NOVO, 'Motor', 'desligado'); };
+  await liga('0');
+  const ruim = Buffer.from(certa); ruim[ruim.length >> 1] ^= 1; fs.writeFileSync(dll, ruim);
+  await liga('1'); await ate(NOVO, 'Motor', 'arquivo');
+  fs.writeFileSync(dll, certa); grava('Config', 'Pulso', '1'); await ate(NOVO, 'Motor', 'ligado');
+  await liga('0'); ficha(NOVO, { de: '26.0', ate: '26.5' });
+  await liga('1'); await ate(NOVO, 'Motor', 'testar');
+  assert.equal(le('Motor', 'Premiere'), '27.0.1');
+  grava(`Config\\${NOVO}`, 'Mesmo', '27.0.2'); await espera(500); assert.equal(le(NOVO, 'Motor'), 'testar');
+  grava(`Config\\${NOVO}`, 'Mesmo', '27.0.1'); await ate(NOVO, 'Motor', 'ligado');
+  await liga('0'); ficha(NOVO, { ate: '26.5\nfirme=1' });
+  await liga('1'); await ate(NOVO, 'Motor', 'versao');
+  await liga('0'); ficha(NOVO, { de: '27.0', ate: '27.0' }); await liga('1'); await ate(NOVO, 'Motor', 'ligado');
+  vivo();
+});
+
+test('motor trocado não entra', () => {
+  const f = path.join(bin, 'motor.dll'), b = fs.readFileSync(f), h2 = spawn(exe, [], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    fs.writeFileSync(f, b.subarray(0, b.length - 100));
+    assert.equal(spawnSync(path.join(bin, 'carregar.exe'), [String(h2.pid)], { env }).status, 6);
+  } finally { fs.writeFileSync(f, b); h2.kill(); }
+});
+
+// Como o Premiere cai de verdade (abort). Uma queda comum não serve aqui: quem roda o teste pode calar o aviso dela.
+test('queda de verdade: o Windows anota, e ela aparece com os mods ligados', async () => {
+  const dados = path.join(tmp, 'ThresholdMods'), sis = path.join(process.env.SystemRoot, 'System32', 'wevtutil.exe');
+  const ver = () => Q.ver({ fs, path, dados, wevtutil: sis, apps: [path.basename(exe)], vivo: (p) => { try { process.kill(p, 0); return true; } catch { return false; } },
+    rodar: async (e, a) => { const r = spawnSync(e, a, { encoding: 'utf8' }); return { codigo: r.status, out: r.stdout }; } });
+  const sessoes = () => fs.readdirSync(path.join(dados, 'sessoes'));
+  assert.ok(sessoes().some((f) => f.startsWith(h.pid + '-')));
+  assert.deepEqual(await ver(), [], 'as que foram fechadas não contam');
+  assert.equal(sessoes().length, 1, 'e saem; a deste, aberto, fica');
+  h.stdin.write('99 0\n');
+  await new Promise((f) => (h.exitCode !== null ? f() : h.once('exit', f)));
+  let novas = [];
+  // O registro do Windows leva um instante para mostrar; no Premiere, a abertura seguinte demora mais que isso.
+  const s = path.join(dados, 'sessoes'), copia = sessoes().map((f) => [f, fs.readFileSync(path.join(s, f), 'utf8')]);
+  for (const t = Date.now(); !novas.length && Date.now() - t < 8000; await espera(200)) { for (const [f, x] of copia) fs.writeFileSync(path.join(s, f), x); novas = await ver(); }
+  assert.equal(novas.length, 1);
+  assert.deepEqual([novas[0].premiere, novas[0].codigo, novas[0].culpado], ['27.0.1', 'c0000409', '']);
+  assert.deepEqual(novas[0].mods.map((m) => m.id).sort(), [NOVO, TEMA], 'a Timeline leve estava no modo seguro e Duplicar, desligado');
+  assert.deepEqual(sessoes(), []);
 });

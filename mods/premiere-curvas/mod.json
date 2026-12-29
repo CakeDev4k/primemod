@@ -6,6 +6,7 @@
   "icone": "curva",
   "grupo": "edicao",
   "ordem": 20,
+  "premiere": { "de": "27.0", "ate": "27.0" },
   "bibliotecas": ["d2d1", "dwrite", "gdi32", "advapi32"],
   "opcoes": [
     { "tipo": "cor", "chave": "destaque", "nome": "Destaque", "padrao": "", "opcional": true, "dica": "Agulha, seleção e botão do gráfico. No automático, segue o Tema" },
