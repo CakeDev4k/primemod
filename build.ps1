@@ -1,22 +1,26 @@
-# Monta bin/: o motor, o carregador e os mods. Precisa do Rust e do compilador
+# Monta bin/: o motor, o carregador e os mods de mods/. Precisa do Rust e do compilador
 # que vem com o Windhawk; quem usa a extensao nao precisa de nenhum dos dois.
-param([string] $Saida = "$PSScriptRoot\bin")  # outra pasta: monta sem tocar no que o Premiere usa
+param(
+  [string] $Saida = "$PSScriptRoot\bin",  # outra pasta: monta sem tocar no que o Premiere usa
+  [string] $PastaMods = "$PSScriptRoot\mods",
+  [string] $So                            # so este mod, sem o motor
+)
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $raiz = $PSScriptRoot
 $bin = $Saida
 $clang = 'C:\Program Files\Windhawk\Compiler\bin\clang++.exe'
+$lista = node "$raiz\catalogo.mjs" --lista $PastaMods
+if ($LASTEXITCODE) { exit 1 }
+$mods = @($lista | ConvertFrom-Json | ForEach-Object { @{ id = $_.id; fonte = "$PastaMods\$($_.id)\mod.cpp"; libs = @($_.libs) } })
+$todos = $mods.id
+if ($So) {
+  $mods = @($mods | Where-Object { $_.id -eq $So })
+  if (!$mods) { Write-Host "Nao achei o mod $So em $PastaMods"; exit 1 }
+}
 New-Item -ItemType Directory -Force "$bin\mods" | Out-Null
-$mods = @(
-  @{ id = 'premiere-timeline-leve'; fonte = "$raiz\nativo\mods\premiere-timeline-leve.wh.cpp"; libs = @('-lgdi32', '-lversion', '-ladvapi32') },
-  @{ id = 'premiere-pro-theme'; fonte = "$raiz\nativo\mods\premiere-pro-theme.wh.cpp"; libs = @('-ldwmapi', '-lgdi32', '-ladvapi32') },
-  @{ id = 'premiere-duplicar-sequencia'; fonte = "$raiz\nativo\mods\premiere-duplicar-sequencia.cpp"; libs = @('-luser32') },
-  @{ id = 'premiere-aninhar'; fonte = "$raiz\nativo\mods\premiere-aninhar.cpp"; libs = @('-ld2d1', '-ldwrite', '-ldwmapi', '-lgdi32', '-luser32', '-ladvapi32') },
-  @{ id = 'premiere-arrastar-faixas'; fonte = "$raiz\nativo\mods\premiere-arrastar-faixas.cpp"; libs = @('-lgdi32') },
-  @{ id = 'premiere-memoria-leve'; fonte = "$raiz\nativo\mods\premiere-memoria-leve.cpp"; libs = @('-lpsapi', '-luser32', '-ladvapi32') },
-  @{ id = 'premiere-curvas'; fonte = "$raiz\nativo\mods\premiere-curvas.cpp"; libs = @('-ld2d1', '-ldwrite', '-lgdi32', '-ladvapi32') }
-)
 $compat = "$raiz\nativo\compat"
-$erros = @(@{ cargo = $true }) + $mods | ForEach-Object -Parallel {
+$erros = @(if (!$So) { @{ cargo = $true } }) + $mods | ForEach-Object -Parallel {
   if ($_.cargo) {
     Set-Location "$using:raiz\nativo"
     # Sem isto o caminho desta maquina vai dentro dos binarios.
@@ -34,6 +38,9 @@ $erros = @(@{ cargo = $true }) + $mods | ForEach-Object -Parallel {
   if ($LASTEXITCODE) { "$($m.id): $($s -join "`n")" }
 }
 if ($erros) { Write-Host ($erros -join "`n"); exit 1 }
-Copy-Item "$raiz\nativo\target\release\motor.dll", "$raiz\nativo\target\release\carregar.exe" $bin -Force
-node "$raiz\gerar-opcoes.mjs" "$bin\mods" @($mods | ForEach-Object { $_.id; $_.fonte })
-exit $LASTEXITCODE
+if (!$So) { Copy-Item "$raiz\nativo\target\release\motor.dll", "$raiz\nativo\target\release\carregar.exe" $bin -Force }
+node "$raiz\catalogo.mjs" "$bin\mods" $PastaMods
+if ($LASTEXITCODE) { exit 1 }
+# O motor carrega toda DLL ligada que achar, mesmo a de um mod que saiu do projeto.
+Get-ChildItem "$bin\mods\*.dll" | Where-Object { $_.BaseName -notin $todos } | ForEach-Object { Write-Host "Aviso: $($_.Name) nao vem de $PastaMods. Apague se nao usa mais." }
+exit 0

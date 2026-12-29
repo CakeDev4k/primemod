@@ -1,0 +1,12 @@
+{
+  "nome": "Meu mod",
+  "resumo": "O que ele muda, em uma frase",
+  "autor": "Seu nome",
+  "versao": "0.1.0",
+  "icone": "peca",
+  "grupo": "outros",
+  "bibliotecas": [],
+  "opcoes": [
+    { "tipo": "liga", "chave": "exemplo", "nome": "Uma opção", "padrao": "true", "dica": "O que acontece quando ela está ligada" }
+  ]
+}

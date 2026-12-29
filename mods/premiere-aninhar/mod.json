@@ -1,0 +1,12 @@
+{
+  "nome": "Aninhar como no After",
+  "resumo": "A janela do Pré-compor: deixar os atributos no clipe ou mover tudo para dentro. E, no Remove Attributes, um botão que tira só o Parent",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "aninhar",
+  "grupo": "edicao",
+  "ordem": 60,
+  "bibliotecas": ["d2d1", "dwrite", "dwmapi", "gdi32", "user32", "advapi32"],
+  "agente": ["aninhar.js", "atributos.js", "agente.js"],
+  "opcoes": []
+}

@@ -1,0 +1,15 @@
+{
+  "nome": "Duplicar sequência e nest",
+  "resumo": "No menu do painel da timeline, e no botão direito de um nest",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "duplicar",
+  "grupo": "edicao",
+  "ordem": 70,
+  "bibliotecas": ["user32"],
+  "agente": ["agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "abrir", "nome": "Abrir a cópia", "padrao": "true", "painel": true, "dica": "Abre a sequência duplicada na timeline" },
+    { "tipo": "liga", "chave": "dentro", "nome": "Duplicar os nests de dentro", "padrao": "true", "painel": true, "dica": "Ao duplicar um nest, copia também os que estão dentro dele. Desligado, eles continuam os mesmos do original" }
+  ]
+}

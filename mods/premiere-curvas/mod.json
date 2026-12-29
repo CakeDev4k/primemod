@@ -1,0 +1,16 @@
+{
+  "nome": "Curvas",
+  "resumo": "Gráfico dentro do Effect Controls",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "curva",
+  "grupo": "edicao",
+  "ordem": 20,
+  "bibliotecas": ["d2d1", "dwrite", "gdi32", "advapi32"],
+  "opcoes": [
+    { "tipo": "cor", "chave": "destaque", "nome": "Destaque", "padrao": "", "opcional": true, "dica": "Agulha, seleção e botão do gráfico. No automático, segue o Tema" },
+    { "tipo": "liga", "chave": "inteiro", "nome": "Ocupar o painel inteiro", "padrao": "false", "dica": "O gráfico cobre também a lista de efeitos. O botão de curva abre e fecha" },
+    { "tipo": "escolha", "chave": "botao", "nome": "Lugar do botão", "padrao": "baixo", "valores": [["baixo", "Embaixo"], ["cima", "Em cima"]], "dica": "O botão de curva que abre e fecha o gráfico. F1 faz o mesmo" },
+    { "tipo": "liga", "chave": "travar", "nome": "Travar o Transform do Parent", "padrao": "true", "dica": "Marca o efeito e não deixa mexer nele enquanto o clipe segue um pai. O botão Soltar destrava" }
+  ]
+}

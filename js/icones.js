@@ -23,26 +23,15 @@
     limpar: ['M7 7l10 10', 'M17 7 7 17'],
   };
   const GRUPOS = [['aparencia', 'Aparência', 'paleta'], ['edicao', 'Edição', 'lapis'], ['desempenho', 'Desempenho', 'medidor'], ['outros', 'Outros', 'peca']];
-  // [ícone, grupo]. O que o próprio mod declarar no catálogo vale mais.
-  const DOS_MODS = {
-    'premiere-pro-theme': ['paleta', 'aparencia'],
-    'premiere-curvas': ['curva', 'edicao'],
-    'premiere-arrastar-faixas': ['faixas', 'edicao'],
-    'premiere-aninhar': ['aninhar', 'edicao'],
-    'premiere-duplicar-sequencia': ['duplicar', 'edicao'],
-    'com.threshold.modspremiere.vinculos': ['elo', 'edicao'],
-    'premiere-timeline-leve': ['raio', 'desempenho'],
-    'premiere-memoria-leve': ['memoria', 'desempenho'],
-  };
-  function doMod(m) {
-    const [i, g] = DOS_MODS[m.id] || ['peca', 'outros'];
-    return { icone: TRACOS[m.icone] ? m.icone : i, grupo: GRUPOS.some((x) => x[0] === m.grupo) ? m.grupo : g };
-  }
+  // O que cada mod declara em mod.json; sem declarar, vai para Outros.
+  const doMod = (m) => ({ icone: m.icone || 'peca', grupo: m.grupo || 'outros' });
   function icone(nome, classe) {
     const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'svg' + (classe ? ' ' + classe : ''));
     for (const d of TRACOS[nome] || TRACOS.peca) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); }
     return s;
   }
-  raiz.Icones = { icone, doMod, GRUPOS };
-})(window);
+  const api = { icone, doMod, GRUPOS, NOMES: Object.keys(TRACOS) };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  raiz.Icones = api;
+})(typeof window !== 'undefined' ? window : globalThis);

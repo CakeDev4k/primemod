@@ -1,4 +1,4 @@
-// O botão "Tirar só o Parent" do Remove Attributes (nativo/mods/premiere-aninhar.cpp). O Premiere junta
+// O botão "Tirar só o Parent" do Remove Attributes (mod.cpp). O Premiere junta
 // todos os Transforms do clipe numa linha só; aqui sai apenas o que o Parent pôs, pela marca dele.
 'use strict';
 (function (raiz) {

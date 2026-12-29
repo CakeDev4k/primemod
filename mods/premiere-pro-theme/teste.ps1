@@ -1,12 +1,12 @@
-# Builds premiere-pro-theme.wh.cpp with the compiler Windhawk ships, the way
+# Builds mod.cpp with the compiler Windhawk ships, the way
 # Windhawk builds a mod but with -Wall -Wextra, for x64 and for ARM64, then builds and runs the logic
-# tests in tema.cpp at -O2 and at -O0. Needs Windhawk and PowerShell 7.
+# tests in teste.cpp at -O2 and at -O0. Needs Windhawk and PowerShell 7.
 #
-#   pwsh testes/tema.ps1
+#   pwsh mods/premiere-pro-theme/teste.ps1
 
 $ErrorActionPreference = 'Stop'
 
-$repo = Split-Path -Parent $PSScriptRoot
+$repo = $PSScriptRoot
 $compiler = 'C:\Program Files\Windhawk\Compiler'
 $clang = Join-Path $compiler 'bin\clang++.exe'
 $lib = Get-ChildItem 'C:\Program Files\Windhawk\Engine\*\64\windhawk.lib' |
@@ -24,7 +24,7 @@ Push-Location $compiler
 try {
     & $clang -std=c++23 -O2 -shared @defines '-DWH_MOD_ID=L"premiere-pro-theme"' `
         '-DWH_MOD_VERSION=L"1.0.0"' $lib.FullName `
-        -x c++ (Join-Path $repo 'nativo\mods\premiere-pro-theme.wh.cpp') -include windhawk_api.h `
+        -x c++ (Join-Path $repo 'mod.cpp') -include windhawk_api.h `
         -target x86_64-w64-mingw32 '-Wl,--export-all-symbols' `
         -o (Join-Path $out 'premiere-pro-theme.dll') -ldwmapi -lgdi32 -Wall -Wextra
 
@@ -39,7 +39,7 @@ try {
     $armLib = $lib.FullName -replace '\\64\\windhawk\.lib$', '\arm64\windhawk.lib'
     & $clang -std=c++23 -O2 -shared @defines '-DWH_MOD_ID=L"premiere-pro-theme"' `
         '-DWH_MOD_VERSION=L"1.0.0"' $armLib `
-        -x c++ (Join-Path $repo 'nativo\mods\premiere-pro-theme.wh.cpp') -include windhawk_api.h `
+        -x c++ (Join-Path $repo 'mod.cpp') -include windhawk_api.h `
         -target aarch64-w64-mingw32 '-Wl,--export-all-symbols' `
         -o (Join-Path $out 'premiere-pro-theme-arm64.dll') -ldwmapi -lgdi32 -Wall -Wextra
 
@@ -54,7 +54,7 @@ try {
         $exe = Join-Path $out "harness$opt.exe"
 
         & $clang -std=c++23 $opt @defines -DWH_EDITING -target x86_64-w64-mingw32 `
-            (Join-Path $PSScriptRoot 'tema.cpp') -o $exe -static -ldwmapi -lgdi32 `
+            (Join-Path $PSScriptRoot 'teste.cpp') -o $exe -static -ldwmapi -lgdi32 `
             -Wall -Wextra
 
         if ($LASTEXITCODE) {

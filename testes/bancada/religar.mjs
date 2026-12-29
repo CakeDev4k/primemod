@@ -1,5 +1,5 @@
 // Corta de A a B segundos em todas as faixas da sequência ativa, fecha o buraco e confere o Parent:
-// node religar.mjs <pasta das imagens> <A> <B>. Com o agente aberto, que é quem religa.
+// node religar.mjs <pasta das imagens> <A> <B> [nomes dos clipes pai, se não for "pai"]. Com o agente aberto, que é quem religa.
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { P, pede, dormir } from './base.mjs';
@@ -8,7 +8,7 @@ fs.mkdirSync(sai, { recursive: true });
 let falhas = 0;
 const diz = (ok, t, x = '') => { if (!ok) falhas++; console.log(ok ? 'OK    ' : 'FALHOU', t, x); };
 const { seq } = await P.host('parEstado'), vinc = async () => { const d = (await pede('ler', { seq })).dados; return d ? JSON.parse(d).l : []; };
-const marcados = async () => (await P.host('parMarcados', { seq, pais: ['KPrime Adjustment 1080x1920 60', 'pai'] }));
+const marcados = async () => (await P.host('parMarcados', { seq, pais: ['pai', ...process.argv.slice(5)] }));
 const foto = async (nome, seg) => {
   const f = `${sai}/${nome}.png.png`; fs.rmSync(f, { force: true });
   await P.js(`app.enableQE();var s=app.project.activeSequence,z=new Time();z.seconds=${seg};s.setPlayerPosition(z.ticks);var q=qe.project.getActiveSequence();q.exportFramePNG(q.CTI.timecode,${JSON.stringify(f.slice(0, -4).replace(/\//g, '\\'))});return 1;`);

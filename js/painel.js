@@ -3,7 +3,7 @@
   const { el, dica, recado, $, cep } = Base;
   const host = (() => { try { return JSON.parse(cep.getHostEnvironment()); } catch (e) { return {}; } })();
   const versao = ((host.appVersion || '').match(/^\d+\.\d+(\.\d+)?/) || [''])[0];
-  let mods = [], padroes = {}, tela = '', ocupado = false, espera = null;
+  let mods = [], tela = '', ocupado = false, espera = null;
 
   const daLista = (id) => Mods.CATALOGO.find((c) => c.id === id);
   const mod = (id) => mods.find((m) => m.id === id);
@@ -126,7 +126,7 @@
       linha(l);
     }
     const r = botao('texto', 'desfazer', 'Voltar ao padrão');
-    r.onclick = () => { const p = {}; for (const o of cat.opcoes) if (o.chave) p[o.chave] = (padroes[id] || {})[o.chave] !== undefined ? padroes[id][o.chave] : o.padrao || ''; mudar(id, p, true); desenhar(); };
+    r.onclick = () => { const p = {}; for (const o of cat.opcoes) if (o.chave) p[o.chave] = o.padrao; mudar(id, p, true); desenhar(); };
     if (cat.opcoes.length) c.append(r);
     c.scrollTop = onde;
   }
@@ -180,7 +180,7 @@
   async function ler() {
     const reg = await Sistema.ler();
     const antes = mods;
-    mods = Mods.montar(reg, padroes, versao, Sistema.pid());
+    mods = Mods.montar(reg, versao, Sistema.pid());
     // O que ainda não foi gravado vale mais do que o que está no disco.
     for (const m of mods) if (pendentes[m.id]) Object.assign(m.valores, pendentes[m.id]);
     if (!tela || !antes.length) desenhar();
@@ -231,7 +231,7 @@
   addEventListener('focus', () => { if (!ocupado) ler(); });
   $('#premiere').textContent = versao ? 'Premiere ' + versao : '';
   (async () => {
-    padroes = Sistema.padroes();
+    if (!Mods.CATALOGO.length) return recado('Faltam os mods nesta pasta. Rode build.ps1', 'ruim');
     await Sistema.primeiraVez(await Sistema.ler());
     await ler();
     if (mods.some((m) => m.ligado)) await entrar();

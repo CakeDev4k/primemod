@@ -43,7 +43,7 @@ $.thresholdMods = (function () {
     return r;
   }
   // ------------------------------------------------------------ grafico do Effect Controls
-  // Fala com nativo/mods/premiere-curvas.cpp em linhas com tabulacao.
+  // Fala com mods/premiere-curvas/mod.cpp em linhas com tabulacao.
 
   var alcas = null;
   function ligarAlcas(dll) {
@@ -518,18 +518,5 @@ $.thresholdMods = (function () {
     return { filhos: r, pais: pais };
   }
 
-  // ------------------------------------------------------------ menu da timeline
-
-  function duplicar(q) {
-    var s = sequencia(), antes = {}, i, sq = app.project.sequences;
-    for (i = 0; i < sq.numSequences; i++) antes[String(sq[i].sequenceID)] = 1;
-    if (s.clone() === false) throw new Error("O Premiere n\u00e3o duplicou a sequ\u00eancia.");
-    for (i = 0; i < sq.numSequences; i++) if (!antes[String(sq[i].sequenceID)]) {
-      if (q.abrir) app.project.openSequence(sq[i].sequenceID);
-      return { nome: String(sq[i].name) };
-    }
-    throw new Error("O Premiere n\u00e3o duplicou a sequ\u00eancia.");
-  }
-
-  return { curvas: curvas, motor: publica(motor), grafico: publica(grafico), parEstado: publica(parEstado), parDesfazer: publica(parDesfazer), parSelecao: publica(parSelecao), parLista: publica(parLista), parGuarda: publica(parGuarda), parVolta: publica(parVolta), parClipe: publica(parClipe), parValores: publica(parValores), parMarcados: publica(parMarcados), parAlcas: publica(parAlcas), parArma: publica(parArma), parDesarma: publica(parDesarma), parConfere: publica(parConfere), parOnde: publica(parOnde), duplicar: publica(duplicar) };
+  return { curvas: curvas, motor: publica(motor), grafico: publica(grafico), parEstado: publica(parEstado), parDesfazer: publica(parDesfazer), parSelecao: publica(parSelecao), parLista: publica(parLista), parGuarda: publica(parGuarda), parVolta: publica(parVolta), parClipe: publica(parClipe), parValores: publica(parValores), parMarcados: publica(parMarcados), parAlcas: publica(parAlcas), parArma: publica(parArma), parDesarma: publica(parDesarma), parConfere: publica(parConfere), parOnde: publica(parOnde) };
 })();

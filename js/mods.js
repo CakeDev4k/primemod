@@ -1,58 +1,10 @@
 // O que o painel sabe dos mods, sem nada de tela (testado em testes/).
 'use strict';
 (function (raiz) {
-  const cor = (chave, nome, dica, opcional) => ({ tipo: 'cor', chave: 'customTheme.' + chave, nome, dica, opcional: !!opcional, so: ['palette', 'custom'] });
-  const liga = (chave, nome, dica) => ({ tipo: 'liga', chave, nome, dica });
-  const CATALOGO = [
-    { id: 'premiere-pro-theme', nome: 'Tema', resumo: 'Cores do Premiere', opcoes: [
-      { tipo: 'paleta', chave: 'palette', nome: 'Paleta', padrao: 'onyx' },
-      { tipo: 'titulo', nome: 'Fundos', so: ['palette', 'custom'] },
-      cor('base', 'Fundo mais escuro', 'O que fica atrás de tudo'),
-      cor('panel', 'Painéis', 'Painéis, barra de título e barra de menus'),
-      cor('surface', 'Superfícies', 'O tom do meio: faixas e áreas internas'),
-      cor('raised', 'Botões e campos', 'O que aparece por cima dos painéis'),
-      cor('border', 'Bordas', 'Divisórias e contornos'),
-      cor('monitor', 'Em volta do vídeo', 'A faixa em volta da imagem nos monitores. Precisa de "Faixa dos monitores" ligada', true),
-      { tipo: 'titulo', nome: 'Texto e destaque', so: ['palette', 'custom'] },
-      cor('text', 'Texto', 'Texto dos menus e da barra de título'),
-      cor('disabledText', 'Texto apagado', 'Itens de menu desligados', true),
-      cor('accent', 'Item sob o mouse', 'Fundo do item de menu apontado', true),
-      cor('highlight', 'Destaque', 'Entra no lugar do azul: agulha, faixas ativas, seleção e ferramenta em uso', true),
-      { tipo: 'titulo', nome: 'Ajustes' },
-      { tipo: 'faixa', chave: 'strength', nome: 'Intensidade', padrao: '100', min: 0, max: 100, un: '%', dica: 'Quanto da paleta cobre a cor original' },
-      { tipo: 'faixa', chave: 'ceiling', nome: 'Até que brilho escurecer', padrao: '28', min: 5, max: 60, un: '%', dica: 'Acima disso a cor original fica. Alto demais apaga textos cinza' },
-      liga('highlight', 'Trocar o azul do Premiere', 'Usa o destaque da paleta no lugar do azul'),
-      liga('dvauiHook', 'Painéis e timeline', 'A parte principal do tema'),
-      liga('brushHook', 'Preenchimentos diretos', 'Desligue se algum painel aparecer pintado errado'),
-      liga('menuHook', 'Menus', 'Barra File/Edit/Clip e os menus que abrem dela'),
-      liga('nativeDarkMode', 'Janelas do sistema', 'Barra de título e caixas de diálogo escuras'),
-      liga('gdiHook', 'Partes antigas', 'Áreas que o Premiere ainda desenha do jeito antigo'),
-      liga('monitorBand', 'Faixa dos monitores', 'Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar'),
-      liga('uxpPanels', 'Painéis novos', 'Texto, Importar, Exportar e Início. Só muda no que abrir depois'),
-    ] },
-    { id: 'premiere-curvas', nome: 'Curvas', resumo: 'Gráfico dentro do Effect Controls', opcoes: [
-      { tipo: 'cor', chave: 'destaque', nome: 'Destaque', dica: 'Agulha, seleção e botão do gráfico. No automático, segue o Tema', opcional: true },
-      liga('inteiro', 'Ocupar o painel inteiro', 'O gráfico cobre também a lista de efeitos. O botão de curva abre e fecha'),
-      { tipo: 'escolha', chave: 'botao', nome: 'Lugar do botão', padrao: 'baixo', dica: 'O botão de curva que abre e fecha o gráfico. F1 faz o mesmo', valores: [['baixo', 'Embaixo'], ['cima', 'Em cima']] },
-      liga('travar', 'Travar o Transform do Parent', 'Marca o efeito e não deixa mexer nele enquanto o clipe segue um pai. O botão Soltar destrava'),
-    ] },
-    { id: 'premiere-timeline-leve', nome: 'Timeline leve', resumo: 'Rolagem e zoom mais rápidos em sequências pesadas', opcoes: [
-      { tipo: 'escolha', chave: 'modo', nome: 'Modo', padrao: 'pular', dica: 'Conferir não acelera: compara cada pedido com o Windows e serve para achar erro', valores: [['pular', 'Rápido'], ['conferir', 'Conferir']] },
-      liga('juntar', 'Juntar giros da roda', 'Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido'),
-    ] },
-    { id: 'premiere-memoria-leve', nome: 'Memória leve', resumo: 'Menos RAM parada e menos engasgos', opcoes: [
-      liga('religar', 'Desfazer limpezas de RAM', 'Programas que "limpam" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso'),
-      liga('dormir', 'Adormecer o que está parado', 'Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados'),
-    ] },
-    { id: 'premiere-arrastar-faixas', nome: 'Arrastar nas faixas', resumo: 'Liga e desliga vários botões da timeline de uma vez, clicando e arrastando', opcoes: [] },
-    { id: 'premiere-aninhar', nome: 'Aninhar como no After', resumo: 'A janela do Pré-compor: deixar os atributos no clipe ou mover tudo para dentro. E, no Remove Attributes, um botão que tira só o Parent', opcoes: [] },
-    { id: 'premiere-duplicar-sequencia', nome: 'Duplicar sequência e nest', resumo: 'No menu do painel da timeline, e no botão direito de um nest', opcoes: [
-      { tipo: 'liga', chave: 'abrir', nome: 'Abrir a cópia', dica: 'Abre a sequência duplicada na timeline', padrao: 'true', painel: true },
-      { tipo: 'liga', chave: 'dentro', nome: 'Duplicar os nests de dentro', dica: 'Ao duplicar um nest, copia também os que estão dentro dele. Desligado, eles continuam os mesmos do original', padrao: 'true', painel: true },
-    ] },
-  ];
+  // Gerado de mods/<id>/mod.json por catalogo.mjs; carregado antes deste arquivo.
+  const CATALOGO = raiz.CATALOGO || [];
   const PAINEIS = [
-    { id: 'com.threshold.modspremiere.vinculos', nome: 'Parenting', resumo: 'Um clipe segue o movimento de outro' },
+    { id: 'com.threshold.modspremiere.vinculos', nome: 'Parenting', resumo: 'Um clipe segue o movimento de outro', icone: 'elo', grupo: 'edicao' },
   ];
   const RAIZ = 'HKCU\\Software\\ThresholdMods';
   const WINDHAWK = 'HKLM\\SOFTWARE\\Windhawk\\Engine\\Mods';
@@ -84,21 +36,26 @@
     return s;
   }
 
+  function aceita(p) {
+    if (!p) return '';
+    if (p.de === p.ate) return '. Só no ' + p.de;
+    return '. Vale ' + [p.de && 'do ' + p.de, p.ate && 'até o ' + p.ate].filter(Boolean).join(' ');
+  }
+
   // reg: HKCU\Software\ThresholdMods. aberto: pid do Premiere deste painel, ou ''.
-  function montar(reg, padroes, versao, aberto) {
+  function montar(reg, versao, aberto) {
     return CATALOGO.map((c) => {
       const cfg = reg['Config\\' + c.id] || {}, op = reg['Config\\' + c.id + '\\Opcoes'] || {}, st = reg[c.id] || {};
-      const m = { id: c.id, nome: c.nome, resumo: c.resumo, ligado: cfg.Ligado === '1', valores: {}, aviso: '', acao: '', nota: '' };
+      const m = { id: c.id, nome: c.nome, resumo: c.resumo, icone: c.icone, grupo: c.grupo, ligado: cfg.Ligado === '1', valores: {}, aviso: '', acao: '', nota: '' };
       for (const o of c.opcoes) {
         if (!o.chave) continue;
-        const p = (padroes[c.id] || {})[o.chave];
-        m.valores[o.chave] = op[o.chave] !== undefined ? op[o.chave] : p !== undefined ? p : o.padrao || '';
+        m.valores[o.chave] = op[o.chave] !== undefined ? op[o.chave] : o.padrao;
       }
       if (!m.ligado) return m;
       const e = aberto && String(st.Pid) === String(aberto) ? st.Motor : '';
       if (e === 'windhawk') { m.aviso = 'Ainda ligado pelo Windhawk'; m.acao = 'windhawk'; }
       else if (e === 'seguro') { m.aviso = 'Desligado por segurança: o Premiere fechou logo depois de carregá-lo'; m.acao = 'religar'; }
-      else if (e === 'versao') m.aviso = 'Não funciona no Premiere ' + (versao || 'aberto');
+      else if (e === 'versao') m.aviso = 'Não funciona no Premiere ' + (versao || 'aberto') + aceita(c.premiere);
       else if (e === 'recusado' || e === 'erro') m.aviso = 'Não conseguiu carregar neste Premiere';
       const n = e === 'ligado' ? Number(st.Desfeitas) || 0 : 0;
       if (n) m.nota = n === 1 ? '1 limpeza de RAM desfeita' : n + ' limpezas de RAM desfeitas';

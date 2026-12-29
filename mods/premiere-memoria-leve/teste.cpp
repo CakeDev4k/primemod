@@ -8,7 +8,7 @@ std::wstring g_log;
 void Wh_Log(PCWSTR f, ...) { wchar_t b[1024]; va_list a; va_start(a, f); _vsnwprintf(b, 1023, f, a); va_end(a); g_log += b; g_log += L"\n"; }
 PCWSTR Wh_GetStringSetting(PCWSTR) { return nullptr; }
 void Wh_FreeStringSetting(PCWSTR) {}
-#include "../nativo/mods/premiere-memoria-leve.cpp"
+#include "mod.cpp"
 
 int g_ruins = 0;
 void confere(bool ok, const char* nome) { printf("%s %s\n", ok ? "ok   " : "RUIM ", nome); g_ruins += !ok; }

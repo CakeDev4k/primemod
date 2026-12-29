@@ -42,22 +42,8 @@
     try { const d = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'pedidos'); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'acordar'), ''); } catch (e) { /* vale na próxima abertura */ }
   }
 
-  function padroes() {
-    const r = {};
-    for (const c of M.CATALOGO) {
-      r[c.id] = {};
-      try {
-        for (const l of fs.readFileSync(path.join(pasta, 'bin', 'mods', c.id + '.padroes'), 'utf8').split('\n')) {
-          const i = l.indexOf('=');
-          if (i > 0) r[c.id][l.slice(0, i)] = l.slice(i + 1);
-        }
-      } catch (e) { /* sem arquivo, vale o padrão do catálogo */ }
-    }
-    return r;
-  }
-
   async function primeiraVez(reg) {
-    if (M.CATALOGO.some((c) => reg['Config\\' + c.id])) return false;
+    if (!M.CATALOGO.length || M.CATALOGO.some((c) => reg['Config\\' + c.id])) return false;
     await gravar(M.doWindhawk(await lerWindhawk()));
     return true;
   }
@@ -71,5 +57,5 @@
     return r.codigo === 0 ? 'ok' : r.codigo === 5 ? 'cancelado' : 'erro';
   }
 
-  raiz.Sistema = { ler, lerWindhawk, gravar, carregar, acordar, padroes, primeiraVez, largarWindhawk, pid: () => pid };
+  raiz.Sistema = { ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, pid: () => pid };
 })(window);

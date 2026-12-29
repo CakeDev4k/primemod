@@ -1,0 +1,11 @@
+{
+  "nome": "Arrastar nas faixas",
+  "resumo": "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "faixas",
+  "grupo": "edicao",
+  "ordem": 50,
+  "bibliotecas": ["gdi32"],
+  "opcoes": []
+}

@@ -7,7 +7,7 @@ O Parenting (`js/vinculo.js`, `js/parenting.js`, a parte `par…` de `jsx/host.j
 Parent link da Sinuosa 0.3.0 e foi modificado. Licença Apache 2.0, em
 `uxp/parenting/LICENSE-APACHE.txt`. Aviso original:
 
-A disposição da tela de Curvas, a linha Parent e o laço (`nativo/mods/premiere-curvas.cpp` e
+A disposição da tela de Curvas, a linha Parent e o laço (`mods/premiere-curvas/mod.cpp` e
 `js/seguidor.js`) também seguem os dela.
 
 > Sinuosa

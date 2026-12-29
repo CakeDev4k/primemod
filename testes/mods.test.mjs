@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
+import { ler } from '../catalogo.mjs';
+globalThis.CATALOGO = ler(); // no painel, quem põe é bin/mods/catalogo.js
 const require = createRequire(import.meta.url);
 const M = require('../js/mods.js'), E = require('../js/easing.js'), F = require('./premiere-falso.js');
 const pasta = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -16,7 +18,6 @@ const { Q, Prop } = F;
 // ---------------------------------------------------------------- registro
 
 const TEMA = 'premiere-pro-theme', LEVE = 'premiere-timeline-leve', DUP = 'premiere-duplicar-sequencia';
-const { default: G } = { default: await import('../gerar-opcoes.mjs') };
 
 test('gravar no registro: aspas, barras e acentos voltam iguais', () => {
   const f = path.join(os.tmpdir(), 'mods-teste.reg'), base = 'Software\\ThresholdModsTesteReg';
@@ -31,16 +32,16 @@ test('gravar no registro: aspas, barras e acentos voltam iguais', () => {
 
 test('avisos por mod', () => {
   const cfg = { ['Config\\' + TEMA]: { Ligado: '1' }, ['Config\\' + TEMA + '\\Opcoes']: { palette: 'miku' } };
-  const um = (motor, aberto = '7') => M.montar({ ...cfg, [TEMA]: { Motor: motor, Pid: '7' } }, { [TEMA]: { strength: '100' } }, '27.1.0', aberto)[0];
+  const um = (motor, aberto = '7') => M.montar({ ...cfg, [TEMA]: { Motor: motor, Pid: '7' } }, '27.1.0', aberto)[0];
   assert.equal(um('ligado').aviso, '');
   assert.equal(um('ligado').valores.palette, 'miku');
   assert.equal(um('ligado').valores.strength, '100');
   assert.equal(um('windhawk').acao, 'windhawk');
   assert.equal(um('seguro').acao, 'religar');
-  assert.match(um('versao').aviso, /27\.1\.0/);
+  assert.equal(um('versao').aviso, 'Não funciona no Premiere 27.1.0. Vale até o 27.0');
   assert.equal(um('seguro', '8').aviso, '', 'estado de outro Premiere não vale');
-  assert.equal(M.montar({}, {}, '', '')[1].ligado, false);
-  const MEM = 'premiere-memoria-leve', nota = (n, motor) => M.montar({ ['Config\\' + MEM]: { Ligado: '1' }, [MEM]: { Motor: motor, Pid: '7', Desfeitas: n } }, {}, '', '7').find((m) => m.id === MEM).nota;
+  assert.equal(M.montar({}, '', '')[1].ligado, false);
+  const MEM = 'premiere-memoria-leve', nota = (n, motor) => M.montar({ ['Config\\' + MEM]: { Ligado: '1' }, [MEM]: { Motor: motor, Pid: '7', Desfeitas: n } }, '', '7').find((m) => m.id === MEM).nota;
   assert.deepEqual([nota('0', 'ligado'), nota('1', 'ligado'), nota('3', 'ligado'), nota('3', 'desligado')], ['', '1 limpeza de RAM desfeita', '3 limpezas de RAM desfeitas', '']);
 });
 
@@ -65,10 +66,13 @@ test('cores: escrever, copiar e colar um tema', () => {
   assert.equal(M.lerTema('nada'), null);
 });
 
-test('o catálogo bate com as opções que cada mod declara', () => {
+test('bin está montado com o catálogo e as opções de agora', () => {
+  const g = {};
+  vm.runInNewContext(fs.readFileSync(path.join(pasta, 'bin/mods/catalogo.js'), 'utf8'), { window: g });
+  assert.deepEqual(JSON.parse(JSON.stringify(g.CATALOGO)), M.CATALOGO.map(({ bibliotecas, ordem, ...m }) => m), 'rode build.ps1');
   for (const c of M.CATALOGO) {
-    const d = fs.readFileSync(path.join(pasta, 'bin/mods', c.id + '.padroes'), 'utf8').split('\n').filter(Boolean).map((l) => l.split('=')[0]).sort();
-    const nossas = c.opcoes.filter((o) => o.chave && !o.painel).map((o) => o.chave).sort();
+    const d = fs.readFileSync(path.join(pasta, 'bin/mods', c.id + '.padroes'), 'utf8').split('\n').filter(Boolean).sort();
+    const nossas = c.opcoes.filter((o) => o.chave && !o.painel).map((o) => o.chave + '=' + o.padrao).sort();
     assert.deepEqual(nossas, d, c.id);
     assert.ok(fs.existsSync(path.join(pasta, 'bin/mods', c.id + '.dll')));
   }
@@ -231,16 +235,28 @@ test('outra extensão grava alças pelo $.thresholdMods.curvas', () => {
 });
 
 test('duplicar sequência', () => {
-  const p = abrir([]);
-  assert.equal(p.h('duplicar', { abrir: true }).nome, 'Teste Copy');
+  const p = abrir([]), $ = {};
+  vm.runInNewContext(fs.readFileSync(path.join(pasta, 'mods/premiere-duplicar-sequencia/duplicar-sequencia.jsx'), 'utf8'), { $, app: p.app });
+  const h = (q) => JSON.parse($.thresholdDuplicar.duplicar(q));
+  assert.equal(h({ abrir: true }).nome, 'Teste Copy');
   assert.deepEqual(p.app.abertas, ['seq-2']);
-  p.h('duplicar', { abrir: false });
+  h({ abrir: false });
   assert.equal(p.app.abertas.length, 1);
+});
+
+test('todo script da interface abre sem erro de escrita', () => {
+  const l = fs.readdirSync(pasta, { recursive: true }).map((f) => f.replace(/\\/g, '/')).filter((f) => /^(js|jsx|mods|testes|uxp)\/.*\.jsx?$/.test(f));
+  assert.ok(l.includes('js/painel.js') && l.includes('mods/premiere-aninhar/agente.js'));
+  for (const f of l) assert.doesNotThrow(() => new Function(fs.readFileSync(path.join(pasta, f), 'utf8')), f);
 });
 
 test('interface sem degradê, script do Premiere em ES3', () => {
   for (const f of ['styles/painel.css', 'js/cor.js', 'js/painel.js', 'js/vinculos.js']) assert.ok(!/gradient\(|Gradient\(/.test(fs.readFileSync(path.join(pasta, f), 'utf8')), f);
-  const j = fs.readFileSync(path.join(pasta, 'jsx/host.jsx'), 'utf8');
-  assert.ok(!/@|=>|\b(let|const)\b|`/.test(j));
-  assert.ok(/^[\x00-\x7f]*$/.test(j));
+  const jsx = [...M.CATALOGO.flatMap((c) => fs.readdirSync(path.join(pasta, 'mods', c.id)).filter((f) => f.endsWith('.jsx')).map((f) => `mods/${c.id}/${f}`)), 'jsx/host.jsx'];
+  assert.ok(jsx.length > 3);
+  for (const f of jsx) {
+    const j = fs.readFileSync(path.join(pasta, f), 'utf8');
+    assert.ok(!/@|=>|\b(let|const)\b|`/.test(j), f);
+    assert.ok(/^[\x00-\x7f]*$/.test(j), f);
+  }
 });

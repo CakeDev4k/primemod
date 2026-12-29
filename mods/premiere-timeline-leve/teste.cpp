@@ -1,7 +1,7 @@
 // O mod contra uma janela de verdade (fora da tela): depois de cada roteiro, a
 // fila do Windows com o mod tem de ser idêntica à fila sem ele.
 #define WH_EDITING
-#include "../nativo/mods/premiere-timeline-leve.wh.cpp"
+#include "mod.cpp"
 
 #include <cstdio>
 #include <cstdlib>

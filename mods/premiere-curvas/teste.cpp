@@ -24,8 +24,8 @@ static BOOL falsoMonitor(HMONITOR, MONITORINFO* m) { m->rcWork = {-4000, 0, -300
 #define SetForegroundWindow(h) TRUE
 #define SetFocus(h) (HWND)nullptr
 #define WH_MOD
-#include "../nativo/compat/windhawk_api.h"
-#include "../nativo/mods/premiere-curvas.cpp"
+#include "../../nativo/compat/windhawk_api.h"
+#include "mod.cpp"
 
 static int g_erros = 0;
 #define CONFERE(c) do { if (!(c)) { printf("FALHOU linha %d: %s\n", __LINE__, #c); g_erros++; } } while (0)

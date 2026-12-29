@@ -1,9 +1,9 @@
-// node --test testes/duplicar-nest.test.mjs     (não usa o Premiere)
-// Roda o jsx/duplicar-nest.jsx de verdade num Premiere de mentira.
+// node --test mods/premiere-duplicar-sequencia/duplicar-nest.test.mjs     (não usa o Premiere)
+// Roda o duplicar-nest.jsx de verdade num Premiere de mentira.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-const fonte = fs.readFileSync(new URL('../jsx/duplicar-nest.jsx', import.meta.url), 'utf8');
+const fonte = fs.readFileSync(new URL('./duplicar-nest.jsx', import.meta.url), 'utf8');
 const S = 254016000000, T = (s) => ({ ticks: String(Math.round(s * S)), seconds: s });
 const lista = (l) => Object.assign([...l], { numItems: l.length, numTracks: l.length, numSequences: l.length });
 

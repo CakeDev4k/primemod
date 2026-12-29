@@ -13,7 +13,7 @@ const comp = 'C:\\Program Files\\Windhawk\\Compiler';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-motor-'));
 const exe = path.join(tmp, 'Adobe Premiere Pr0.exe');
 const CH = 'HKCU\\Software\\ThresholdModsHospedeiro', R = CH + '\\Software\\ThresholdMods';
-const TEMA = 'premiere-pro-theme', LEVE = 'premiere-timeline-leve', DUP = 'premiere-duplicar-sequencia';
+const TEMA = 'premiere-pro-theme', LEVE = 'premiere-timeline-leve', DUP = 'premiere-duplicar-sequencia', NOVO = 'premiere-novo';
 const espera = (ms) => new Promise((f) => setTimeout(f, ms));
 const grava = (k, n, v) => execFileSync('reg', ['add', `${R}\\${k}`, '/v', n, '/t', 'REG_SZ', '/d', v, '/f'], { stdio: 'ignore' });
 const le = (k, n) => { const r = spawnSync('reg', ['query', R, '/s'], { encoding: 'utf8' }); return (M.lerReg(r.stdout, 'ThresholdModsHospedeiro\\Software\\ThresholdMods')[k] || {})[n]; };
@@ -41,6 +41,14 @@ for (const id of [TEMA, LEVE]) {
   Buffer.from('Local\\TesteDeMods0-', 'utf16le').copy(b, i);
   fs.writeFileSync(f, b);
 }
+{
+  // Um mod feito só com a pasta copiada do modelo.
+  const m = path.join(tmp, 'mods', NOVO);
+  fs.mkdirSync(m, { recursive: true });
+  for (const f of ['mod.json', 'mod.cpp']) fs.copyFileSync(path.join(pasta, 'mods', '_modelo', f), path.join(m, f));
+  const s = spawnSync('pwsh', ['-NoProfile', '-File', path.join(pasta, 'build.ps1'), '-PastaMods', path.dirname(m), '-Saida', bin, '-So', NOVO], { encoding: 'utf8' });
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+}
 const env = { ...process.env, LOCALAPPDATA: tmp };
 let h, saida = '';
 async function abrir() {
@@ -66,6 +74,7 @@ test.before(() => {
   grava(`Config\\${TEMA}`, 'Ligado', '1');
   grava(`Config\\${LEVE}`, 'Ligado', '1');
   grava(`Config\\${DUP}`, 'Ligado', '1');
+  grava(`Config\\${NOVO}`, 'Ligado', '1');
   const dic = path.join(tmp, 'Dictionaries', 'pt_BR');
   fs.mkdirSync(dic, { recursive: true });
   fs.writeFileSync(path.join(dic, 'zdictionary_PPRO_pt_BR.dat'), '"$$$/Premiere/Menu/5145/TimelinePanelMenu/RevealSequenceInProject=Reveal Sequence in Project"\r\n"$$$/Premiere/Menu/5500/Nest=Nest..."\r\n');
@@ -76,6 +85,11 @@ test('entra, liga, troca opção, desliga e religa sem reiniciar', async () => {
   await abrir();
   await ate(TEMA, 'Motor', 'ligado');
   await ate(LEVE, 'Motor', 'ligado');
+  await ate(NOVO, 'Motor', 'ligado');
+  assert.match(log(), /modelo: exemplo ligado/, 'o padrão do mod.json chegou ao mod novo');
+  grava(`Config\\${NOVO}\\Opcoes`, 'exemplo', 'false');
+  for (const t = Date.now(); !/modelo: exemplo desligado/.test(log()) && Date.now() - t < 4000;) await espera(100);
+  assert.match(log(), /modelo: exemplo desligado/, 'e a escolha da pessoa também');
   assert.equal(le(TEMA, 'Premiere'), '27.0.1');
   assert.equal(spawnSync(path.join(bin, 'carregar.exe'), [String(h.pid)], { env }).status, 0, 'chamar de novo não faz nada');
   grava(`Config\\${TEMA}\\Opcoes`, 'palette', 'custom');

@@ -10,67 +10,42 @@
   // Sem mod ligado, nada entra no Premiere: o painel chama o carregador ao ligar o primeiro.
   if (Mods.CATALOGO.some((c) => (agora['Config\\' + c.id] || {}).Ligado === '1')) for (let i = 0; i < 5 && (await Sistema.carregar()); i++) await new Promise((f) => setTimeout(f, 4000));
 
-  // O script do nest é carregado na hora: fica fora do host.jsx, que todo painel relê.
-  const aninhar = path.join(decodeURIComponent(Base.cep.getSystemPath('extension').replace(/^file:\/\/\/?/, '')), 'jsx', 'aninhar.jsx');
+  const raiz = decodeURIComponent(Base.cep.getSystemPath('extension').replace(/^file:\/\/\/?/, '')), dados = path.dirname(pedidos);
   const escapado = (v) => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
-  const nest = Aninhar.criar({
-    espera: (ms) => new Promise((f) => setTimeout(f, ms)),
-    avisa: (t) => { console.log(t); Base.cep.evalScript('$.thresholdAninhar.avisar(' + escapado({ texto: t }) + ')', () => {}); },
-    // Por outro nome e trocado no fim: a janela nunca lê metade.
-    conta: (t) => { const f = path.join(pedidos, '..', 'aninhar-' + Sistema.pid() + '.txt'); try { fs.writeFileSync(f + '.novo', t); fs.renameSync(f + '.novo', f); } catch (e) { /* a janela segue sem os nomes */ } },
-    // Um arquivo por comando: a janela nativa apaga cada um ao cumprir.
-    faz: (c) => { const f = path.join(pedidos, '..', 'aninhar-' + Sistema.pid() + '-' + c + '.fazer'); try { fs.writeFileSync(f, ''); } catch (e) { /* o passo seguinte percebe */ } },
-    chama: (nome, d) => new Promise((ok, ruim) => Base.cep.evalScript('$.thresholdAninhar || $.evalFile(' + escapado(aninhar) + '); $.thresholdAninhar.' + nome + '(' + escapado(d || {}) + ')', (r) => {
+  // O que cada mod recebe em Agente.mod(id, (A) => ...). Descrito em mods/LEIA.md.
+  const kit = (m) => ({
+    pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo,
+    opcoes: async () => Object.assign(Object.fromEntries(m.opcoes.filter((o) => o.chave).map((o) => [o.chave, o.padrao])), (await Sistema.ler())['Config\\' + m.id + '\\Opcoes']),
+    // Por outro nome e trocado no fim: quem lê nunca pega metade.
+    escrever: (nome, texto) => { const f = path.join(dados, nome); fs.writeFileSync(f + '.novo', texto); fs.renameSync(f + '.novo', f); },
+    // Um .jsx da pasta do mod, que cria $.<objeto>. Entra no primeiro uso; com sempre, a cada uso.
+    script: (arquivo, objeto, sempre) => (nome, d) => new Promise((ok, ruim) => Base.cep.evalScript((sempre ? '' : '$.' + objeto + ' || ') + '$.evalFile(' + escapado(path.join(raiz, 'mods', m.id, arquivo)) + '); $.' + objeto + '.' + nome + '(' + escapado(d || {}) + ')', (r) => {
       let v;
       try { v = JSON.parse(r); } catch (e) { return ruim(new Error('O Premiere não respondeu')); }
       if (v.ok) ok(v); else ruim(new Error(v.erro));
     })),
   });
-  nest.conhecer();
-  const atributos = Atributos.criar({
-    host: Base.host, ligados: () => window.Vivo.ligados(), soltar: (s, f) => window.Vivo.soltar(s, f), espera: Gravador.dormir,
-    avisa: (t) => Base.cep.evalScript('$.thresholdAninhar || $.evalFile(' + escapado(aninhar) + '); $.thresholdAninhar.avisar(' + escapado({ texto: t }) + ')', () => {}),
-    conta: (t) => { const f = path.join(pedidos, '..', 'atributos-' + Sistema.pid() + '.txt'); try { fs.writeFileSync(f + '.novo', t); fs.renameSync(f + '.novo', f); } catch (e) { /* o botão fica apagado */ } },
+  const mods = window.Agente = AgenteMods.criar({
+    catalogo: Mods.CATALOGO, kit, avisa: (t) => console.log(t),
+    carregar: (id, arquivo) => new Promise((ok, ruim) => {
+      const s = document.createElement('script');
+      s.src = './mods/' + id + '/' + arquivo; s.onload = ok; s.onerror = () => ruim(new Error('não abriu ' + arquivo));
+      document.body.append(s);
+    }),
+    disco: { nomes: () => fs.readdirSync(pedidos), idade: (f) => Date.now() - fs.statSync(path.join(pedidos, f)).mtimeMs, texto: (f) => fs.readFileSync(path.join(pedidos, f), 'utf8'), apagar: (f) => fs.unlinkSync(path.join(pedidos, f)) },
   });
-
-  // Lido a cada uso: é raro, e assim um arquivo novo vale sem reabrir o Premiere. O script mostra o próprio aviso.
-  const duplicarNest = (dentro) => new Promise((f) => Base.cep.evalScript('$.evalFile(' + escapado(path.join(path.dirname(aninhar), 'duplicar-nest.jsx')) + '); $.thresholdNest.duplicar({ dentro: ' + dentro + ' })', f));
+  const iniciar = async () => { const r = await Sistema.ler(); await mods.iniciar((id) => (r['Config\\' + id] || {}).Ligado === '1'); };
+  await iniciar();
 
   let ocupado = false;
   async function atender() {
     if (ocupado) return;
     ocupado = true;
     try {
-      if (!Sistema.pid() && fs.readdirSync(pedidos).length) await Sistema.carregar();
-      for (const f of fs.readdirSync(pedidos)) {
-        const m = /^duplicar-(?:nest-)?(\d+)-\d+$/.exec(f), c = path.join(pedidos, f);
-        const an = /^aninhar-(abriu|mover|deixar|nada)-(\d+)-\d+$/.exec(f);
-        if (an) {
-          const novo = Date.now() - fs.statSync(c).mtimeMs < 15000;
-          if (novo && an[2] !== Sistema.pid()) continue;
-          const [abrir, prefixo, nome] = fs.readFileSync(c, 'utf8').split('\t');
-          fs.unlinkSync(c);
-          if (novo) { if (an[1] === 'abriu') nest.abriu(prefixo); else nest.fechou(an[1], prefixo, abrir === '1', nome || ''); }
-          continue;
-        }
-        const at = /^atributos-(abriu|tirar)-(\d+)-\d+$/.exec(f);
-        if (at) {
-          const novo = Date.now() - fs.statSync(c).mtimeMs < 15000;
-          if (novo && at[2] !== Sistema.pid()) continue;
-          fs.unlinkSync(c);
-          if (novo) atributos[at[1]]();
-          continue;
-        }
-        if (f === 'acordar') { fs.unlinkSync(c); await Sistema.carregar(); ligarCano(); continue; }
-        if (!m) continue;
-        const velho = Date.now() - fs.statSync(c).mtimeMs > 15000;
-        if (!velho && m[1] !== Sistema.pid()) continue;
-        fs.unlinkSync(c);
-        if (velho) continue; // pedido de um Premiere que já fechou
-        const op = (await Sistema.ler())['Config\\premiere-duplicar-sequencia\\Opcoes'] || {};
-        if (f.startsWith('duplicar-nest-')) { await duplicarNest(op.dentro !== 'false'); continue; }
-        await Base.host('duplicar', { abrir: op.abrir !== 'false' });
-      }
+      const l = fs.readdirSync(pedidos);
+      if (!Sistema.pid() && l.length) await Sistema.carregar();
+      if (l.includes('acordar')) { fs.unlinkSync(path.join(pedidos, 'acordar')); await Sistema.carregar(); ligarCano(); await iniciar(); }
+      await mods.atender(Sistema.pid(), iniciar);
     } catch (e) { /* o próximo aviso tenta de novo */ }
     ocupado = false;
   }

@@ -8,12 +8,6 @@
 //    Eles acordam sozinhos no primeiro uso; só a RAM parada vai embora.
 //
 // O Premiere nunca é esvaziado por aqui, e nenhum programa que não nasceu dele é tocado.
-// ==WindhawkModSettings==
-/*
-- religar: true
-- dormir: true
-*/
-// ==/WindhawkModSettings==
 #include <windows.h>
 #include <psapi.h>
 #include <tlhelp32.h>
@@ -34,7 +28,7 @@ namespace {
 using Bytes = unsigned long long;
 constexpr Bytes MB = 1ull << 20;
 
-// ------------------------------------------------------------------ as regras (testadas em testes/memoria.cpp)
+// ------------------------------------------------------------------ as regras (testadas em teste.cpp)
 
 // Limpeza = queda enorme de uma vez sem o Premiere ter devolvido memória (o reservado não caiu).
 // A RAM livre não serve de sinal: as páginas passam antes pela lista de modificadas.

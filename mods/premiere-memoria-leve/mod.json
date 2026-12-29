@@ -1,0 +1,14 @@
+{
+  "nome": "Memória leve",
+  "resumo": "Menos RAM parada e menos engasgos",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "memoria",
+  "grupo": "desempenho",
+  "ordem": 40,
+  "bibliotecas": ["psapi", "user32", "advapi32"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "religar", "nome": "Desfazer limpezas de RAM", "padrao": "true", "dica": "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso" },
+    { "tipo": "liga", "chave": "dormir", "nome": "Adormecer o que está parado", "padrao": "true", "dica": "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados" }
+  ]
+}

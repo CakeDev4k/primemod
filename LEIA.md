@@ -7,8 +7,8 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 |---|---|---|
 | Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar, qualquer uma com esse menu |
 | Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | provado só numa timeline simulada, com os ícones do 27.0.1 |
-| Aninhar como no After | DLL põe a janela no lugar da do Premiere; `jsx/aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
-| Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `js/atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
+| Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
+| Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
 | Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
 | Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | 2027; só provado fora do Premiere |
@@ -19,6 +19,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
   `bin/motor.dll` no processo por um gancho de mensagens do Windows, sem administrador.
 - O motor (`nativo/src`) lê `HKCU\Software\ThresholdMods\Config`, carrega os mods
   ligados e acompanha as mudanças na hora.
+- O agente também carrega os scripts dos mods ligados (`mods/<id>/agente.js`) e entrega a eles os pedidos das DLLs.
 - Os mods são o mesmo código que roda no Windhawk, compilado contra `nativo/compat`.
 - Modo seguro: Premiere fechado até 20 s depois de um mod entrar = esse mod espera
   um "Religar". Versão não aceita = o mod não carrega.
@@ -94,14 +95,15 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
 
 ## Montar e testar
 
-`build.ps1` (PowerShell 7, Rust e o compilador que vem com o Windhawk; só para quem
-desenvolve). Depois `node --test testes/mods.test.mjs testes/parenting.test.mjs testes/seguidor.test.mjs testes/motor.test.mjs` e, em
-`nativo`, `cargo test --release --offline`. O desenho: `testes/grafico.ps1`; os botões das faixas: `testes/faixas.ps1`; a memória: `testes/memoria.ps1`. Prévia no navegador: sirva esta pasta e
-abra `testes/previa-index.html` ou `previa-vinculos.html`.
+`build.ps1` (PowerShell 7, Rust e o compilador que vem com o Windhawk; só para quem desenvolve) monta `bin`, que fica fora
+do git. `-So <id>` monta um mod só; `-Saida <pasta>` monta sem tocar em `bin`. Depois, `testar.ps1` roda todos os testes que não
+precisam do Premiere, em cerca de um minuto, e em `nativo`, `cargo test --release --offline`. Prévia no navegador: sirva esta
+pasta e abra `testes/previa-index.html` ou `previa-vinculos.html`.
 
-Os sete mods estão em `nativo/mods`. Os dois `.wh.cpp` (Tema e Timeline leve) também instalam no Windhawk como estão; é aqui que
-eles são mantidos para este projeto. Testes deles: `testes/tema.ps1` e `testes/timeline-leve.ps1`. `build.ps1 -Saida <pasta>` monta sem
-tocar em `bin`, que fica fora do git. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte.
+Cada mod é uma pasta em `mods`, com código, descrição, opções, versões aceitas, scripts e testes. `catalogo.mjs` confere os
+`mod.json` e gera o que o painel e o motor leem. **Para criar um mod: `mods/LEIA.md`.** O Tema e a Timeline leve também instalam
+no Windhawk como estão. O gráfico de Curvas e o Parenting ainda têm partes na base (`js/`, `jsx/host.jsx`, `uxp/`), porque um usa
+o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte.
 
 Licenças de terceiros: `AVISOS.md`.
 
@@ -116,7 +118,7 @@ sai sozinho no primeiro acompanhamento. Prova, com fotos do Premiere: `testes/ba
 ## Duplicar nest (29/12)
 
 Botão direito num nest da timeline → "Duplicar nest" (mod Duplicar sequência). O mod nativo só acrescenta o item
-depois de "Aninhar…" e deixa um pedido `duplicar-nest-<pid>-…`; quem faz é `jsx/duplicar-nest.jsx`, chamado pelo agente.
+depois de "Aninhar…" e deixa um pedido `duplicar-nest-<pid>-…`; quem faz é `duplicar-nest.jsx`, chamado pelo agente.
 A sequência é copiada (`clone`) e só a origem do clipe é trocada: corte, efeitos e keyframes são conferidos, e se algo
 mudar tudo volta. Áudio ligado vai junto, clipes escolhidos do mesmo nest dividem a cópia, e os nests de dentro também são
-copiados (opção "Duplicar os nests de dentro"). Testes: `testes/duplicar-nest.test.mjs` e `testes/bancada/duplicar-nest.mjs`.
+copiados (opção "Duplicar os nests de dentro"). Testes: `duplicar-nest.test.mjs` e `testes/bancada/duplicar-nest.mjs`.

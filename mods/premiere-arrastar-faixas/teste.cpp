@@ -17,9 +17,9 @@ static bool g_falsoAlt = false;
 #define ReleaseDC(h, d) 1
 #define GetDpiForWindow(h) (UINT)(96 * g_esc)
 #define WH_MOD
-#include "../nativo/compat/windhawk_api.h"
+#include "../../nativo/compat/windhawk_api.h"
 #define TH_SEM_DIARIO
-#include "../nativo/mods/premiere-arrastar-faixas.cpp"
+#include "mod.cpp"
 #include "faixas-icones.h"
 
 static int g_erros = 0, g_cliques = 0;

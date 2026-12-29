@@ -1,0 +1,15 @@
+{
+  "nome": "Timeline leve",
+  "resumo": "Rolagem e zoom mais rápidos em sequências pesadas",
+  "autor": "Threshold Editor",
+  "versao": "0.3.0",
+  "icone": "raio",
+  "grupo": "desempenho",
+  "ordem": 30,
+  "premiere": { "de": "27.0.1", "ate": "27.0.1" },
+  "bibliotecas": ["gdi32", "version", "advapi32"],
+  "opcoes": [
+    { "tipo": "escolha", "chave": "modo", "nome": "Modo", "padrao": "pular", "valores": [["pular", "Rápido"], ["conferir", "Conferir"]], "dica": "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro" },
+    { "tipo": "liga", "chave": "juntar", "nome": "Juntar giros da roda", "padrao": "true", "dica": "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido" }
+  ]
+}

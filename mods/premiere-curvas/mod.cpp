@@ -4,19 +4,6 @@
 // (jsx/host.jsx), por um cano com o nome deste processo: assim a gravação passa
 // pelo Premiere, com as alças dele e um Ctrl+Z por mudança.
 
-// ==WindhawkModSettings==
-/*
-- destaque: ""
-  $name: Destaque
-- inteiro: false
-  $name: Ocupar o painel inteiro
-- botao: baixo
-  $name: Lugar do botão
-- travar: true
-  $name: Travar o Transform do Parent
-*/
-// ==/WindhawkModSettings==
-
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1.h>

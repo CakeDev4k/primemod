@@ -1,0 +1,142 @@
+// Lê mods/<id>/mod.json, confere, e grava em bin/mods o que o painel (catalogo.js) e o motor (<id>.padroes) usam.
+//   node catalogo.mjs --lista [pasta dos mods]          o que o build.ps1 compila
+//   node catalogo.mjs <pasta de saída> [pasta dos mods]
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+const { NOMES, GRUPOS } = createRequire(import.meta.url)('./js/icones.js');
+
+export const PASTA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mods');
+
+// O bloco de opções de um mod que também instala no Windhawk.
+export function padroes(fonte) {
+  const bloco = /==WindhawkModSettings==\s*\/\*([\s\S]*?)\*\/\s*\/\/ ==\/WindhawkModSettings==/.exec(fonte.replace(/\r/g, ''));
+  if (!bloco) return null;
+  const r = {};
+  let grupo = '', opcoes = false;
+  for (const l of bloco[1].split('\n')) {
+    const m = /^( *)- ([\w-]+):(.*)$/.exec(l);
+    if (!m) {
+      if (/^\s*\$options:/.test(l)) opcoes = true;
+      else if (/^\s*\$/.test(l)) opcoes = false;
+      continue;
+    }
+    const v = m[3].trim();
+    if (!m[1]) { opcoes = false; grupo = v ? '' : m[2]; if (v) r[m[2]] = v.replace(/^"(.*)"$/, '$1'); }
+    else if (grupo && !opcoes) r[grupo + '.' + m[2]] = v.replace(/^"(.*)"$/, '$1');
+  }
+  return r;
+}
+
+// As cores de cada paleta do Tema, para o painel mostrar e para começar um tema próprio de qualquer uma.
+export function paletas(fonte) {
+  const ini = fonte.indexOf('kPalettes[] = {');
+  if (ini < 0) return [];
+  const bloco = fonte.slice(ini, fonte.indexOf('\n};', ini));
+  const nomes = ['base', 'panel', 'surface', 'raised', 'border', 'text', 'disabledText', 'accent', 'highlight', 'monitor'];
+  return bloco.split(/\{L"/).slice(1).map((b) => {
+    const cores = [...b.matchAll(/RGB\(0x(..), 0x(..), 0x(..)\)|CLR_INVALID/g)].map((m) => (m[1] ? '#' + m[1] + m[2] + m[3] : ''));
+    const r = { id: b.slice(0, b.indexOf('"')) };
+    nomes.forEach((n, i) => { r[n] = cores[i] || ''; });
+    return r;
+  });
+}
+
+// ---------------------------------------------------------------- conferir
+
+const texto = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
+const versao = (v) => typeof v === 'string' && /^\d+(\.\d+){0,2}$/.test(v);
+const CAMPOS = ['nome', 'resumo', 'autor', 'versao', 'licenca', 'icone', 'grupo', 'ordem', 'premiere', 'bibliotecas', 'agente', 'opcoes'];
+const DE_TODAS = ['tipo', 'chave', 'nome', 'padrao', 'dica', 'so', 'painel'];
+// O que cada tipo de opção tem a mais, e o que o padrão dela precisa ser.
+const TIPOS = {
+  titulo: [[], () => true],
+  liga: [[], (o) => o.padrao === 'true' || o.padrao === 'false'],
+  cor: [['opcional'], (o) => (o.padrao === '' && o.opcional) || /^#[0-9A-F]{6}$/.test(o.padrao)],
+  escolha: [['valores'], (o) => Array.isArray(o.valores) && o.valores.every((v) => Array.isArray(v) && v.length === 2 && v.every(texto)) && o.valores.some((v) => v[0] === o.padrao)],
+  faixa: [['min', 'max', 'un'], (o) => [o.min, o.max].every(Number.isFinite) && typeof o.un === 'string' && texto(o.padrao) && Number(o.padrao) >= o.min && Number(o.padrao) <= o.max],
+  paleta: [[], (o) => texto(o.padrao)],
+};
+
+// Todos os erros de uma vez, com o nome da opção: quem escreve um mod não precisa caçar um por um.
+export function erros(id, m, arquivos, fonte) {
+  const r = [], falta = (certo, t) => { if (!certo) r.push(t); };
+  falta(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(id), 'o nome da pasta só pode ter letras minúsculas, números e hífen');
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return r.concat('mod.json precisa ser um objeto');
+  for (const k of Object.keys(m)) falta(CAMPOS.includes(k), `campo desconhecido "${k}"`);
+  for (const k of ['nome', 'resumo', 'autor']) falta(texto(m[k]), `falta "${k}"`);
+  falta(typeof m.versao === 'string' && /^\d+\.\d+\.\d+$/.test(m.versao), '"versao" precisa ser como 0.1.0');
+  falta(m.licenca === undefined || texto(m.licenca), '"licenca" vazia');
+  falta(m.icone === undefined || NOMES.includes(m.icone), `"icone" não existe em js/icones.js: ${m.icone}`);
+  falta(m.grupo === undefined || GRUPOS.some((g) => g[0] === m.grupo), `"grupo" é um destes: ${GRUPOS.map((g) => g[0]).join(', ')}`);
+  falta(m.ordem === undefined || Number.isFinite(m.ordem), '"ordem" precisa ser um número');
+  const p = m.premiere;
+  falta(p === undefined || (p && typeof p === 'object' && Object.keys(p).length > 0 && Object.keys(p).every((k) => ['de', 'ate'].includes(k) && versao(p[k]))), '"premiere" aceita só "de" e "ate", como 27.0.1');
+  // Vão para a linha do compilador: nada além do nome.
+  falta(Array.isArray(m.bibliotecas) && m.bibliotecas.every((b) => typeof b === 'string' && /^[a-z0-9]+$/.test(b)), '"bibliotecas" é uma lista de nomes, como "gdi32"');
+  falta(arquivos.includes('mod.cpp'), 'falta mod.cpp');
+  if (m.agente !== undefined) {
+    falta(Array.isArray(m.agente) && m.agente.length > 0, '"agente" é uma lista de arquivos .js');
+    for (const a of [].concat(m.agente)) falta(typeof a === 'string' && /^[\w-]+\.js$/.test(a) && arquivos.includes(a), `"agente": não achei ${a} na pasta do mod`);
+  }
+  if (!Array.isArray(m.opcoes)) return r.concat('falta "opcoes" (pode ser [])');
+  const chaves = m.opcoes.map((o) => o && o.chave).filter(Boolean);
+  m.opcoes.forEach((o, i) => {
+    const t = o && Object.hasOwn(TIPOS, o.tipo) ? TIPOS[o.tipo] : null, q = `opção ${(o && (o.chave || o.nome)) || i + 1}: `;
+    if (!t) { r.push(q + `tipo desconhecido "${o && o.tipo}"`); return; }
+    for (const k of Object.keys(o)) falta(DE_TODAS.concat(t[0]).includes(k), q + `campo desconhecido "${k}"`);
+    falta(texto(o.nome), q + 'falta "nome"');
+    if (o.tipo !== 'titulo') {
+      falta(typeof o.chave === 'string' && /^[\w-]+(\.[\w-]+)?$/.test(o.chave), q + '"chave" inválida');
+      falta(chaves.indexOf(o.chave) === chaves.lastIndexOf(o.chave), q + 'chave repetida');
+      falta(typeof o.padrao === 'string' && !/[\r\n]/.test(o.padrao) && t[1](o), q + `"padrao" não serve (${JSON.stringify(o.padrao)})`);
+    }
+    falta(o.so === undefined || (Array.isArray(o.so) && o.so.length === 2 && chaves.includes(o.so[0])), q + '"so" é [chave de outra opção, valor]');
+  });
+  const wh = fonte === undefined ? null : padroes(fonte);
+  if (wh && !r.length) {
+    const n = doMotor(m);
+    for (const k of new Set([...Object.keys(wh), ...Object.keys(n)])) falta(wh[k] === n[k], `opção ${k}: mod.json diz ${JSON.stringify(n[k])} e o bloco do Windhawk em mod.cpp diz ${JSON.stringify(wh[k])}`);
+  }
+  const v = fonte && /^\/\/ @version +(\S+)/m.exec(fonte);
+  if (v) falta(v[1] === m.versao, `mod.json diz versão ${m.versao} e mod.cpp diz ${v[1]}`);
+  return r;
+}
+
+// O que vai para a DLL. "painel" são as opções que só os scripts do mod leem.
+const doMotor = (m) => Object.fromEntries(m.opcoes.filter((o) => o.chave && !o.painel).map((o) => [o.chave, o.padrao]));
+
+// Pasta que começa com "_" não é mod: é modelo.
+export function ler(pasta = PASTA) {
+  const r = [], ruins = [];
+  for (const d of fs.readdirSync(pasta, { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name.startsWith('_')) continue;
+    const aqui = path.join(pasta, d.name), arquivos = fs.readdirSync(aqui);
+    let m = null;
+    try { m = JSON.parse(fs.readFileSync(path.join(aqui, 'mod.json'), 'utf8')); } catch (e) { ruins.push(`${d.name}: mod.json: ${e.code === 'ENOENT' ? 'não existe' : e.message}`); continue; }
+    ruins.push(...erros(d.name, m, arquivos, arquivos.includes('mod.cpp') ? fs.readFileSync(path.join(aqui, 'mod.cpp'), 'utf8') : undefined).map((e) => `${d.name}: ${e}`));
+    r.push({ id: d.name, ...m });
+  }
+  if (ruins.length) throw new Error(ruins.join('\n'));
+  return r.sort((a, b) => (a.ordem ?? 1000) - (b.ordem ?? 1000) || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+export function gravar(saida, pasta = PASTA) {
+  const mods = ler(pasta);
+  for (const m of mods) {
+    fs.writeFileSync(path.join(saida, m.id + '.padroes'), Object.entries(doMotor(m)).map(([k, v]) => `${k}=${v}\n`).join(''));
+    const cores = paletas(fs.readFileSync(path.join(pasta, m.id, 'mod.cpp'), 'utf8').replace(/\r/g, ''));
+    if (cores.length) fs.writeFileSync(path.join(saida, 'paletas.js'), 'window.PALETAS = ' + JSON.stringify(cores) + ';\n');
+  }
+  fs.writeFileSync(path.join(saida, 'catalogo.js'), 'window.CATALOGO = ' + JSON.stringify(mods.map(({ bibliotecas, ordem, ...m }) => m)) + ';\n');
+  return mods;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [oque, pasta] = process.argv.slice(2);
+  try {
+    if (oque === '--lista') console.log(JSON.stringify(ler(pasta).map((m) => ({ id: m.id, libs: m.bibliotecas.map((b) => '-l' + b) }))));
+    else for (const m of gravar(oque, pasta)) console.log(`${m.id} ${m.versao}: ${m.opcoes.filter((o) => o.chave).length} opções`);
+  } catch (e) { console.error(e.message); process.exit(1); }
+}
