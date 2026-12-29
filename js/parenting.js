@@ -25,6 +25,10 @@
     return a.toString(36) + b.toString(36);
   }
   const dela = (c) => ({ nome: c.nome, v: c.v, ini: c.ini, fim: c.fim, inp: c.inp }), dono = (p) => ({ nome: p.nome, ini: p.ini, inp: p.inp, v: p.v });
+  // Quanto dois clipes aparecem juntos na timeline; e se usam trechos diferentes do mesmo arquivo,
+  // que é o que separa um pedaço cortado de uma cópia.
+  const juntos = (a, b) => { const i = [a.ini, b.ini].map(BigInt), f = [a.fim, b.fim].map(BigInt), d = (f[0] < f[1] ? f[0] : f[1]) - (i[0] > i[1] ? i[0] : i[1]); return d > 0n ? d : 0n; };
+  const saida = (c) => BigInt(c.inp) + BigInt(c.fim) - BigInt(c.ini), outroTrecho = (a, b) => saida(a) <= BigInt(b.inp) || saida(b) <= BigInt(a.inp);
   const perto = (a, b) => {
     const x = a.flat(3), y = b.flat(3);
     return x.length === y.length && x.every((v, i) => Math.abs(v - y[i]) <= 2e-4 * Math.max(1, Math.abs(v)));
@@ -35,14 +39,15 @@
     let seq = '', texto = '', L = [], clipes = new Map(), valores = new Map(), vistos = new Map();
     // velhos: a última leitura inteira de cada filho. alca: tipos e alças já lidos, null sem o motor.
     // curvas: vira falso se o motor não completar uma gravação. evita: propriedade que não aceitou curva.
-    let velhos = new Map(), alca = new Map(), curvas = true, evita = new Set();
+    // lugares: onde cada filho e cada pai estava na última leitura.
+    let lugares = new Map(), velhos = new Map(), alca = new Map(), curvas = true, evita = new Set();
     const esquecer = () => { clipes = new Map(); valores = new Map(); alca = new Map(); };
     const ondeEsta = (c) => (c ? [c.v, c.ini, c.fim, c.inp].join() : '');
     const doFilho = (f) => L.find((e) => e.f === f);
 
     async function clipe(id, filho) {
       const k = id + (filho ? '+' : '');
-      if (!clipes.has(k)) { const c = (await host('parClipe', { seq, id, filho: !!filho })).clipe; clipes.set(k, c); if (filho) velhos.set(id, c); }
+      if (!clipes.has(k)) { const c = (await host('parClipe', { seq, id, filho: !!filho })).clipe; clipes.set(k, c); lugares.set(id, ondeEsta(c)); if (filho) velhos.set(id, c); }
       return clipes.get(k);
     }
 
@@ -55,7 +60,7 @@
         try { j = JSON.parse(dados); } catch (e) { /* cai no erro de baixo */ }
         if (!j || j.v !== 1 || !Array.isArray(j.l)) throw new Error('Os vínculos desta sequência são de outra versão');
       }
-      if (s !== seq) { velhos = new Map(); evita = new Set(); }
+      if (s !== seq) { lugares = new Map(); velhos = new Map(); evita = new Set(); }
       seq = s; texto = dados; L = j ? j.l : [];
       return true;
     }
@@ -387,48 +392,75 @@
       if (!eu) {
         // Camadas costumam ter todas o mesmo nome: o pai não pode ser confundido com o filho.
         const iguais = livres.filter((x) => x.inp === e.c.inp && x.id !== e.p && !(x.v === e.de.v && x.ini === e.de.ini)), x = iguais.find((y) => y.ini === e.c.ini && y.v === e.c.v) || (iguais.length === 1 ? iguais[0] : null);
-        if (!x) return [];
-        ids.add(x.id); novos.set(e.f, x.id);
-        return [Object.assign({}, e, { f: x.id })];
+        // O começo foi apagado: sobram pedaços de dentro do que ela era.
+        const l = x ? [x] : livres.filter((y) => y.v === e.c.v && y.id !== e.p && BigInt(y.inp) > BigInt(e.c.inp) && saida(y) <= saida(e.c));
+        for (const y of l) { ids.add(y.id); if (!x) pedacos.add(y.id); }
+        if (l.length) novos.set(e.f, l[0].id);
+        return l.map((y) => Object.assign({}, e, { f: y.id }));
       }
       // Nome e lugar em dia: vão para o projeto na próxima gravação, sem pedir uma só para isso.
       const r = [JSON.stringify(dela(eu)) === JSON.stringify(e.c) ? e : Object.assign({}, e, { c: dela(eu) })], ini = BigInt(eu.ini), d = menos(eu.inp, eu.ini), dura = BigInt(e.c.fim) - BigInt(e.c.ini);
-      for (const x of livres) if (x.v === eu.v && menos(x.inp, x.ini) === d && BigInt(x.ini) > ini && BigInt(x.ini) < ini + dura) {
+      for (const x of livres) if (x.v === eu.v && x.id !== e.p && (menos(x.inp, x.ini) === d ? BigInt(x.ini) > ini && BigInt(x.ini) < ini + dura
+        : BigInt(x.inp) > BigInt(e.c.inp) && saida(x) <= saida(e.c) && outroTrecho(x, eu))) { // buraco fechado: ela andou
         ids.add(x.id); pedacos.add(x.id);
         r.push(Object.assign({}, e, { f: x.id }));
       }
       return r;
     }
-    let pedacos = new Set();
+    let pedacos = new Set(), soltos = 0; // soltos: com o nosso Transform, mas sem pai
     // Acha pedaços cortados e clipes que ganharam outro número ao reabrir o projeto.
-    async function conferir() {
+    // amplo: a pessoa apertou Atualizar. Vai atrás também do que, sozinho, seria palpite demais.
+    async function conferir(amplo) {
       const { filhos, pais } = await host('parMarcados', { seq, camadas: L.filter((e) => e.c).map((e) => e.f), pais: [...new Set(L.flatMap((e) => (e.c ? [e.de.nome, e.c.nome] : [e.de.nome])))] }), novos = new Map(), r = [], ids = new Set(L.map((e) => e.f));
       for (const e of L) {
         if (e.c) { r.push(...daCamada(e, pais, ids, novos)); continue; }
         const meus = filhos.filter((x) => x.m === e.m), eu = meus.find((x) => x.id === e.f), d = eu ? menos(eu.inp, eu.ini) : e.d;
         // Cópia em outro ponto da timeline não entra: duplicar pai e filho juntos prenderia a cópia ao pai antigo.
-        for (const x of meus) if ((x === eu || menos(x.inp, x.ini) === d) && !r.some((y) => y.f === x.id)) {
+        // Pedaço que já tem o vínculo dele fica com o seu: com o do irmão, seria regravado à toa.
+        for (const x of meus) if ((x === eu || !doFilho(x.id)) && (x === eu || menos(x.inp, x.ini) === d) && !r.some((y) => y.f === x.id)) {
           if (!eu && !novos.has(e.f)) novos.set(e.f, x.id);
           r.push(x === eu ? e : Object.assign({}, e, { f: x.id }));
         }
       }
-      for (const e of r) {
-        if (pais.some((x) => x.id === e.p)) continue;
-        // Um pai que também é filho já foi achado pela marca; os outros, pelo nome, entrada e lugar.
-        const iguais = pais.filter((x) => x.nome === e.de.nome && x.inp === e.de.inp && x.id !== e.f && !(e.c && x.v === e.c.v)), certo = novos.has(e.p) ? novos.get(e.p) : (iguais.find((x) => x.ini === e.de.ini && x.v === e.de.v) || iguais.find((x) => x.ini === e.de.ini) || (iguais.length === 1 ? iguais[0] : {})).id;
-        if (certo) r[r.indexOf(e)] = Object.assign({}, e, { p: certo });
+      // Cortou e fechou o buraco: o pedaço andou, mas usa outro trecho do mesmo clipe. A cópia usa o mesmo.
+      const lugar = new Map([...pais, ...filhos].map((x) => [x.id, x])), chegou = new Set();
+      for (const x of filhos) if (!r.some((y) => y.f === x.id)) {
+        const irmaos = r.filter((y) => !y.c && y.m === x.m).map((y) => lugar.get(y.f)), e = L.find((y) => !y.c && y.m === x.m), era = e && velhos.get(e.f);
+        if (!e || (irmaos.length ? !irmaos.every((y) => outroTrecho(x, y)) : era ? era.inp === x.inp : !amplo)) continue;
+        if (!irmaos.length) novos.set(e.f, x.id);
+        r.push(Object.assign({}, e, { f: x.id })); chegou.add(x.id);
       }
-      return r;
+      for (const e of r) {
+        const eu = lugar.get(e.f), dele = pais.find((x) => x.id === e.p), troca = (x) => { r[r.indexOf(e)] = Object.assign({}, e, { p: x.id }); if (e.c) pedacos.add(e.f); };
+        // O pai também pode ter sido cortado: cada filho fica com o pedaço que aparece junto com ele.
+        const pedaco = () => pais.filter((x) => x.id !== e.f && x.nome === (dele || e.de).nome && x.v === (dele || e.de).v && (dele ? outroTrecho(x, dele) : BigInt(x.inp) > BigInt(e.de.inp)) && eu && juntos(x, eu) > 0n)
+          .sort((a, b) => (juntos(a, eu) < juntos(b, eu) ? 1 : -1))[0];
+        if (dele) {
+          const com = eu ? juntos(dele, eu) : 1n, x = com === 0n || amplo ? pedaco() : null;
+          if (x && juntos(x, eu) > com && (com === 0n || JSON.stringify((await clipe(x.id)).mov) === JSON.stringify((await clipe(e.p)).mov))) troca(x);
+          continue;
+        }
+        // Um pai que também é filho já foi achado pela marca; os outros, pelo nome, entrada e lugar.
+        const iguais = pais.filter((x) => x.nome === e.de.nome && x.inp === e.de.inp && x.id !== e.f && !(e.c && x.v === e.c.v)), certo = novos.has(e.p) ? novos.get(e.p) : (iguais.find((x) => x.ini === e.de.ini && x.v === e.de.v) || pedaco() || iguais.find((x) => x.ini === e.de.ini) || (iguais.length === 1 ? iguais[0] : {})).id;
+        if (certo) troca({ id: certo });
+      }
+      // Pedaço que não aparece com pai nenhum fica como está.
+      const fim = r.filter((e) => { const p = chegou.has(e.f) && lugar.get(e.p); return !chegou.has(e.f) || (p && juntos(p, lugar.get(e.f)) > 0n); });
+      soltos = filhos.filter((x) => !fim.some((e) => e.f === x.id)).length;
+      return fim;
     }
 
     // leve: uma edição só muda clipe selecionado ou que saiu do lugar. Os outros filhos valem como
     // na última leitura; a conferência inteira, de tempos em tempos, pega o que escapar.
+    // Devolve true se um filho ou pai saiu do lugar: um corte pode apagar uns clipes e dividir
+    // outros sem mudar a quantidade deles, e aí é preciso procurar os pedaços.
     let reuso = new Set();
     async function aproveitar() {
       reuso = new Set();
-      const ids = L.map((e) => e.f), { l, sel } = await host('parOnde', { seq, ids });
+      const ids = [...new Set(L.flatMap((e) => [e.f, e.p]))], { l, sel } = await host('parOnde', { seq, ids });
       const tocados = new Set(sel);
       ids.forEach((id, i) => { const c = velhos.get(id); if (c && !tocados.has(id) && l[i] && l[i] === ondeEsta(c)) { clipes.set(id + '+', c); reuso.add(id); } });
+      return ids.some((id, i) => lugares.has(id) && lugares.get(id) !== l[i]);
     }
 
     // Regrava só o que mudou. { ate } se gravou; { denovo } se alguém mexeu enquanto eu lia.
@@ -437,10 +469,10 @@
     // mudo: o número do histórico travou (o Premiere faz isso quando o projeto é fechado e
     // reaberto em seguida). Aí quem separa edição de Ctrl+Z são os vínculos guardados.
     // ronda: conferência com esse número parado; achar mudança nela prova que ele travou.
-    async function refazer(s, varre, voltando, { mudo = false, ronda = null, leve = false } = {}) {
+    async function refazer(s, varre, voltando, { mudo = false, ronda = null, leve = false, amplo = false } = {}) {
       if (s !== seq) vistos = new Map();
       esquecer(); reuso = new Set();
-      if (leve && s === seq && L.length) await aproveitar();
+      if (leve && s === seq && L.length && await aproveitar()) varre = true;
       // Quase sempre os vínculos guardados são os que já tenho: leio junto com os clipes e
       // confiro antes de gravar. Se mudaram (um Ctrl+Z, por exemplo), começo de novo.
       let lendo = null;
@@ -449,7 +481,7 @@
       const erros = new Map(), antes = L, e0 = await host('parEstado'), u = JSON.stringify(e0);
       if (!L.length) return { erros, n: 0 };
       pedacos = new Set();
-      if (varre) L = await conferir();
+      if (varre) L = await conferir(amplo);
       const itens = [], achado = [];
       let camadas = 0;
       let lista = L.slice();
@@ -482,7 +514,7 @@
           } catch (x) { erros.set(e.f, x.message); }
         }
       } catch (e) { L = antes; throw e; }
-      if (lendo) { const meus = L; L = antes; if (await mudaram()) return refazer(s, varre, voltando, { mudo, ronda, leve: false }); L = meus; }
+      if (lendo) { const meus = L; L = antes; if (await mudaram()) return refazer(s, varre, voltando, { mudo, ronda, leve: false, amplo }); L = meus; }
       if (!itens.length && !camadas) return { erros, n: 0 };
       if (JSON.stringify(await host('parEstado')) !== u) { L = antes; return { erros, n: 0, denovo: true }; }
       // Os vínculos de antes da regravação mais o que eu tinha lido: isso só se repete num Ctrl+Z.
@@ -491,6 +523,17 @@
       vistos.set(e0.hist, eu); vistos.set(chave, eu);
       const ate = await gravar(itens, lista, 'Parenting: acompanhar o pai', antes);
       return { erros, n: itens.length || camadas, ate, mudo: ate <= e0.hist };
+    }
+
+    // O botão Atualizar: relê tudo e religa os pedaços. novos: quantos ganharam vínculo ou trocaram de pedaço do pai.
+    async function atualizar(s) {
+      await carregar(s);
+      const antes = new Map(L.map((e) => [e.f, e.p]));
+      let r;
+      for (let i = 0; i < 4; i++) { r = await refazer(s, true, false, { amplo: true }); if (!r.denovo) break; await espera(150); }
+      if (r.denovo) throw new Error('A sequência mudou enquanto eu lia. Tente de novo');
+      if (!L.length) soltos = (await host('parMarcados', { seq: s, pais: [] })).filhos.length;
+      return Object.assign({}, r, { novos: L.filter((e) => antes.get(e.f) !== e.p).length, soltos, total: L.length });
     }
 
     // O que a tela mostra: só o que ainda está na timeline.
@@ -502,7 +545,7 @@
       }
       return r;
     }
-    const X = { carregar, ligar, soltar, refazer, listar, voltarAte, tem: () => L.length > 0, vinculos: () => L, esquecer, seq: () => seq, semCurva: '' };
+    const X = { carregar, ligar, soltar, refazer, atualizar, listar, voltarAte, tem: () => L.length > 0, vinculos: () => L, esquecer, seq: () => seq, semCurva: '' };
     return X;
   }
 

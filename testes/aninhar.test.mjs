@@ -102,10 +102,10 @@ test('deixar vários: o Premiere aninha, o Movimento sai e o quadro fica do tama
 
 test('tirar só o Parent: conta os marcados da seleção e solta só esses', async () => {
   const { criar: at } = require('../js/atributos.js'), ditos = [], contou = [], soltou = []; let erro = null, mexido = false;
-  const a = at({ espera: async () => {}, avisa: (t) => ditos.push(t), conta: (t) => contou.push(t), soltar: async (s, f) => { if (erro) throw new Error(erro); soltou.push([s, f]); return { mexido }; },
+  const a = at({ ligados: () => ['1', '2', '7'], espera: async () => {}, avisa: (t) => ditos.push(t), conta: (t) => contou.push(t), soltar: async (s, f) => { if (erro) throw new Error(erro); soltou.push([s, f]); return { mexido }; },
     host: async (n) => (n === 'parSelecao' ? { seq: 'S', clipes: [{ id: '1' }, { id: '2' }, { id: '9' }] } : { filhos: [{ id: '2' }, { id: '5' }, { id: '9' }], pais: [] }) });
   await a.tirar(); assert.deepEqual(soltou, [], 'sem a janela aberta, nada');
-  await a.abriu(); await a.tirar(); assert.deepEqual([contou, soltou, ditos], [['2'], [['S', ['2', '9']]], []]);
+  await a.abriu(); await a.tirar(); assert.deepEqual([contou, soltou, ditos], [['3'], [['S', ['2', '9', '1']]], []]);
   mexido = true; await a.tirar(); assert.match(ditos[0], /você mudou/);
   erro = 'O gravador ainda está abrindo'; await a.tirar(); assert.match(ditos[1], /^Parent: O gravador/);
 });

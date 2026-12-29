@@ -329,7 +329,7 @@ struct Acerto {
 };
 Acerto g_sobre;
 enum { kFicha = 1000, kPreset = 2000, kSalva = 3000, kMais = 4000, kTransformar, kEnquadrar, kSuave, kEntrada, kSaida, kFerReta, kFerParada, kCopiar = 4100, kColar, kTudo, kEspelhar, kApagar,
-    kPropriedade = 4200, kValor, kVelocidade, kDesfazer, kRecolher, kAlcaPai, kListaPai, kOpcaoPai = 5000, kNome = 6000, kTira = 7000 };
+    kPropriedade = 4200, kValor, kVelocidade, kDesfazer, kRecolher, kAlcaPai, kListaPai, kAtualizaPai, kOpcaoPai = 5000, kNome = 6000, kTira = 7000 };
 struct Alvo { int id; RECT r; };
 std::vector<Alvo> g_alvos;
 // A linha Parent. Quem sabe dos vínculos é o agente (js/seguidor.js), que avisa a cada mudança.
@@ -551,6 +551,13 @@ void icone(Tela& t, RECT r, int id, D2D1_COLOR_F k) {
         t.linha(x - 1.7f, y + 1.7f, x + 4.5f, y - 4.5f, k, 1.4f);
         t.trilha({{x + .7f, y - 4.9f}, {x + 4.9f, y - 4.9f}, {x + 4.9f, y - .7f}}, k, 1.4f);
         break;
+    case kAtualizaPai: {  // volta quase inteira, com a ponta em cima
+        std::vector<D2D1_POINT_2F> p;
+        for (int i = 0; i <= 20; i++) { double a = -.45 + 5. * i / 20; p.push_back({(float)(x + 4.6 * std::cos(a)), (float)(y + 4.6 * std::sin(a))}); }
+        t.trilha(p, k, 1.4f);
+        t.trilha({{x + 4.9f, y - 5.6f}, {x + 4.3f, y - 1.8f}, {x + .6f, y - 2.4f}}, k, 1.4f);
+        break;
+    }
     case kDesfazer: {
         t.trilha({{x - 2.5f, y - 5.5f}, {x - 5.5f, y - 2.5f}, {x - 2.5f, y + .5f}}, k, 1.4f);
         std::vector<D2D1_POINT_2F> p{{x - 5.5f, y - 2.5f}};
@@ -588,11 +595,14 @@ void arrumar(int w, int h) {
     int topo = kBarra;
     g_rNota = {};
     if (g_lig.ha && h > 180) {
-        int lt = medir(L"Parent") + 16, ll = std::clamp(w - lt - 38, 40, 210);
+        int lt = medir(L"Parent") + 16, ll = std::clamp(w - lt - 66, 40, 210);
         g_alvos.push_back({kAlcaPai, {lt, topo + 3, lt + 22, topo + 22}});
         g_alvos.push_back({kListaPai, {lt + 30, topo + 3, lt + 30 + ll, topo + 22}});
-        g_rNota = {lt + 38 + ll, topo, w - 8, topo + kLinhaPai - 1};
+        g_alvos.push_back({kAtualizaPai, {lt + 34 + ll, topo + 3, lt + 56 + ll, topo + 22}});
+        g_rNota = {lt + 64 + ll, topo, w - 8, topo + kLinhaPai - 1};
         topo += kLinhaPai;
+        // Painel estreito: o recado ganha uma linha só dele, enquanto existir.
+        if (!g_lig.nota.empty() && g_rNota.right - g_rNota.left < std::min(medir(g_lig.nota), 160)) { g_rNota = {8, topo, w - 8, topo + 19}; topo += 20; }
     }
 
     // Pé: curvas prontas numa linha só, que rola.
@@ -677,6 +687,7 @@ std::wstring dica() {
     case kPropriedade: return g_d.ps.size() > 1 ? L"Ctrl+clique no menu junta propriedades" : L"";
     case kMais: return L"Guarda o trecho selecionado";
     case kDesfazer: return L"Desfazer";
+    case kAtualizaPai: return g_lig.ok ? L"Atualizar o Parent da sequência, depois de cortes" : L"";
     case kAlcaPai: return g_lig.ok ? L"Arraste até o clipe pai na timeline" : L"";
     case kSuave: return L"Suavizar  F9";
     case kEntrada: return L"Suavizar a chegada";
@@ -823,7 +834,7 @@ void pintarGrafico() {
     t.linha(0, kBarra - .5f, larg, kBarra - .5f, risco);
     if (g_rNota.bottom) {
         t.linha(0, g_rTempo.top - .5f, larg, g_rTempo.top - .5f, risco);
-        t.texto(L"Parent", {8, g_rNota.top, 90, g_rNota.bottom}, txt, g_txt);
+        t.texto(L"Parent", {8, kBarra, 90, kBarra + kLinhaPai - 1}, txt, g_txt);
         if (g_rNota.right - g_rNota.left > 30) t.texto(g_lig.nota, g_rNota, txt, g_txt);
     }
     float yp = g_rArea.bottom + .5f;
@@ -831,7 +842,7 @@ void pintarGrafico() {
     if (g_rFaixa.bottom > g_rFaixa.top) t.linha(0, yp + kPe, larg, yp + kPe, risco);
     for (auto& a : g_alvos) {
         bool sob = g_sobre == Acerto{kBotao, a.id, 0, 0}, curva = a.id >= kPreset && a.id < kMais;
-        bool doPai = a.id == kAlcaPai || a.id == kListaPai;
+        bool doPai = a.id == kAlcaPai || a.id == kListaPai || a.id == kAtualizaPai;
         auto k = (doPai ? !g_lig.ok : !tem && a.id != kRecolher) ? desl : sob ? vivo : txt;
         float x = (float)a.r.left, y = (a.r.top + a.r.bottom) / 2.f, dir = (float)a.r.right;
         if (curva) {
@@ -852,7 +863,7 @@ void pintarGrafico() {
                 t.texto(!tem ? L"Propriedade" : largo(g_d.ps[ip].nome) + (na > 1 ? L" +" + std::to_wstring(na - 1) : L""), {a.r.left + 8, a.r.top, a.r.right - 20, a.r.bottom}, tem ? vivo : desl, g_txt);
                 t.trilha({{dir - 15, y - 2}, {dir - 11, y + 2}, {dir - 7, y - 2}}, k, 1.4f);
                 break;
-            case kAlcaPai:
+            case kAlcaPai: case kAtualizaPai:
                 if (sob && g_lig.ok) t.borda(a.r, cheio);
                 icone(t, a.r, a.id, g_arr.g == kPuxaPai ? dest : k);
                 break;
@@ -1557,6 +1568,7 @@ void comando(int id) {
         case kRecolher: g_prontas = !g_prontas; gravarReg(L"Prontas", g_prontas ? L"1" : L"0"); break;
         case kDesfazer: mandar("Z"); break;
         case kListaPai: if (g_lig.ok) { g_lig.pediu = GetTickCount64(); mandar("PL\t" + g_lig.filho); } break;
+        case kAtualizaPai: if (g_lig.ok) mandar("PR"); break;
         case kTransformar: g_caixa = !g_caixa; gravarReg(L"Caixa", g_caixa ? L"1" : L"0"); break;
         case kEnquadrar: enquadrar(true); break;
         case kCopiar: copiar(); break;

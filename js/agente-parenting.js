@@ -14,6 +14,7 @@ window.Vivo = (function () {
   paraTela = Elo.atender(async (cmd, d) => {
     if (cmd === 'estado') { seg.preparar(); return seg.estado(); }
     if (cmd === 'ligar') return seg.ligar(d.seq, d.filhos, d.pai);
+    if (cmd === 'atualizar') return { texto: await seg.atualizar() };
     if (cmd === 'soltar') return seg.soltar(d.seq, d.f);
     throw new Error('Pedido desconhecido');
   });
@@ -21,6 +22,7 @@ window.Vivo = (function () {
   return {
     grafico(f) { ultima = ''; paraGrafico = f; if (!f) seg.pedido('PX', () => {}); },
     pedido: (l) => seg.pedido(l, (r) => { if (paraGrafico) paraGrafico(r); }),
+    ligados: () => (seg.estado().linhas || []).map((l) => l.f),
     soltar: (s, f) => { if (velho) throw new Error('Precisa do Premiere 2027'); return seg.soltar(s, f); },
     olha() { if (!velho) { seg.preparar(); seg.selecao(); } },
   };

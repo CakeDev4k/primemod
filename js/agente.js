@@ -28,7 +28,7 @@
   });
   nest.conhecer();
   const atributos = Atributos.criar({
-    host: Base.host, soltar: (s, f) => window.Vivo.soltar(s, f), espera: Gravador.dormir,
+    host: Base.host, ligados: () => window.Vivo.ligados(), soltar: (s, f) => window.Vivo.soltar(s, f), espera: Gravador.dormir,
     avisa: (t) => Base.cep.evalScript('$.thresholdAninhar || $.evalFile(' + escapado(aninhar) + '); $.thresholdAninhar.avisar(' + escapado({ texto: t }) + ')', () => {}),
     conta: (t) => { const f = path.join(pedidos, '..', 'atributos-' + Sistema.pid() + '.txt'); try { fs.writeFileSync(f + '.novo', t); fs.renameSync(f + '.novo', f); } catch (e) { /* o botão fica apagado */ } },
   });

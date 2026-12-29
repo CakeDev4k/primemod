@@ -38,7 +38,7 @@ confere('o Premiere reconhece as camadas', JSON.stringify(ajuste) === '[false,tr
 await animar(cam, { 0: [[0, [0.5, 0.5]], [4, [0.8, 0.35]]] }, true); await animar(ctl, { 0: [[0, [0.5, 0.5]], [4, [0.4, 0.6]]] }, true);
 const efeitos = () => P.js('var s=app.project.activeSequence,r=[],t,i,n,c;for(t=2;t<5;t++){c=s.videoTracks[t].clips[0];for(n=0,i=0;i<c.components.numItems;i++)if(c.components[i].matchName==="AE.ADBE Geometry2")n++;r.push(n);}return r;');
 // Quem acompanha é o agente do painel, como no uso: gravar junto com ele seria recusado.
-const agente = async () => { for (let h = -1, i = 0; i < 12; i++) { await dormir(800); const n = (await P.host('parEstado')).hist; if (n === h && i > 2) break; h = n; } };
+const agente = async () => { for (let h = -1, i = 0; i < 20; i++) { await dormir(800); const n = (await P.host('parEstado')).hist; if (n === h && i > 9) break; h = n; } };
 await P.js(`var c=app.project.activeSequence.videoTracks[0].clips[0],z=new Time();z.seconds=${SEG};c.end=z;return 1;`);
 const m = motor({ real: true }), limpa = await foto('antes', 4);
 

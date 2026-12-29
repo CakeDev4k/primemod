@@ -126,6 +126,24 @@
       return vez(async () => { try { const r = await X.soltar(s, f); for (const x of [].concat(f)) { erros.delete(x); if (x === filho) copia = false; } return r; } finally { await listar().catch(() => {}); } });
     }
 
+    // Devolve o recado para a pessoa.
+    async function atualizar() {
+      if (!await preparar()) throw new Error(falta || 'O gravador ainda está abrindo. Tente de novo');
+      return vez(async () => {
+        try {
+          const s = (await host('parEstado')).seq;
+          if (!s) throw new Error('Abra uma sequência');
+          const r = await X.atualizar(s), t = [], q = (n, um, mais) => n + ' ' + (n === 1 ? um : mais);
+          erros = r.erros; problema = '';
+          if (r.novos) t.push(q(r.novos, 'clipe religado', 'clipes religados'));
+          else if (r.n) t.push(q(r.n, 'clipe atualizado', 'clipes atualizados'));
+          if (r.erros.size) t.push(r.erros.size + ' de fora: ' + [...r.erros.values()][0]);
+          if (r.soltos) t.push(q(r.soltos, 'cópia sem pai: escolha o pai dela', 'cópias sem pai: escolha o pai delas'));
+          return t.join('. ') || (r.total ? 'Tudo já segue o pai certo' : 'Nenhum vínculo nesta sequência');
+        } finally { await listar().catch(() => {}); }
+      });
+    }
+
     // ---------------------------------------------------------------- a linha do gráfico
 
     // Clipes que aparecem ao mesmo tempo que o filho e não o seguem. Com vários filhos, basta servir a um.
@@ -241,6 +259,7 @@
           if (fs.length > 1) r.l.sort((a, b) => b.n - a.n);
           responde(['M\t' + f].concat(r.l.slice(0, 200).map((k) => ['O', k.id, quantos(k, fs).replace(/[\t\r\n]/g, ' ')].join('\t'))).join('\n'));
         } catch (e) { diz(e.message); }
+      } else if (c[0] === 'PR') { diz('Atualizando…', 60000); try { diz(await atualizar(), 12000); } catch (e) { diz(e.message); }
       } else if (c[0] === 'PS') await escolher(c[1], c[2] || '');
       else if (c[0] === 'PI') comecar(c[1], responde);
       else if (c[0] === 'PC') await passou(Number(c[1]), responde);
@@ -248,7 +267,7 @@
       else if (c[0] === 'PX') await desistir(Number(c[1]) || 0);
     }
 
-    return { viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar,
+    return { viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar, atualizar,
       versaoVelha() { fechou = true; falta = 'O Parenting precisa do Premiere 2027'; }, fechar() { fechou = true; } };
   }
 

@@ -8,7 +8,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 | Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar, qualquer uma com esse menu |
 | Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | provado só numa timeline simulada, com os ícones do 27.0.1 |
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `jsx/aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
-| Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `js/atributos.js` usa o soltar do Parenting | ainda não visto no Premiere |
+| Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `js/atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
 | Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
 | Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | 2027; só provado fora do Premiere |

@@ -521,6 +521,10 @@ LRESULT CALLBACK procRemover(HWND h, UINT m, WPARAM w, LPARAM l) {
         const double f = GetDpiForWindow(g_rem.dela) / 96.;
         const int x = (int)(20 * f + .5), larg = (int)(kRW * f + .5), alto = (int)(kRH * f + .5), y = c.bottom - (int)(18 * f + .5) - alto;
         if (e.left != x || e.top != y || e.right - e.left != larg || !IsWindowVisible(h)) SetWindowPos(h, HWND_TOP, x, y, larg, alto, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        // O fundo é o que a janela mostra ali do lado, para o botão não parecer um remendo.
+        HDC d = GetDC(g_rem.dela);
+        if (COLORREF k = GetPixel(d, x / 2, y + alto / 2); k != CLR_INVALID && k && k != g_fundo) { g_fundo = k; InvalidateRect(h, nullptr, FALSE); }
+        ReleaseDC(g_rem.dela, d);
         std::string b;
         if (g_rem.n < 0 && ler(respostaRemover(), b)) { DeleteFileW(respostaRemover().c_str()); g_rem.n = atoi(b.c_str()); InvalidateRect(h, nullptr, FALSE); }
         else if (g_rem.n < 0 && ++g_rem.voltas > 160) { g_rem.n = 0; InvalidateRect(h, nullptr, FALSE); }

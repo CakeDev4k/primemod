@@ -264,6 +264,8 @@ int main(int, char** v) {
     falar(p, "F\t1\tn1\tp1\tPersonagem & cia.png \xC2\xB7 V2\tO Transform foi mudado \xC3\xA0 m\xC3\xA3o"); CONFERE(g_lig.pai == "p1" && !g_lig.nota.empty());
     foto(g_graf.h, std::string(v[1]) + "/pai.bmp");
     ouvir(p, 200); clicar(kListaPai); CONFERE(ouvir(p) == "PL\tn1\n");
+    clicar(kAtualizaPai); CONFERE(ouvir(p) == "PR\n");
+    lugar({323, 40, 640, 540}); CONFERE(g_rNota.left == 8 && g_rNota.top == kBarra + kLinhaPai); foto(g_graf.h, std::string(v[1]) + "/pai-estreito.bmp"); lugar({323, 40, 928, 851}); CONFERE(g_rNota.left > 8);
     g_lig.pediu = 0; falar(p, "M\tn1\nO\tp1\tA"); CONFERE(g_arr.g == kParado);  // resposta atrasada não abre menu
     {
         WNDCLASSW ct{}; ct.lpszClassName = L"tl"; ct.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) -> LRESULT {

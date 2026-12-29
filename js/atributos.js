@@ -3,8 +3,8 @@
 'use strict';
 (function (raiz) {
   // host(nome, dados): lê do Premiere. soltar(seq, ids): o do Parenting, que serve também a clipe sem
-  // vínculo guardado, como os de dentro de um nest. conta(texto): escreve o que o botão mostra.
-  function criar({ host, soltar, conta, avisa, espera }) {
+  // vínculo guardado, como os de dentro de um nest. ligados(): os que seguem alguém. conta(texto): escreve o que o botão mostra.
+  function criar({ host, ligados, soltar, conta, avisa, espera }) {
     let achado = null, vez = 0;
     async function abriu() {
       const eu = ++vez;
@@ -12,7 +12,8 @@
       const busca = (async () => {
         const { seq, clipes } = await host('parSelecao'), quer = new Set(clipes.map((c) => c.id));
         const { filhos } = await host('parMarcados', { seq, pais: [] });
-        return { seq, ids: filhos.map((f) => f.id).filter((id) => quer.has(id)) };
+        // Camada de ajuste segue o pai sem ter Transform: só a lista de vínculos sabe dela.
+        return { seq, ids: [...new Set(filhos.map((f) => f.id).concat(ligados()))].filter((id) => quer.has(id)) };
       })();
       achado = busca;
       try { const r = await busca; if (eu === vez) conta(String(r.ids.length)); } catch (e) { if (eu === vez) conta('0'); }

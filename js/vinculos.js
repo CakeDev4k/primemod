@@ -7,7 +7,7 @@
   function desenhar() {
     $('#pai').textContent = pai ? pai.nome : 'Nenhum';
     $('#escolher').textContent = pai ? 'Trocar' : 'Usar o selecionado';
-    $('#vincular').disabled = !E.pronto || !pai || ocupado; $('#escolher').disabled = !E.pronto || ocupado;
+    $('#atualizar').disabled = !E.pronto || ocupado; $('#vincular').disabled = !E.pronto || !pai || ocupado; $('#escolher').disabled = !E.pronto || ocupado;
     const c = $('#lista');
     c.textContent = '';
     for (const v of E.linhas) {
@@ -56,6 +56,7 @@
     pai = Object.assign({ seq: r.seq }, r.clipes[0]);
     return 'Agora selecione os clipes que vão seguir';
   });
+  $('#atualizar').onclick = () => fazer(async () => (await pede('atualizar', {})).texto);
   $('#vincular').onclick = () => fazer(vincular);
 
   // O agente avisa quando algo muda; perguntar de novo cobre o painel que abriu antes dele.

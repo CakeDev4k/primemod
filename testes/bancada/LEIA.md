@@ -16,6 +16,10 @@ confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e n�
   de ponta a ponta, com a imagem comparada; `abrir` troca a caixinha, que fica lembrada
 - `aninhar-desfaz.mjs marca|confere`: antes e depois do aninhar, conta os Ctrl+Z até a sequência inteira
   voltar igual
+- `religar.mjs <pasta> <A> <B>`: na sequência ativa (de preferência a de um projeto real copiado), corta de A a B em todas
+  as faixas, fecha o buraco e confere vínculos, imagem e Ctrl+Z
+- `botao-atualizar.mjs <foto.png> <x> <y>`: aperta o botão do gráfico com pedaços soltos de verdade
+- `tirar-parent.ps1 -acao abrir|foto|tirar|fechar`: a janela Remove Attributes
 - `reabrir.mjs`, `agente.mjs`, `historico.mjs`, `esparso.mjs`: provas avulsas
 
 O agente aberto usa os mesmos arquivos de pedido: às vezes um cobre o outro e aparece um pico

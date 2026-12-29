@@ -507,7 +507,7 @@ $.thresholdMods = (function () {
       cl = s.videoTracks[t].clips;
       for (i = 0; i < cl.numItems; i++) {
         e = parEfeito(cl[i]);
-        if (e) r.push({ id: String(cl[i].nodeId), m: e.m, ini: String(cl[i].start.ticks), inp: String(cl[i].inPoint.ticks) });
+        if (e) r.push({ id: String(cl[i].nodeId), m: e.m, v: t, ini: String(cl[i].start.ticks), fim: String(cl[i].end.ticks), inp: String(cl[i].inPoint.ticks) });
         if (nomes["_" + cl[i].name] || (q.camadas && ids["_" + cl[i].nodeId])) {
           x = { id: String(cl[i].nodeId), nome: String(cl[i].name), v: t, ini: String(cl[i].start.ticks), fim: String(cl[i].end.ticks), inp: String(cl[i].inPoint.ticks) };
           if (q.camadas && q.camadas.length) x.camada = parCamada(cl[i]);
