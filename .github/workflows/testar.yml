@@ -1,0 +1,73 @@
+# Confere, monta e testa cada contribuição, sem o Premiere.
+#
+# O código de um pull request é de qualquer pessoa. Por isso: "pull_request", e nunca "pull_request_target"; só leitura; e
+# nenhum segredo aqui. A chave que assina os mods não fica no GitHub: quem publica é uma pessoa, no PC dela.
+name: Testar
+on:
+  pull_request:
+  push:
+    branches: [main, parenting-mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conferir:
+    name: Conferir a pasta do mod
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node conferir.mjs --desde "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+
+  testar:
+    name: Montar e testar
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # O mesmo compilador que vem com o Windhawk, direto de quem o faz, no lugar onde o build.ps1 e os testes o procuram.
+      - name: Compilador
+        env:
+          URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20250709/llvm-mingw-20250709-ucrt-x86_64.zip
+          SHA256: 82babcd6aae4dc3606e8e0471d816989c384b4bf86a139f184a8b4a1b2c2758d
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "$env:RUNNER_TEMP\compilador.zip"
+          curl.exe -fsSL --retry 3 -o $zip $env:URL
+          if ($LASTEXITCODE) { exit 1 }
+          if ((Get-FileHash $zip).Hash -ne $env:SHA256) { Write-Host 'O compilador baixado não é o esperado'; exit 1 }
+          $onde = "$env:RUNNER_TEMP\compilador"
+          New-Item -ItemType Directory $onde | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $onde
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force 'C:\Program Files\Windhawk' | Out-Null
+          Move-Item (Get-ChildItem $onde -Directory | Select-Object -First 1).FullName 'C:\Program Files\Windhawk\Compiler'
+          & 'C:\Program Files\Windhawk\Compiler\bin\clang++.exe' --version
+      - name: Montar
+        run: |
+          cargo fetch --locked --manifest-path nativo/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          ./build.ps1
+      - name: Testar
+        run: ./testar.ps1

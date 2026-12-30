@@ -48,7 +48,7 @@ export function paletas(fonte) {
 
 const texto = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 const versao = (v) => typeof v === 'string' && /^\d+(\.\d+){0,2}$/.test(v);
-const CAMPOS = ['nome', 'resumo', 'autor', 'versao', 'licenca', 'icone', 'grupo', 'ordem', 'premiere', 'bibliotecas', 'agente', 'opcoes'];
+const CAMPOS = ['nome', 'resumo', 'autor', 'versao', 'licenca', 'comunidade', 'icone', 'grupo', 'ordem', 'premiere', 'bibliotecas', 'agente', 'opcoes'];
 const DE_TODAS = ['tipo', 'chave', 'nome', 'padrao', 'dica', 'so', 'painel'];
 // O que cada tipo de opção tem a mais, e o que o padrão dela precisa ser.
 const TIPOS = {
@@ -69,6 +69,8 @@ export function erros(id, m, arquivos, fonte) {
   for (const k of ['nome', 'resumo', 'autor']) falta(texto(m[k]), `falta "${k}"`);
   falta(typeof m.versao === 'string' && /^\d+\.\d+\.\d+$/.test(m.versao), '"versao" precisa ser como 0.1.0');
   falta(m.licenca === undefined || texto(m.licenca), '"licenca" vazia');
+  // Mod de quem contribui: não precisa de animação no painel nem de GIF no README.
+  falta(m.comunidade === undefined || m.comunidade === true, '"comunidade" só pode ser true');
   falta(m.icone === undefined || NOMES.includes(m.icone), `"icone" não existe em js/icones.js: ${m.icone}`);
   falta(m.grupo === undefined || GRUPOS.some((g) => g[0] === m.grupo), `"grupo" é um destes: ${GRUPOS.map((g) => g[0]).join(', ')}`);
   falta(m.ordem === undefined || Number.isFinite(m.ordem), '"ordem" precisa ser um número');

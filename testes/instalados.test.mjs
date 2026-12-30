@@ -50,7 +50,7 @@ test('lacre, assinatura ou arquivo trocado: o mod não vale, e os outros seguem'
   assert.equal(vale().nome, 'Aninhar como no After');
   for (const f of ['lacre.txt', 'lacre.assinatura', 'mod.json']) com(path.join(d, f), vira, () => {
     assert.deepEqual([vale().nome, vale().opcoes, vale().pasta], [AN, [], undefined], f);
-    assert.equal(le().mods.filter((m) => m.pasta).length, 10);
+    assert.equal(le().mods.filter((m) => m.pasta).length, doProjeto().length - 1);
   });
   com(path.join(d, 'agente.js'), vira, () => assert.throws(() => I.arquivo({ fs, path, crypto }, vale(), 'agente.js'), /trocado/));
   const m = vale();
@@ -65,7 +65,7 @@ test('lacre, assinatura ou arquivo trocado: o mod não vale, e os outros seguem'
 
 test('lista: trocada, sem assinatura ou antiga não vale', () => {
   const t = fs.readFileSync(path.join(pac, 'lista.json')), s = fs.readFileSync(path.join(pac, 'lista.assinatura')), l = I.lerLista(crypto, chave, t, s, 0);
-  assert.equal(l.mods.length, 11);
+  assert.equal(l.mods.length, doProjeto().length);
   for (const m of l.mods) assert.equal(I.sha(crypto, fs.readFileSync(path.join(pac, 'mods', m.id, 'lacre.txt'))), m.lacre);
   for (const [f, h] of Object.entries(l.painel.arquivos)) assert.equal(I.sha(crypto, fs.readFileSync(path.join(pac, 'painel', f))), h);
   assert.deepEqual(Object.keys(l.painel.arquivos).sort(), todos(path.join(pac, 'painel')).sort());

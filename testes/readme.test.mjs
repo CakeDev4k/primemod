@@ -15,6 +15,6 @@ test('cada GIF tem cena, arquivo e lugar no README', () => {
   }
   for (const [, f] of texto.matchAll(/(?:src="|\]\()(?!http)([^")]+)/g)) assert.ok(fs.existsSync(new URL(f, raiz)), f);
 });
-test('nenhum mod do painel fica sem GIF', () => {
-  for (const m of ler()) assert.ok(Object.values(GIFS).some(([, id]) => id.split('/')[0] === m.id), m.id);
+test('nenhum mod do projeto fica sem GIF', () => {
+  for (const m of ler().filter((m) => !m.comunidade)) assert.ok(Object.values(GIFS).some(([, id]) => id.split('/')[0] === m.id), m.id);
 });

@@ -1,0 +1,24 @@
+name: Ideia de mod
+description: O que falta no Premiere. Não precisa saber programar
+title: "Ideia: "
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que te atrapalha hoje?
+      placeholder: Toda vez que eu corto um clipe, preciso…
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como deveria funcionar?
+      description: Um vídeo ou print de outro programa que já faz isso ajuda muito
+    validations:
+      required: true
+  - type: checkboxes
+    id: fazer
+    attributes:
+      label: Quer fazer?
+      options:
+        - label: Eu quero tentar fazer este mod

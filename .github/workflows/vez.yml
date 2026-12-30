@@ -1,0 +1,36 @@
+# Diz em cada pull request de quem é a vez, num comentário só e numa etiqueta. O que ele faz está em .github/vez.mjs.
+#
+# Este é o único que escreve no pedido. Ele NUNCA pode rodar código do pull request: baixa só o ramo principal, e lê os
+# arquivos do mod como texto. Não acrescente aqui "ref: head", npm, build nem testes: isso é do testar.yml, que não escreve nada.
+name: Vez
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  workflow_run:
+    workflows: [Testar, Revisão]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+  issues: write
+  pull-requests: write
+# Um por vez no projeto todo: dois juntos poderiam escrever dois comentários.
+concurrency:
+  group: vez
+  queue: max
+jobs:
+  vez:
+    name: De quem é a vez
+    if: github.event_name == 'pull_request_target' || github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.event == 'pull_request_review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node .github/vez.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

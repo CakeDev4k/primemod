@@ -19,8 +19,8 @@ for (const [id, c] of [...Object.entries(E.CENAS), ...Object.entries(E.MODS)]) t
     if (com || c.dura.length === 1) assert.ok(vistos.size > 8, 'cena parada');
   });
 });
-test('todo mod tem animação, e toda opção com dica também', () => {
-  for (const m of ler()) { assert.ok(E.MODS[m.id], m.id); for (const o of m.opcoes) if (o.dica) assert.equal(!!E.CENAS[m.id + '/' + o.chave], !SEM.includes(m.id + '/' + o.chave), m.id + '/' + o.chave); }
+test('todo mod do projeto tem animação, e toda opção com dica também', () => {
+  for (const m of ler().filter((m) => !m.comunidade)) { assert.ok(E.MODS[m.id], m.id); for (const o of m.opcoes) if (o.dica) assert.equal(!!E.CENAS[m.id + '/' + o.chave], !SEM.includes(m.id + '/' + o.chave), m.id + '/' + o.chave); }
   for (const k of Object.keys(E.CENAS)) if (k.includes('/')) { const [id, ...o] = k.split('/'); assert.ok(ler().find((m) => m.id === id).opcoes.some((x) => x.chave === o.join('/')), k + ' não existe mais'); }
 });
 test('a cena dos mods é a mesma do app', { skip: !fs.existsSync(aqui('../../primemod-app/src/demo.js')) }, () => {

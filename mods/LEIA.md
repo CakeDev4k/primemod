@@ -4,11 +4,12 @@ Um mod é uma pasta aqui dentro. O nome da pasta é o identificador dele (`premi
 de lançado: as escolhas de quem usa ficam guardadas por ele. O painel e a montagem leem estas pastas sozinhos, então
 um mod novo não mexe em mais nada do projeto.
 
-1. Copie `_modelo` com o nome do seu mod e preencha o `mod.json`.
+1. `node novo-mod.mjs "Nome do mod"` cria a pasta a partir de `_modelo`. Com `--script`, põe também um agente e um `.jsx` de exemplo.
 2. Escreva o `mod.cpp`.
 3. `build.ps1 -So <id>` monta só ele. Reabra o Premiere e o painel Mods, e ligue. Daí em diante, `node trocar.mjs <id>` testa, monta e
    troca com o Premiere aberto (precisa da Ponte Claude e de um projeto `teste-parent…`).
 4. `testar.ps1 -So <id>` roda os testes da pasta; sem `-So`, roda todos.
+5. `node conferir.mjs <id>` diz o que falta para mandar. O caminho todo está em [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 | Arquivo | Para que serve |
 |---|---|
@@ -23,6 +24,7 @@ um mod novo não mexe em mais nada do projeto.
 |---|---|
 | `nome`, `resumo`, `autor` | Aparecem no painel. Uma linha cada |
 | `versao` | Como `0.1.0`. Suba a cada mudança |
+| `comunidade` | `true` em mod de quem contribui, que não precisa de animação no painel nem de GIF no README. O `novo-mod.mjs` já põe |
 | `licenca` | Opcional. Sem ela, vale a MIT de `mods/LICENCA` |
 | `premiere` | Em que versões você testou: `{ "de": "24.0", "ate": "27.0" }`. `27.0` inclui 27.0.1. Fora delas o mod não entra, e o painel oferece "Usar assim mesmo". Com `"firme": true` não oferece: use se o mod depende de endereços internos. `{}` é para quem não depende da versão |
 | `bibliotecas` | As do Windows que o código usa, sem o `-l`: `["gdi32"]` |

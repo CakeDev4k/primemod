@@ -1,0 +1,12 @@
+# Só avisa o "Vez" que alguém revisou: num pedido vindo de fork, este evento não tem permissão para escrever.
+name: Revisão
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+permissions: {}
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'

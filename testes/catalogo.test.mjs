@@ -14,7 +14,7 @@ const liga = (o) => ({ tipo: 'liga', chave: 'x', nome: 'X', padrao: 'true', ...o
 const de = (o, fonte) => erros('meu-mod', base(o), ['mod.cpp', 'agente.js'], fonte).join('\n');
 
 test('os mods do projeto estão certos, na ordem do painel', () => {
-  assert.deepEqual(ler().map((m) => m.nome), ['Tema', 'Curvas', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Gestos do mouse', 'Tocar sem parar', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest']);
+  assert.deepEqual(ler().filter((m) => !m.comunidade).map((m) => m.nome), ['Tema', 'Curvas', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Gestos do mouse', 'Tocar sem parar', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest']);
 });
 
 test('uma pasta nova aparece sozinha; o modelo, não', () => {
@@ -38,7 +38,7 @@ test('uma pasta nova aparece sozinha; o modelo, não', () => {
 test('erro no mod.json é dito pelo nome', () => {
   assert.equal(de({ opcoes: [liga()], premiere: { ate: '27.0' }, agente: ['agente.js'], bibliotecas: ['d2d1'] }), '');
   for (const [o, msg] of [
-    [{ nome: '' }, /falta "nome"/], [{ versao: '1' }, /versao/], [{ extra: 1 }, /desconhecido "extra"/], [{ icone: 'nada' }, /icone/], [{ grupo: 'nada' }, /aparencia, edicao/], [{ premiere: { ate: 'todas' } }, /premiere/], [{ premiere: undefined }, /premiere/], [{ premiere: { firme: 1 } }, /premiere/],
+    [{ nome: '' }, /falta "nome"/], [{ versao: '1' }, /versao/], [{ comunidade: 'sim' }, /comunidade/], [{ extra: 1 }, /desconhecido "extra"/], [{ icone: 'nada' }, /icone/], [{ grupo: 'nada' }, /aparencia, edicao/], [{ premiere: { ate: 'todas' } }, /premiere/], [{ premiere: undefined }, /premiere/], [{ premiere: { firme: 1 } }, /premiere/],
     [{ bibliotecas: ['gdi32 -o x'] }, /bibliotecas/], [{ agente: ['../x.js'] }, /agente/], [{ agente: ['outro.js'] }, /outro\.js/], [{ opcoes: undefined }, /opcoes/],
     [{ opcoes: [liga({ padrao: true })] }, /x: "padrao"/], [{ opcoes: [liga(), liga()] }, /repetida/], [{ opcoes: [liga({ tipo: 'toString' })] }, /tipo desconhecido/],
     [{ opcoes: [liga({ padroa: 1 })] }, /"padroa"/], [{ opcoes: [liga({ so: ['y', '1'] })] }, /"so"/], [{ opcoes: [null] }, /opção 1/],

@@ -1,0 +1,33 @@
+name: Problema em um mod
+description: Algo parou, travou ou ficou errado
+title: "Problema: "
+body:
+  - type: input
+    id: mod
+    attributes:
+      label: Qual mod, e qual versão?
+      placeholder: Minimapa 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: premiere
+    attributes:
+      label: Qual versão do Premiere?
+      description: Em Ajuda, Sobre o Premiere Pro
+      placeholder: 27.0.1
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: O que você fez, e o que aconteceu?
+      placeholder: "1. Abri um projeto\n2. …"
+    validations:
+      required: true
+  - type: dropdown
+    id: sozinho
+    attributes:
+      label: Acontece só com este mod ligado?
+      options: ["Sim", "Não", "Não testei"]
+    validations:
+      required: true

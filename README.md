@@ -117,6 +117,10 @@ Desfaz na hora a limpeza de RAM que faz o Premiere engasgar, e adormece o que es
 
 <p align="center"><img src="docs/gifs/memoria-leve.gif" width="100%" alt="Antes: o Premiere volta engasgando. Depois: a memória volta na hora"></p>
 
+## Faça parte
+
+Tem uma ideia, achou um problema ou quer fazer um mod? [CONTRIBUTING.md](CONTRIBUTING.md) mostra o caminho. Um mod novo é uma pasta só, e começa com `node novo-mod.mjs "Nome do mod"`.
+
 ## Para quem desenvolve
 
 - [LEIA.md](LEIA.md): como funciona, como montar, como testar e o que falta provar.
