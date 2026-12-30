@@ -21,8 +21,9 @@ export const GIFS = {
   'agulha-no-clique': ['CENAS', G + 'clique', 'Clicar no clipe não leva a agulha', 'A agulha vai para onde você clicou'],
   'quadro-a-quadro': ['CENAS', G + 'quadro', 'A roda no monitor não anda o vídeo', 'Um quadro por giro da roda'],
   'tocar-sem-parar': ['MODS', P + 'tocar-sempre'], 'curvas': ['MODS', P + 'curvas'], 'parenting': ['MODS', 'parenting'],
-  'aninhar': ['MODS', P + 'aninhar'], 'puppet': ['MODS', P + 'puppet'], 'null-e-ajuste': ['MODS', P + 'null-ajuste'], 'duplicar': ['MODS', P + 'duplicar-sequencia'], 'tema': ['MODS', P + 'pro-theme'],
-  'icones-nas-faixas': ['MODS', P + 'icones-faixas'],
+  'aninhar': ['MODS', P + 'aninhar'], 'expressoes': ['MODS', P + 'expressoes'], 'puppet': ['MODS', P + 'puppet'], 'null-e-ajuste': ['MODS', P + 'null-ajuste'], 'duplicar': ['MODS', P + 'duplicar-sequencia'], 'tema': ['MODS', P + 'pro-theme'],
+  'cor-automatica': ['MODS', P + 'cor-automatica'], 'icones-nas-faixas': ['MODS', P + 'icones-faixas'], 'minimapa': ['MODS', P + 'minimapa'], 'miniatura': ['MODS', P + 'miniatura'],
+  'selos-do-parent': ['MODS', P + 'selos-parent'], 'alinhar': ['MODS', P + 'alinhar'], 'colar-arquivos': ['MODS', P + 'colar-arquivos'], 'raio-x': ['MODS', P + 'raio-x'], 'menus': ['MODS', P + 'menus'],
 };
 
 const navegador = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));
@@ -60,7 +61,7 @@ async function fazer(porta, nome, fotos) {
   console.log(`${nome}.gif  ${dura.toFixed(1)} s  ${(fs.statSync(sai).size / 1048576).toFixed(2)} MB`);
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), fotos = args[0] === '--fotos' ? path.resolve(args.splice(0, 2)[1]) : '', quais = args.length ? args : Object.keys(GIFS), ruim = quais.filter((x) => !GIFS[x]);
   if (ruim.length || !navegador) { console.error(ruim.length ? 'Não conheço: ' + ruim.join(', ') : 'Não achei o Chrome nem o Edge'); process.exit(1); }
   const perfil = fs.mkdtempSync(path.join(os.tmpdir(), 'gifs-'));

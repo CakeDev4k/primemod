@@ -21,7 +21,9 @@
   }
   const ret = (x, y, w, h, cor, r = 0, mais = '') => `<rect x="${n(x)}" y="${n(y)}" width="${n(Math.max(0, w))}" height="${n(Math.max(0, h))}" rx="${r}" fill="${cor}" ${mais}/>`;
   const bola = (x, y, r, cor, mais = '') => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(Math.max(0, r))}" fill="${cor}" ${mais}/>`;
-  const txt = (s, x, y, tam = 12, cor = C.texto, peso = 400, mais = '') => `<text x="${n(x)}" y="${n(y)}" font-size="${tam}" fill="${cor}" font-weight="${peso}" ${mais}>${s}</text>`;
+  // A cena nasce em português; o texto vira o idioma escolhido ao ser desenhado (idioma.js).
+  const T = (s) => (raiz.Idioma ? raiz.Idioma.t(s) : s);
+  const txt = (s, x, y, tam = 12, cor = C.texto, peso = 400, mais = '') => `<text x="${n(x)}" y="${n(y)}" font-size="${tam}" fill="${cor}" font-weight="${peso}" ${mais}>${T(s)}</text>`;
   const linha = (d, cor, larg = 1.5, mais = '') => `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${larg}" stroke-linecap="round" stroke-linejoin="round" ${mais}/>`;
   const g = (dentro, op = 1, muda = '') => (op <= 0 ? '' : `<g opacity="${n(op)}" ${muda ? `transform="${muda}"` : ''}>${dentro}</g>`);
   const losango = (x, y, r, cor) => `<path d="M${n(x)} ${n(y - r)}L${n(x + r)} ${n(y)}L${n(x)} ${n(y + r)}L${n(x - r)} ${n(y)}Z" fill="${cor}"/>`;
@@ -121,9 +123,25 @@
     itens.forEach((m, i) => { const a = y + 4 + i * 21, v = i === novo; s += (v ? ret(x + 4, a, w - 8, 21, i === sobre ? VERM : '#fbdada', 4) : i === sobre ? ret(x + 4, a, w - 8, 21, '#e4e4e4', 4) : '') + txt(m, x + 16, a + 14.5, 11, v && i === sobre ? '#fff' : v ? '#8f1414' : '#1a1a1a', v ? 600 : 400); });
     return s;
   }
-  const pilula = (s, x, y, cor, letra = '#fff', larg = s.length * 6.3 + 26) => ret(x - larg / 2, y - 12, larg, 24, cor, 12) + txt(s, x, y + 4, 11.5, letra, 600, meio);
+  const pilula = (s, x, y, cor, letra = '#fff', larg = T(String(s)).length * 6.3 + 26) => ret(x - larg / 2, y - 12, larg, 24, cor, 12) + txt(s, x, y + 4, 11.5, letra, 600, meio);
   // Um balão que aponta para o que mudou.
   const balao = (s, x, y, com, op) => g(pilula(s, x, y, com ? VERM : '#fff', com ? '#fff' : '#111'), op, `translate(0 ${n((1 - op) * 6)})`);
+
+  // Três peças que só as cenas de cenas.js usam. Nos GIFs do README, visual.js troca por outras mais trabalhadas.
+  function solta(dentro) { return `<g style="filter:drop-shadow(0 5px 8px rgba(0,0,0,.55))">${dentro}</g>`; }
+  function ferramentas(x, y, h, p = PR) {
+    const D = ['M-5-3h6M-5 0h4M-5 3h6M3-4l4 4-4 4', 'M-5 0h10M-5 0l2.500-2.500M-5 0l2.500 2.500M5 0l-2.500-2.500M5 0l-2.500 2.500', 'M-5 1L1-5L5-1L-1 5Z', 'M-6-5v10M6-5v10M-4 0h8', 'M-5 5l2-6 5-5 4 4-5 5Z', 'M-5-4h10v8h-10Z', 'M-5-3v-2h10v2M0-5v10M-2 5h4'];
+    let s = ret(x, y, 26, h, p.painel) + ret(x + 4, y + 7, 18, 18, p.dest, 3.5) + `<path d="M${x + 10} ${y + 10.5}v11l3-2.600 5-.2Z" fill="#fff"/>`;
+    for (let i = 0; i < D.length && 40 + i * 23 < h - 8; i++) s += g(linha(D[i], p.tx, 1.15), 1, `translate(${x + 13} ${y + 40 + i * 23}) scale(.92)`);
+    return s;
+  }
+  // Cartão de ajuda: o mouse de verdade, a tecla e o que a mão está fazendo.
+  function mao(x, y, texto, o = {}) {
+    const lt = o.tecla ? o.tecla.length * 7.4 + 20 : 0, w = 70 + (lt ? lt + 10 : 0) + texto.length * 6.9, mx = x - w / 2 + 14, my = y + 7, aceso = o.aceso || o.preso, kx = mx + 40; let r = '';
+    for (let i = 0; i < 3; i++) { const a = ((i * 5 + (o.gira || 0) * 40) % 15 + 15) % 15; if (a > .5 && a < 12.5) r += ret(mx + 12.5, my + 7 + a, 4, 1.7, aceso ? '#fff' : '#777', .8); }
+    return ret(x - w / 2, y, w, 58, '#19191c', 12, 'stroke="#3c3c42"') + ret(mx, my, 29, 44, '#2b2b2e', 14.5, `stroke="${aceso ? '#fff' : '#8a8a8a'}" stroke-width="1.400"`) + ret(mx + 10.5, my + 6, 8, 15, o.preso ? VERM : '#0c0c0d', 4, aceso ? `stroke="${ROSA}" stroke-width="1.300"` : '') + (o.preso ? '' : r) +
+      (lt ? ret(kx, y + 17, lt, 22, '#f4f4f5', 5) + txt(o.tecla, kx + lt / 2, y + 32, 12, '#18181a', 700, meio) : '') + txt(texto, kx + (lt ? lt + 10 : 0), y + 33.5, 13, '#fff', 600);
+  }
 
   // ------------------------------------------------------------ Tema
   const CINZA = ['Cinza do Premiere', { ...PR, sup: '#1d1d1d' }, ['#000000', '#1d1d1d', '#303030', '#3a3a3a', '#c4c4c4', '#3d8ff2']];
@@ -337,7 +355,8 @@
     };
   }
   // O painel da extensão usa este mesmo arquivo (js/demo) e desenha as opções com estas peças (js/explica.js).
-  const PECAS = { VERM, ROSA, PR, COR, lim, mix, vai, solto, passeio, n, ret, bola, txt, linha, g, losango, seta, agulha, mouse, pilula, menu, curva, meio, fim };
+  // As outras cenas do app estão em cenas.js, as mesmas dos GIFs do README; cenas-app.js as põe em MODS.
+  const PECAS = { VERM, ROSA, PR, COR, lim, mix, vai, solto, passeio, n, ret, bola, txt, linha, g, losango, seta, agulha, mouse, pilula, menu, curva, meio, fim, balao, clip, linhaDoTempo, monitor, controles, solta, ferramentas, mao, corpo, coroa, filme, foto, fundo, recortada, FCOELHO, FCOROA, CAB, TOPO, COL, LIN, onda, codigo };
   const api = { MODS, IMAGENS, PECAS, quadro, tocador, L, A };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.Demo = api;

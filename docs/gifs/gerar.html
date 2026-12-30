@@ -25,13 +25,13 @@ svg.cena{display:block;width:880px;height:495px}
 // Ler arquivo vizinho pede --allow-file-access-from-files, que gerar.mjs já passa.
 const texto = (f) => { const x = new XMLHttpRequest(); x.open('GET', f, false); x.send(); return x.responseText; };
 const troca = (s, de, por) => { if (s.split(de).length !== 2) throw new Error('demo.js mudou, e visual.js não encaixa mais: ' + de); return s.replace(de, () => por); };
-const TROCA = 'passeio, mouse, menu, linhaDoTempo, monitor, controles, clip', MAIS = 'fx, recorte, regua, faixa, codigo, LIN, CAB, TOPO, COL, corpo, coroa, filme, foto, fundo, recortada, FCOELHO, FCOROA, onda';
+const TROCA = 'passeio, mouse, menu, linhaDoTempo, monitor, controles, clip, solta, ferramentas, mao', MAIS = 'fx, recorte, regua, faixa, codigo, LIN, CAB, TOPO, COL, corpo, coroa, filme, foto, fundo, recortada, FCOELHO, FCOROA, onda';
 let demo = texto('../../js/demo/demo.js');
 demo = troca(demo, /const CASA = [^\n]+/, "const CASA = '../../js/demo/img/';");
 for (const p of ['pilula', 'balao']) demo = troca(demo, `const ${p} = `, `let ${p} = `);
 demo = troca(demo, 'const fxx = com ? jx + 124', 'const fxx = com ? jx + 136');          // a Inter é mais larga que a Segoe
 demo = troca(demo, 'MW / 2 + 22, 176', 'MW / 2, 146');                    // sem cobrir os botões do monitor
-demo = troca(demo, 'const PECAS = {', `const NOVAS = raiz.Visual({ VERM, ROSA, PR, COR, lim, mix, n, ret, bola, txt, linha, g, losango, seta, agulha, clip, meio, fim, ${MAIS} });\n  ({ ${TROCA}, pilula, balao } = NOVAS);\n  const PECAS = { ...NOVAS, balao, ${MAIS}, clip, linhaDoTempo, monitor, controles,`);
+demo = troca(demo, 'const PECAS = {', `const NOVAS = raiz.Visual({ VERM, ROSA, PR, COR, lim, mix, n, ret, bola, txt, linha, g, losango, seta, agulha, clip, meio, fim, ${MAIS} });\n  ({ ${TROCA}, pilula, balao } = NOVAS);\n  const PECAS = { ...NOVAS, ${MAIS},`);
 document.head.append(Object.assign(document.createElement('script'), { textContent: demo }));
 </script>
 <script src="../../js/explica.js"></script>
