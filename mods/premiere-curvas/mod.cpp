@@ -2885,14 +2885,11 @@ HDC WINAPI BeginPaint_Hook(HWND h, PAINTSTRUCT* p) {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    HMODULE motor = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void*)g_thApi->ganchar, &motor);
-    auto achar = (void* (*)(const char*, unsigned, unsigned))(void*)GetProcAddress(motor, "thVirtual");
-    void* f = achar ? achar("EffectControlsKeyframeView@HandlerEffectControls@@", 8, 29) : nullptr;
+    void* f = Th_Virtual("EffectControlsKeyframeView@HandlerEffectControls@@", 8, 29, "0f63929b6295370c");
     if (!f) return FALSE;
     // Sem a lista, só a trava do Parent fica de fora.
     // A tranca primeiro: sem ela não pode haver faixa dizendo que está preso.
-    void* lst = achar("EffectControlsListView@HandlerEffectControls@@", 8, 29);
+    void* lst = Th_Virtual("EffectControlsListView@HandlerEffectControls@@", 8, 29, "32c1e1db011991dc");
     if (!lst || !Wh_SetFunctionHook((void*)DispatchMessageW, (void*)EntregaW_Hook, (void**)&EntregaW_Original) || !Wh_SetFunctionHook((void*)DispatchMessageA, (void*)EntregaA_Hook, (void**)&EntregaA_Original) || !Wh_SetFunctionHook(lst, (void*)Lista_Hook, (void**)&Lista_Original)) Wh_Log(L"sem a trava do Transform do Parent");
     g_temSaida = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_parar = CreateEventW(nullptr, TRUE, FALSE, nullptr);

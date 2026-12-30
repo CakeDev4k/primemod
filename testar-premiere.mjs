@@ -10,6 +10,7 @@ const RAIZ = path.dirname(fileURLToPath(import.meta.url)), B = path.join(RAIZ, '
 
 // Uma por vez: todas mexem na mesma sequência. Prova nova entra aqui, e termina com "TUDO CERTO".
 export const PROVAS = (sai) => ({
+  mods: ['mods.mjs'],
   corte: ['corte.mjs'],
   estabilidade: ['estabilidade.mjs'],
   camera: ['camera.mjs', path.join(sai, 'camera')],

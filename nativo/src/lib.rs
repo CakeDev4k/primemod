@@ -4,6 +4,7 @@ pub mod alcas;
 pub mod ficha;
 pub mod gancho;
 pub mod lacre;
+pub mod marca;
 pub mod registro;
 pub mod sessao;
 

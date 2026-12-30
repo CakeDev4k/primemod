@@ -15,6 +15,7 @@ um mod novo não mexe em mais nada do projeto.
 | `mod.json` | Nome, versão, opções e o que mais o painel mostra |
 | `mod.cpp` | O código que entra no Premiere |
 | `teste.ps1`, `*.test.mjs` | Testes, se tiver. `testar.ps1` acha sozinho |
+| `prova.mjs` | Opcional: o que conferir no Premiere de verdade, além de entrar e sair. Veja `testes/bancada/mods.mjs` |
 | `agente.js` e outros `.js`, `.jsx` | Só se o mod precisar da API de script do Premiere |
 
 ## mod.json
@@ -53,6 +54,11 @@ O tipo `paleta` é do Tema. Erro no `mod.json` para a montagem e diz qual é.
 - Exporte `Th_SemTrava`, como no modelo, a não ser que o mod cuide do próprio modo seguro.
 - Se o Premiere cair dentro da sua DLL, na abertura seguinte o mod espera um "Religar". O painel lista as quedas e o que estava ligado.
 - Procure o que vai interceptar e, se não achar, devolva `FALSE`. Nunca escreva num endereço fixo sem conferir.
+- Função interna do Premiere: `Th_Virtual("Classe@@", desvio, número, "marca")`. Devolve nulo se ela não existe ou se
+  mudou, e aí devolva `FALSE`. O mapa (`mapa-premiere`, à parte) diz a classe e o número. A marca, em `nativo`:
+  `cargo run --release --offline --example marca -- "<Adobe Premiere Pro.exe>" "Classe@@" <desvio> <número>`.
+  Pôr uma marca quer dizer "testei esta função". Mudou numa versão nova? Teste e acrescente a outra, com um espaço.
+  `cargo test --release --offline --test marcas` confere as de todos os mods no Premiere instalado, sem abri-lo.
 - O mod pode ser ligado e desligado com o Premiere aberto. Desfaça tudo em `Wh_ModUninit`.
 - Texto na tela: o Premiere tem vários idiomas. Não procure menus só pelo nome em inglês.
 

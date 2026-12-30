@@ -21,7 +21,7 @@ const NOME: &[u8] = b"\0setInterpolationTypeAtKey\0";
 
 struct Secao { va: usize, tam: usize, arq: usize, bruto: usize, exec: bool }
 
-pub struct Exe { f: std::fs::File, secoes: Vec<Secao>, pub data: u32 }
+pub struct Exe { f: std::fs::File, secoes: Vec<Secao>, pub data: u32, funcoes: (usize, usize) }
 
 fn u32em(b: &[u8], o: usize) -> Option<u32> { Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?)) }
 
@@ -38,14 +38,26 @@ impl Exe {
             let o = pe + 24 + op + 40 * i;
             secoes.push(Secao { tam: u32em(&b, o + 8)? as usize, va: u32em(&b, o + 12)? as usize, bruto: u32em(&b, o + 16)? as usize, arq: u32em(&b, o + 20)? as usize, exec: u32em(&b, o + 36)? & 0x2000_0000 != 0 });
         }
-        Some(Exe { f, data: u32em(&b, pe + 8)?, secoes })
+        Some(Exe { f, data: u32em(&b, pe + 8)?, secoes, funcoes: (u32em(&b, pe + 160)? as usize, u32em(&b, pe + 164)? as usize) })
     }
-    fn ler(&mut self, rva: usize, n: usize) -> Option<Vec<u8>> {
+    pub(crate) fn ler(&mut self, rva: usize, n: usize) -> Option<Vec<u8>> {
         let s = self.secoes.iter().find(|s| rva >= s.va && rva + n <= s.va + s.bruto.min(s.tam))?;
         let mut b = vec![0u8; n];
         self.f.seek(SeekFrom::Start((s.arq + rva - s.va) as u64)).ok()?;
         self.f.read_exact(&mut b).ok()?;
         Some(b)
+    }
+    /// Tamanho da função que começa em `rva`, pela tabela de exceções, que o compilador deixa em ordem.
+    pub(crate) fn tamanho_de(&mut self, rva: usize) -> Option<usize> {
+        let (mut a, mut b) = (0, self.funcoes.1 / 12);
+        while a < b {
+            let m = (a + b) / 2;
+            let l = self.ler(self.funcoes.0 + 12 * m, 8)?;
+            let ini = u32em(&l, 0)? as usize;
+            if ini == rva { return (u32em(&l, 4)? as usize).checked_sub(ini); }
+            if ini < rva { a = m + 1; } else { b = m; }
+        }
+        None
     }
     /// Passa a seção em pedaços com sobra, sem pôr o executável inteiro na memória.
     fn varrer(&mut self, exec: bool, mut ve: impl FnMut(usize, &[u8]) -> bool) {
@@ -421,21 +433,36 @@ fn atender(t: &str) -> String {
     }
 }
 
-/// Para os mods: endereço de uma função virtual de uma classe do Premiere, ou nulo.
 /// Fica guardado por versão do executável, porque procurar lê o arquivo inteiro.
+unsafe fn procurar(nome: *const c_char, desvio: u32, indice: u32) -> Option<(Exe, usize, String)> {
+    let nome = CStr::from_ptr(nome).to_str().ok()?;
+    let mut e = Exe::abrir(&std::env::current_exe().ok()?)?;
+    let chave = format!("Software\\ThresholdMods\\Alcas\\{:08x}", e.data);
+    let item = format!("{nome}+{desvio}.{indice}");
+    let rva = match ler(&chave, &item).and_then(|v| usize::from_str_radix(&v, 16).ok()) {
+        Some(r) => r,
+        None => { let r = e.virtual_de(0x1_4000_0000, nome, desvio, indice as usize)?; gravar(&chave, &item, &format!("{r:x}")); r }
+    };
+    (rva != 0 && rva < modulo().1).then_some((e, rva, item))
+}
+
+/// Para os mods: endereço de uma função virtual de uma classe do Premiere, ou nulo.
+/// Não diz se ela ainda é a mesma: para interceptar, use `thVirtualConferida`.
 #[no_mangle]
 pub unsafe extern "C" fn thVirtual(nome: *const c_char, desvio: u32, indice: u32) -> *mut c_void {
+    std::panic::catch_unwind(|| procurar(nome, desvio, indice).map(|(_, rva, _)| (modulo().0 + rva) as *mut c_void))
+        .ok().flatten().unwrap_or(std::ptr::null_mut())
+}
+
+/// O mesmo, mas nulo se a função não tiver uma das marcas (`marca.rs`): é outra, ou mudou por dentro.
+#[no_mangle]
+pub unsafe extern "C" fn thVirtualConferida(nome: *const c_char, desvio: u32, indice: u32, marcas: *const c_char) -> *mut c_void {
     std::panic::catch_unwind(|| {
-        let nome = CStr::from_ptr(nome).to_str().ok()?;
-        let mut e = Exe::abrir(&std::env::current_exe().ok()?)?;
-        let chave = format!("Software\\ThresholdMods\\Alcas\\{:08x}", e.data);
-        let item = format!("{nome}+{desvio}.{indice}");
-        let rva = match ler(&chave, &item).and_then(|v| usize::from_str_radix(&v, 16).ok()) {
-            Some(r) => r,
-            None => { let r = e.virtual_de(0x1_4000_0000, nome, desvio, indice as usize)?; gravar(&chave, &item, &format!("{r:x}")); r }
-        };
-        let (b, n) = modulo();
-        (rva != 0 && rva < n).then(|| (b + rva) as *mut c_void)
+        let marcas = CStr::from_ptr(marcas).to_str().ok()?;
+        let (mut e, rva, item) = procurar(nome, desvio, indice)?;
+        let m = crate::marca::marca(&mut e, rva).unwrap_or_default();
+        if !crate::marca::aceita(marcas, &m) { crate::anotar(&format!("{item}: a função mudou neste Premiere (marca {m})")); return None; }
+        Some((modulo().0 + rva) as *mut c_void)
     }).ok().flatten().unwrap_or(std::ptr::null_mut())
 }
 

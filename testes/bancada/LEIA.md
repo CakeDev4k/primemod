@@ -10,6 +10,7 @@ confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e n�
 
 - `ponte.mjs`, `base.mjs`: conversa com o Premiere e montagem da cena
 - `cena.mjs [pasta com fundo.png, pai.png e filho.png]`: usa `midia/` se não disser outra; cria a sequência "Parent bancada"
+- `mods.mjs [id…]`: prova curta de cada mod ligado. Usa, desliga, religa e usa de novo; se o Premiere cair, diz em qual mod
 - `velocidade.mjs`: tempo de ligar e refazer, por etapa
 - `estabilidade.mjs`: precisão quadro a quadro, Ctrl+Z, refazer, corte, avô, 20 edições seguidas
 - `grande.mjs 400`: peso de uma sequência cheia

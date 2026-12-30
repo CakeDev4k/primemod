@@ -31,6 +31,15 @@ __declspec(dllexport) inline void __attribute__((used)) Th_Conectar(const ThApi*
 inline BOOL Wh_SetFunctionHook(void* alvo, void* novo, void** original) { return g_thApi->ganchar(g_thMod, alvo, novo, original); }
 inline BOOL Wh_ApplyHookOperations() { return g_thApi->aplicar(g_thMod); }
 
+// Função virtual do Premiere, pelo nome da classe. Nulo se ela não existe ou não tem uma das marcas: a posição dela na
+// tabela pode ter mudado, e o mod interceptaria outra. A marca vem de nativo/examples/marca.rs; várias, com espaço entre elas.
+inline void* Th_Virtual(const char* classe, unsigned desvio, unsigned indice, const char* marcas) {
+    HMODULE motor = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void*)g_thApi->ganchar, &motor);
+    auto f = (void* (*)(const char*, unsigned, unsigned, const char*))(void*)GetProcAddress(motor, "thVirtualConferida");
+    return f ? f(classe, desvio, indice, marcas) : nullptr;
+}
+
 inline void ThNome(wchar_t (&b)[256], PCWSTR nome, va_list a) {
     _vsnwprintf(b, 255, nome, a);
     b[255] = 0;
