@@ -18,7 +18,7 @@
   const onde = (m, arquivo) => { if (!m.pasta) return path.join(raiz, 'mods', m.id, arquivo); Instalados.arquivo(Instalados.ferramentas, m, arquivo); return path.join(m.pasta, arquivo); };
   // O que cada mod recebe em Agente.mod(id, (A) => ...). Descrito em mods/LEIA.md.
   const kit = (m) => ({
-    pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo,
+    pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo, ferramentas: window.Oficina,
     opcoes: async () => Object.assign(Object.fromEntries(m.opcoes.filter((o) => o.chave).map((o) => [o.chave, o.padrao])), (await Sistema.ler())['Config\\' + m.id + '\\Opcoes']),
     // Por outro nome e trocado no fim: quem lê nunca pega metade.
     escrever: (nome, texto) => { const f = path.join(dados, nome); fs.writeFileSync(f + '.novo', texto); fs.renameSync(f + '.novo', f); },

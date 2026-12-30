@@ -1,4 +1,4 @@
-// Liga os painéis (Ferramentas e, no Mac, Parenting) ao agente escondido, pelos eventos do próprio Premiere.
+// Liga o painel Parenting (só no Mac) ao agente escondido, pelos eventos do próprio Premiere.
 'use strict';
 (function (raiz) {
   const cep = window.__adobe_cep__, IDA = 'com.threshold.mods.parenting.pede', VOLTA = 'com.threshold.mods.parenting.conta';

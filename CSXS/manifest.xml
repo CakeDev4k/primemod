@@ -2,7 +2,6 @@
 <ExtensionManifest Version="7.0" ExtensionBundleId="com.threshold.modspremiere" ExtensionBundleVersion="0.3.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
     <Extension Id="com.threshold.modspremiere.panel" Version="0.3.0" />
-    <Extension Id="com.threshold.modspremiere.ferramentas" Version="0.3.0" />
     <Extension Id="com.threshold.modspremiere.agente" Version="0.3.0" />
   </ExtensionList>
   <ExecutionEnvironment>
@@ -31,30 +30,6 @@
           <Geometry>
             <Size><Height>560</Height><Width>360</Width></Size>
             <MinSize><Height>260</Height><Width>280</Width></MinSize>
-          </Geometry>
-        </UI>
-      </DispatchInfo>
-    </Extension>
-    <Extension Id="com.threshold.modspremiere.ferramentas">
-      <DispatchInfo>
-        <Resources>
-          <MainPath>./ferramentas.html</MainPath>
-          <ScriptPath>./jsx/host.jsx</ScriptPath>
-          <CEFCommandLine>
-            <Parameter>--enable-nodejs</Parameter>
-            <Parameter>--mixed-context</Parameter>
-            <Parameter>--disable-gpu</Parameter>
-            <Parameter>--disable-gpu-compositing</Parameter>
-            <Parameter>--disable-software-rasterizer</Parameter>
-          </CEFCommandLine>
-        </Resources>
-        <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
-        <UI>
-          <Type>Panel</Type>
-          <Menu>PrimeMod: Ferramentas</Menu>
-          <Geometry>
-            <Size><Height>480</Height><Width>340</Width></Size>
-            <MinSize><Height>240</Height><Width>260</Width></MinSize>
           </Geometry>
         </UI>
       </DispatchInfo>

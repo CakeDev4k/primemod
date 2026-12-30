@@ -1,5 +1,5 @@
-// As três Ferramentas no Premiere de verdade: node ferramentas.mjs <pasta para as imagens>
-// Rode depois de cena.mjs. Usa as funções do painel; só a tela dele fica de fora.
+// Âncora, null e pausa das camadas de ajuste no Premiere de verdade: node ferramentas.mjs <pasta para as imagens>
+// Rode depois de cena.mjs. Usa as mesmas funções do agente; a grade e o menu ficam de fora.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -15,7 +15,7 @@ await P.js(`$.evalFile(new File(${esc(path.resolve(decodeURIComponent(aqui('../.
 const tempos = {}, jsx = async (n, d) => { const a = performance.now(), r = JSON.parse(await P.js(`return $.thresholdFerramentas.${n}(${esc(d || {})});`)); tempos[n] = Math.round(performance.now() - a); if (!r.ok) throw new Error(r.erro); return r; };
 const m = motor({ real: true }), { seq } = await P.host('parEstado'), E = { pronto: true, seq, linhas: [] };
 let guarda = {};
-const nulo = sai + '/null.png'; fs.writeFileSync(nulo, Buffer.from(/VAZIO = '([^']+)'/.exec(fs.readFileSync(aqui('../../js/ferramentas-tela.js'), 'utf8'))[1], 'base64'));
+const nulo = sai + '/null.png'; fs.writeFileSync(nulo, Buffer.from(/VAZIO = '([^']+)'/.exec(fs.readFileSync(aqui('../../js/agente-ferramentas.js'), 'utf8'))[1], 'base64'));
 const X = Fer.criar({ host: P.host, jsx, estado: () => E, elo: (_, d) => m.X.ligar(d.seq, d.filhos, d.pai), disco: { ler: () => guarda, gravar: (t) => { guarda = t; }, imagem: () => nulo } });
 const escolher = (ids) => P.js(`var I=${JSON.stringify(ids)},s=app.project.activeSequence,l=s.getSelection(),t,i,j;for(i=0;l&&i<l.length;i++)l[i].setSelected(false,false);for(t=0;t<s.videoTracks.numTracks;t++)for(i=0;i<s.videoTracks[t].clips.numItems;i++)for(j=0;j<I.length;j++)if(String(s.videoTracks[t].clips[i].nodeId)===I[j])s.videoTracks[t].clips[i].setSelected(true,true);return 1;`);
 const agulha = (seg) => P.js(`var z=new Time();z.seconds=${seg};app.project.activeSequence.setPlayerPosition(z.ticks);return 1;`);
@@ -39,8 +39,9 @@ try {
   await X.ancora(0, 1);
   confere('âncora: foi para o canto', JSON.stringify((await ler(a)).anc) === '[0,1]');
   let d = muda(um, await foto('ancora-depois', 1.5)); confere('âncora: a imagem não saiu do lugar', d < 60, `${d} pontos`);
-  console.log('      histórico', h, '→', await hist());
-  await X.voltarAncora(); confere('âncora: voltou', JSON.stringify((await ler(a)).anc) === '[0.5,0.5]' && JSON.stringify((await ler(b)).pos) === '[0.5,0.5]');
+  confere('âncora: um Ctrl+Z só', await hist() === h + 1, `${h} → ${await hist()}`);
+  await P.host('parDesfazer'); await dormir(300); confere('âncora: o Ctrl+Z volta tudo', JSON.stringify((await ler(a)).anc) === '[0.5,0.5]' && JSON.stringify((await ler(b)).pos) === '[0.5,0.5]');
+  d = muda(um, await foto('ancora-volta', 1.5)); confere('âncora: e a imagem segue igual', d < 60, `${d} pontos`);
 
   // Null: os dois seguem, e mover o null move os dois.
   await animar(a, { 0: [[null, [0.35, 0.5]]] }); await agulha(1); await escolher([a, b]); h = await hist();

@@ -8,7 +8,6 @@
   const PAINEIS = [
     // Só no Mac: no Windows quem liga e solta é a linha Parent das Curvas (pedido do dono, 30/12/2026).
     ...(MAC ? [{ id: 'com.threshold.modspremiere.vinculos', nome: 'Parenting', resumo: 'Um clipe segue o movimento de outro', icone: 'elo', grupo: 'edicao' }] : []),
-    { id: 'com.threshold.modspremiere.ferramentas', nome: 'Ferramentas', resumo: 'Âncora em 9 pontos, null de controle e pausa das camadas de ajuste', icone: 'ferramentas', grupo: 'edicao' },
   ];
   const RAIZ = 'HKCU\\Software\\ThresholdMods';
   const WINDHAWK = 'HKLM\\SOFTWARE\\Windhawk\\Engine\\Mods';

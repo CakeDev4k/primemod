@@ -132,9 +132,3 @@ button.menor, button.texto { display: inline-flex; align-items: center; justify-
 .capa + .capa { margin-top: 10px; }
 .capa > b, .capa > small { display: block; }
 .capa > .aviso, .capa > .menor { margin-top: 10px; }
-/* Ferramentas */
-#pontos { display: grid; grid-template-columns: repeat(3, 24px); gap: 3px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 8px; }
-#pontos button { display: grid; place-items: center; height: 24px; border-radius: 5px; }
-#pontos button::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--muted); }
-#pontos button:hover:not(:disabled) { background: rgba(255, 255, 255, .09); }
-#pontos button:hover:not(:disabled)::before { background: var(--accent-hover); }

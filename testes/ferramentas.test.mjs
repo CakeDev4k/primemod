@@ -27,8 +27,12 @@ function cena() {
   Object.assign(s, { videoTracks: faixas, getSelection: () => S.sel.slice(), getSettings: () => ({ videoPixelAspectRatio: '1:1' }) });
   Object.assign(P.app.project, { path: 'C:\\p\\a.prproj', rootItem: { children: itens }, importFiles: ([f]) => { S.importou = (S.importou || 0) + 1; itens.push({ name: 'null.png', type: 1, getMediaPath: () => '\\\\?\\' + f }); return true; } });
   P.qe.project.getActiveSequence = () => ({ addTracks: (n) => { while (n--) faixas.push(faixa(faixas.length)); }, getVideoTrackAt: (v) => ({ numItems: faixas[v].clips.length, getItemAt: (i) => ({ type: 'Clip', start: faixas[v].clips[i].start, scaleToFrameSize: false }) }) });
-  const $ = {};
-  for (const f of ['../jsx/host.jsx', '../jsx/ferramentas.jsx']) new Function('$', 'app', 'qe', 'Time', 'File', 'ExternalObject', texto(f))($, P.app, P.qe, F.Time, class { constructor() { this.exists = false; } }, class {});
+  const $ = { thresholdMotor: 'C:\\motor.dll' };
+  // O motor de mentira: guarda como estava ao começar, e o Ctrl+Z volta para lá. Com ele segurando, tirar um keyframe não tira na hora.
+  const M = S.motor = { leva: 1, pedidos: [] }, props = () => faixas.flatMap((f) => [...f.clips]).flatMap((c) => c.components.find((y) => y.matchName === 'AE.ADBE Motion').properties);
+  class Motor { thAlcas(p) { M.pedidos.push(p); if (p === 'juntar') { M.antes = props().map((y) => [y, y.v, (y.k || []).map((k) => ({ ...k }))]); for (const y of props()) y.removeKey = () => { M.tirou = (M.tirou || 0) + 1; }; } return p === 'levar' ? '3' : p === 'pronto' ? String(M.leva) : '{}'; } }
+  P.qe.project.undo = () => { M.desfez = (M.desfez || 0) + 1; for (const [y, v, k] of M.antes) { y.v = v; if (y.k) y.k.splice(0, y.k.length, ...k); } };
+  for (const f of ['../jsx/host.jsx', '../jsx/ferramentas.jsx']) new Function('$', 'app', 'qe', 'Time', 'File', 'ExternalObject', texto(f))($, P.app, P.qe, F.Time, class { constructor() { this.exists = false; } }, Motor);
   const chama = (o) => async (n, d) => { const r = JSON.parse($[o][n](JSON.parse(JSON.stringify(d || {})))); if (!r.ok) throw new Error(r.erro); return r; };
   let guardado = {}; const estado = { pronto: true, seq: 'seq-1', linhas: [] }, pedidos = [];
   const o = { host: chama('thresholdMods'), jsx: chama('thresholdFerramentas'), estado: () => estado, elo: async (c, d) => { pedidos.push([c, d]); if (S.recusa) throw new Error(S.recusa); return {}; },
@@ -43,35 +47,33 @@ function tela(c, q, u, v, w = 400, h = 200) {
 }
 const cantos = [[0, 0], [1, 0], [0, 1], [1, 1]], perto = (a, b, tol = 1e-6) => a.forEach((p, i) => p.forEach((n, k) => assert.ok(Math.abs(n - b[i][k]) < tol, `${a} x ${b}`)));
 
-test('âncora: a imagem não sai do lugar em nenhum dos 9 pontos, com giro e escala separada, e volta', async () => {
+test('âncora: a imagem não sai do lugar em nenhum dos 9 pontos, com giro e escala separada, num Ctrl+Z só', async () => {
   const x = cena(), c = x.novo('a', 0, 0, 90, { pos: new Prop('Position', [0.3, 0.7]), esc: new Prop('Scale', 150), rot: new Prop('Rotation', 33) });
   mov(c)[2].v = 60; mov(c)[3].v = false; x.S.sel = [c];
   const antes = cantos.map(([u, v]) => tela(c, 30, u, v));
   for (const fy of [0, 0.5, 1]) for (const fx of [0, 0.5, 1]) { await x.X.ancora(fx, fy); assert.deepEqual(mov(c)[5].getValue(), [fx, fy]); perto(cantos.map(([u, v]) => tela(c, 30, u, v)), antes); }
-  await x.X.ancora(0, 0); await x.X.voltarAncora();
-  assert.deepEqual(mov(c)[5].getValue(), [1, 1]);
-  await assert.rejects(x.X.voltarAncora(), /Nada para voltar/);
+  assert.equal(x.S.motor.pedidos.length, 27); assert.deepEqual(x.S.motor.pedidos.slice(0, 3), ['juntar', 'levar', 'pronto']); assert.equal(c.name, 'a');  // um Ctrl+Z por clique
 });
 
 test('âncora: posição animada anda inteira; com giro animado vale o quadro da agulha', async () => {
   const x = cena(), c = x.novo('a', 0, 0, 90, { pos: new Prop('Position', [0, 0], [[0, [0.2, 0.5]], [60, [0.8, 0.4]]]) }), d = x.novo('b', 1, 0, 90, { rot: new Prop('Rotation', 0, [[0, 0], [60, 90]]) });
   const todos = [0, 13, 30, 60].map((q) => cantos.map(([u, v]) => tela(c, q, u, v))), um = cantos.map(([u, v]) => tela(d, 30, u, v));
   x.S.sel = [c, d];
-  assert.match(await x.X.ancora(0, 1), /2 clipes.*partem do ponto novo/);
+  await x.X.ancora(0, 1); assert.equal(x.S.motor.pedidos.length, 3); assert.equal(x.S.motor.tirou, 2);  // sem tirar antes, o Ctrl+Z perde o primeiro keyframe
   [0, 13, 30, 60].forEach((q, i) => perto(cantos.map(([u, v]) => tela(c, q, u, v)), todos[i]));
   perto(cantos.map(([u, v]) => tela(d, 30, u, v)), um);
 });
 
-test('âncora: se o Premiere mexer na animação, tudo volta; e não desfaz o que a pessoa mudou depois', async () => {
+test('âncora: se o Premiere mexer na animação ou não aceitar, avisa e desfaz', async () => {
   const x = cena(), a = x.novo('a', 0, 0, 90), c = x.novo('c', 1, 0, 90, { pos: new Prop('Position', [0, 0], [[0, [0.2, 0.5]], [60, [0.8, 0.4]]]) }), p = mov(c)[0], era = p.setValueAtKey;
   let n = 0;
   p.setValueAtKey = function (t, v, ve) { era.call(this, t, n++ < 1 ? [v[0] + 0.01, v[1]] : v, ve); };
   x.S.sel = [a, c];
-  await assert.rejects(x.X.ancora(0, 0), /mudou a animação/);
+  await assert.rejects(x.X.ancora(0, 0), /mudou a animação/); assert.equal(x.S.motor.desfez, 1);
   for (const k of [a, c]) assert.deepEqual(mov(k)[5].getValue(), [0.5, 0.5]);
   assert.deepEqual(p.k.map((k) => k.v), [[0.2, 0.5], [0.8, 0.4]]); assert.deepEqual(mov(a)[0].getValue(), [0.5, 0.5]);
-  x.S.sel = [a]; await x.X.ancora(0, 0); mov(a)[0].setValue([0.1, 0.1]);
-  await assert.rejects(x.X.voltarAncora(), /mudado depois/); assert.deepEqual(mov(a)[0].getValue(), [0.1, 0.1]);
+  // Nada entrou no histórico: desfazer apagaria outra coisa.
+  x.S.motor.leva = 0; x.S.sel = [a]; await assert.rejects(x.X.ancora(0, 0), /não aceitou/); assert.equal(x.S.motor.desfez, 1); assert.equal(a.name, 'a');
 });
 
 test('âncora: recusa pai de alguém, âncora animada e seleção vazia', async () => {
@@ -108,10 +110,10 @@ test('null: se o Parenting recusar, não sobra nada; e avisa antes quando não d
 test('camadas: pausa só as ligadas com efeito, e religa só as que pausou', async () => {
   const x = cena(), a = x.novo('Ajuste', 1, 0, 50, {}, { ajuste: 1, efeitos: 2 }), ja = x.novo('Ajuste', 1, 60, 50, {}, { ajuste: 1, efeitos: 1 }), nua = x.novo('Ajuste', 2, 0, 50, {}, { ajuste: 1 }), comum = x.novo('v', 0, 0, 90, {}, { efeitos: 3 });
   ja.disabled = true;
-  assert.match(await x.X.pausar(), /1 camada pausada.*exportar/);
+  assert.match(await x.X.pausar(), /^1 camada de ajuste pausada$/);
   assert.deepEqual([a, ja, nua, comum].map((c) => c.disabled), [true, true, false, false]);
   assert.deepEqual(await x.X.verCamadas(), { pausadas: 1 });
-  assert.match(await x.X.religar(), /1 camada religada/);
+  assert.match(await x.X.religar(), /1 camada de ajuste religada/);
   assert.deepEqual([a, ja].map((c) => c.disabled), [false, true]); assert.deepEqual(x.guardado(), {});
   await assert.rejects(x.X.religar(), /Nenhuma/);
 });
@@ -121,7 +123,7 @@ test('camadas: com uma escolhida, só ela; pausar de novo soma; reabrir com outr
   x.S.sel = [b]; await x.X.pausar(); assert.deepEqual([a.disabled, b.disabled], [false, true]);
   x.S.sel = []; await x.X.pausar(); assert.equal((await x.X.verCamadas()).pausadas, 2);
   [a.nodeId, b.nodeId] = [b.nodeId, 'outro'];
-  assert.match(await x.X.religar(), /2 camadas religadas/); assert.deepEqual([a.disabled, b.disabled], [false, false]);
+  assert.match(await x.X.religar(), /2 camadas de ajuste religadas/); assert.deepEqual([a.disabled, b.disabled], [false, false]);
 });
 
 test('camada apagada é avisada, e na dúvida não religa outra', () => {
@@ -132,7 +134,7 @@ test('camada apagada é avisada, e na dúvida não religa outra', () => {
 
 test('o .jsx é ASCII, e a imagem do null é um PNG todo transparente', () => {
   assert.doesNotMatch(texto('../jsx/ferramentas.jsx'), /[^\x00-\x7f]/);
-  const b = Buffer.from(/VAZIO = '([^']+)'/.exec(texto('../js/ferramentas-tela.js'))[1], 'base64'), i = b.indexOf('IDAT');
+  const b = Buffer.from(/VAZIO = '([^']+)'/.exec(texto('../js/agente-ferramentas.js'))[1], 'base64'), i = b.indexOf('IDAT');
   assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [100, 100]);
   assert.ok(zlib.inflateSync(b.subarray(i + 4, i + 4 + b.readUInt32BE(i - 4))).every((v) => v === 0));
 });

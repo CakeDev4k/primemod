@@ -1,14 +1,12 @@
-// O que as três ferramentas fazem, sem tela. o = { host, jsx, elo(cmd, dados), estado(), disco }
-//   host: funções de jsx/host.jsx; jsx: de jsx/ferramentas.jsx; elo: pedidos ao agente do Parenting;
-//   estado: o último que o agente contou; disco: { ler(), gravar(objeto), imagem(caminho do projeto) }.
+// Âncora, null de controle e pausa das camadas de ajuste, sem tela. o = { host, jsx, elo(cmd, dados), estado(), disco }
+//   host: funções de jsx/host.jsx; jsx: de jsx/ferramentas.jsx; elo: pedidos ao Parenting (seguidor.js);
+//   estado: o dele agora; disco: { ler(), gravar(objeto), imagem(caminho do projeto) }.
 'use strict';
 (function (raiz) {
   const C = raiz.Contas || require('./ferramentas-contas.js'), P = raiz.Parenting || require('./parenting.js');
   const q = (n, um, mais) => n + ' ' + (n === 1 ? um : mais);
 
   function criar({ host, jsx, elo, estado, disco }) {
-    let feitas = null; // a última troca de âncora: { seq, l }
-
     async function escolhidos(max, falta) {
       const r = await host('parSelecao');
       if (!r.clipes.length) throw new Error(falta);
@@ -24,28 +22,17 @@
       if ((await host('parMarcados', { seq, pais: [] })).filhos.length) throw new Error('Há clipes vinculados aqui, e o Parenting ainda não respondeu. Tente de novo');
     }
     async function ancora(fx, fy) {
-      const s = await escolhidos(50, 'Selecione na timeline os clipes que vão mudar'), vai = [], l = [];
+      const s = await escolhidos(50, 'Selecione na timeline os clipes que vão mudar'), itens = [];
       await semFilhos(s.seq, s.clipes);
       // Tudo é lido e conferido antes de mudar o primeiro.
       for (const k of s.clipes) {
         const c = (await host('parClipe', { seq: s.seq, id: k.id, filho: true })).clipe;
         if (!c) throw new Error('"' + k.nome + '" sumiu');
         if (c.pixel && !/^1(\.0+)?(:1)?$/.test(c.pixel.replace(/\s/g, ''))) throw new Error('A sequência não tem pixel quadrado');
-        const [w, h] = P.quadro(c), a = await jsx('ancLer', { seq: s.seq, id: k.id });
-        vai.push({ id: k.id, gira: a.gira, ...C.ancora(a, w, h, fx, fy) });
+        const [w, h] = P.quadro(c);
+        itens.push({ id: k.id, ...C.ancora(await jsx('ancLer', { seq: s.seq, id: k.id }), w, h, fx, fy) });
       }
-      try { for (const v of vai) l.push((await jsx('ancPor', { seq: s.seq, id: v.id, anc: v.anc, d: v.d })).volta); }
-      catch (e) { for (const v of l.reverse()) await jsx('ancVolta', { seq: s.seq, v }).catch(() => {}); throw e; }
-      feitas = { seq: s.seq, l };
-      return 'Âncora mudada em ' + q(l.length, 'clipe', 'clipes') + (vai.some((v) => v.gira) ? '. Escala ou giro animado agora partem do ponto novo' : '');
-    }
-    async function voltarAncora() {
-      if (!feitas) throw new Error('Nada para voltar');
-      const f = feitas, erros = [];
-      feitas = null;
-      for (const v of f.l) try { await jsx('ancVolta', { seq: f.seq, v }); } catch (e) { erros.push(e.message); }
-      if (erros.length) throw new Error(erros[0] + (erros.length > 1 ? ' (e mais ' + (erros.length - 1) + ')' : ''));
-      return 'A âncora voltou ao lugar de antes';
+      if ((await jsx('ancPor', { seq: s.seq, itens })).torto) { await host('parDesfazer'); throw new Error('O Premiere mudou a animação do clipe no caminho. Desfiz a mudança'); }
     }
 
     async function criarNull() {
@@ -77,16 +64,16 @@
       t[k] = antes.concat(vai).map(({ id, nome, v, ini, inp }) => ({ id, nome, v, ini, inp }));
       disco.gravar(t);
       await jsx('desligar', { seq: c.seq, ids: vai.map((x) => x.id), fora: true });
-      return q(vai.length, 'camada pausada', 'camadas pausadas') + '. Religue antes de exportar';
+      return q(vai.length, 'camada de ajuste pausada', 'camadas de ajuste pausadas');
     }
     async function religar() {
       const c = await jsx('camadas'), t = disco.ler(), k = chave(c), m = C.minhas(t[k] || [], c.l), vai = m.achadas.filter((x) => x.fora);
       if (!vai.length && !m.sumidas.length) throw new Error('Nenhuma camada pausada por aqui');
       if (vai.length) await jsx('desligar', { seq: c.seq, ids: vai.map((x) => x.id), fora: false });
       delete t[k]; disco.gravar(t);
-      return q(vai.length, 'camada religada', 'camadas religadas') + (m.sumidas.length ? '. ' + q(m.sumidas.length, 'não foi achada: confira', 'não foram achadas: confira') + ' na timeline' : '');
+      return q(vai.length, 'camada de ajuste religada', 'camadas de ajuste religadas') + (m.sumidas.length ? '. ' + q(m.sumidas.length, 'não foi achada: confira', 'não foram achadas: confira') + ' na timeline' : '');
     }
-    return { ancora, voltarAncora, temVolta: () => !!feitas, criarNull, verCamadas, pausar, religar };
+    return { ancora, criarNull, verCamadas, pausar, religar };
   }
   const api = { criar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

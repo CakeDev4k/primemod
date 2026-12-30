@@ -1,5 +1,5 @@
-// As tres ferramentas do painel Ferramentas. ES3 e so ASCII. Conta nenhuma aqui: quem decide e js/ferramentas-contas.js.
-// Mudar propriedade ou desligar clipe por script nao entra no Ctrl+Z (medido no 27.0.1): cada funcao devolve como era.
+// Ancora, null de controle e pausa das camadas de ajuste. ES3 e so ASCII. Conta nenhuma aqui: quem decide e js/ferramentas-contas.js.
+// Desligar clipe por script nao entra no Ctrl+Z (medido no 27.0.1): a pausa tem o Religar dela.
 $.thresholdFerramentas = (function () {
   var MOV = "AE.ADBE Motion", FIXOS = { "AE.ADBE Motion": 1, "AE.ADBE Opacity": 1, "AE.ADBE Time Remapping": 1 };
   function txt(v) { return '"' + String(v).replace(/[\\"\x00-\x1f\u007f-\uffff]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); }) + '"'; }
@@ -50,8 +50,7 @@ $.thresholdFerramentas = (function () {
     var s = seq(q.seq), c = achar(s, q.id).c, p = movimento(c), t = agora(s, c), mexe = animado(p[0]) || animado(p[1]) || animado(p[2]) || animado(p[4]);
     if (animado(p[5])) throw new Error("\"" + c.name + "\" tem a \u00e2ncora animada");
     if (mexe && (num(c.getSpeed()) !== 1 || c.isSpeedReversed())) throw new Error("\"" + c.name + "\" tem anima\u00e7\u00e3o e velocidade alterada");
-    return { W: num(s.frameSizeHorizontal), H: num(s.frameSizeVertical), ex: em(p[p[3].getValue() ? 1 : 2], t) / 100, ey: em(p[1], t) / 100, r: em(p[4], t), anc: par(p[5].getValue()),
-      gira: animado(p[1]) || animado(p[2]) || animado(p[4]) };
+    return { W: num(s.frameSizeHorizontal), H: num(s.frameSizeVertical), ex: em(p[p[3].getValue() ? 1 : 2], t) / 100, ey: em(p[1], t) / 100, r: em(p[4], t), anc: par(p[5].getValue()) };
   }
   function posicoes(p) {
     if (!animado(p)) return { v: par(p.getValue()) };
@@ -65,7 +64,9 @@ $.thresholdFerramentas = (function () {
   function gravar(p, era) {
     var i;
     if (era.v) { p.setValue(era.v, true); return; }
-    for (i = 0; i < era.k.length; i++) p.setValueAtKey(tempo(era.k[i][0]), era.k[i][1], i === era.k.length - 1);
+    // Tirar antes, na mesma acao: trocar o valor de um keyframe que existe faz o Ctrl+Z perder o primeiro (medido no 27.0.1).
+    // Com o motor segurando, ele ainda esta la quando o valor novo e pedido, e a copia leva a curva junto.
+    for (i = 0; i < era.k.length; i++) { p.removeKey(tempo(era.k[i][0]), false); p.setValueAtKey(tempo(era.k[i][0]), era.k[i][1], i === era.k.length - 1); }
   }
   function somada(era, d) {
     function s(v) { return [v[0] + d[0], v[1] + d[1]]; }
@@ -84,18 +85,35 @@ $.thresholdFerramentas = (function () {
     for (i = 0; i < x.m.length; i++) if (longe(x.m[i], y.m[i])) return true;
     return false;
   }
-  // anc: ancora nova; d: quanto somar na Posicao. Se o Premiere mudar a curva no caminho, volta tudo.
+  // itens: [{ id, anc: ancora nova, d: quanto somar na Posicao }]. Pelo motor (nativo/src/alcas.rs), tudo vira um Ctrl+Z so:
+  // as gravacoes ficam seguras e entram no lugar de uma troca de nome, que volta ao que era.
+  // torto: o Premiere mudou a curva no caminho, e quem chamou precisa desfazer.
   function ancPor(q) {
-    var c = achar(seq(q.seq), q.id).c, p = movimento(c), era = posicoes(p[0]), anc = par(p[5].getValue()), quer = somada(era, q.d), erro = null;
-    try { p[5].setValue(q.anc, false); gravar(p[0], quer); if (longe(par(p[5].getValue()), q.anc) || difere(posicoes(p[0]), quer)) erro = new Error("O Premiere mudou a anima\u00e7\u00e3o de \"" + c.name + "\". Deixei como estava"); } catch (e) { erro = e; }
-    if (erro) { p[5].setValue(anc, false); gravar(p[0], era); throw erro; }
-    return { volta: { id: q.id, anc: anc, pos: era, ficouAnc: q.anc, ficou: quer } };
+    var s = seq(q.seq), l = [], i, x, c, p, al, nome, guardou = 0, levou = 0, erro = null, torto = false;
+    if (!$.thresholdMotor) throw new Error("O motor dos mods n\u00e3o respondeu. Reabra o Premiere");
+    al = new ExternalObject("lib:" + $.thresholdMotor);
+    for (i = 0; i < q.itens.length; i++) { x = q.itens[i]; c = achar(s, x.id).c; p = movimento(c); l.push({ c: c, p: p, anc: x.anc, quer: somada(posicoes(p[0]), x.d) }); }
+    c = l[0].c; nome = String(c.name);
+    try {
+      if (al.thAlcas("juntar").indexOf("\"erro\"") > 0) throw new Error("O motor dos mods n\u00e3o ligou nesta vers\u00e3o do Premiere");
+      for (i = 0; i < l.length; i++) { l[i].p[5].setValue(l[i].anc, true); gravar(l[i].p[0], l[i].quer); }
+      guardou = Number(al.thAlcas("levar"));
+      if (guardou > 0) c.name = nome + " ";
+    } catch (e) { erro = e; }
+    levou = Number(al.thAlcas("pronto"));
+    if (String(c.name) !== nome) c.name = nome;
+    if (erro) throw erro;
+    if (!levou) throw new Error("O Premiere n\u00e3o aceitou a mudan\u00e7a. Nada mudou");
+    for (i = 0; i < l.length; i++) if (longe(par(l[i].p[5].getValue()), l[i].anc) || difere(posicoes(l[i].p[0]), l[i].quer)) torto = true;
+    return { torto: torto };
   }
-  function ancVolta(q) {
-    var c = achar(seq(q.seq), q.v.id).c, p = movimento(c);
-    if (animado(p[5]) || longe(par(p[5].getValue()), q.v.ficouAnc) || difere(posicoes(p[0]), q.v.ficou)) throw new Error("\"" + c.name + "\" foi mudado depois. N\u00e3o mexi");
-    p[5].setValue(q.v.anc, false); gravar(p[0], q.v.pos);
+  // O nome do Movimento muda com o idioma: a grade de ancora procura por ele no Effect Controls.
+  function nomeMovimento() {
+    var l = app.project && app.project.activeSequence && app.project.activeSequence.getSelection(), i, j, k;
+    for (i = 0; l && i < l.length && i < 20; i++) for (k = l[i].components, j = 0; k && j < k.numItems; j++) if (String(k[j].matchName) === MOV) return { nome: String(k[j].displayName) };
+    return { nome: "" };
   }
+  function avisar(q) { app.setSDKEventMessage(String(q.texto), "warning"); }
 
   // ------------------------------------------------------------ null
   function projeto() { return { caminho: String(app.project.path || "") }; }
@@ -167,5 +185,5 @@ $.thresholdFerramentas = (function () {
     for (i = 0; i < q.ids.length; i++) { c = achar(s, q.ids[i]).c; if (!!c.disabled !== !!q.fora) c.disabled = !!q.fora; if (!!c.disabled === !!q.fora) n++; }
     return { n: n };
   }
-  return { ancLer: publica(ancLer), ancPor: publica(ancPor), ancVolta: publica(ancVolta), projeto: publica(projeto), nullPor: publica(nullPor), nullTira: publica(nullTira), selecionar: publica(selecionar), camadas: publica(camadas), desligar: publica(desligar) };
+  return { ancLer: publica(ancLer), ancPor: publica(ancPor), nomeMovimento: publica(nomeMovimento), avisar: publica(avisar), projeto: publica(projeto), nullPor: publica(nullPor), nullTira: publica(nullTira), selecionar: publica(selecionar), camadas: publica(camadas), desligar: publica(desligar) };
 })();

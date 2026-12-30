@@ -69,12 +69,12 @@ test('o pacote do Mac leva tudo que as páginas abrem, e nada do Windows', () =>
   const s = spawnSync('pwsh', ['-NoProfile', '-File', path.join(raiz, 'montar-mac.ps1'), '-Saida', path.join(tmp, 'sai')], { encoding: 'utf8' });
   assert.equal(s.status, 0, s.stdout + s.stderr);
   const p = path.join(tmp, 'sai', 'com.threshold.modspremiere'), tem = fs.readdirSync(p, { recursive: true }).map((f) => f.replace(/\\/g, '/'));
-  for (const h of ['index.html', 'agente.html', 'vinculos.html', 'ferramentas.html']) for (const f of scripts(h)) if (!f.startsWith('bin/')) assert.ok(tem.includes(f), h + ' pede ' + f);
+  for (const h of ['index.html', 'agente.html', 'vinculos.html']) for (const f of scripts(h)) if (!f.startsWith('bin/')) assert.ok(tem.includes(f), h + ' pede ' + f);
   assert.ok(tem.includes('gravador.ccx'));
   // O painel Parenting existe só no pacote do Mac.
   const ids = (x) => [...x.matchAll(/<Extension Id="com\.threshold\.modspremiere\.(\w+)"/g)].map((k) => k[1]).sort(), la = fs.readFileSync(path.join(p, 'CSXS/manifest.xml'), 'utf8');
-  assert.deepEqual(ids(texto('CSXS/manifest.xml')), ['agente', 'agente', 'ferramentas', 'ferramentas', 'panel', 'panel']);
-  assert.deepEqual(ids(la), ['agente', 'agente', 'ferramentas', 'ferramentas', 'panel', 'panel', 'vinculos', 'vinculos']);
+  assert.deepEqual(ids(texto('CSXS/manifest.xml')), ['agente', 'agente', 'panel', 'panel']);
+  assert.deepEqual(ids(la), ['agente', 'agente', 'panel', 'panel', 'vinculos', 'vinculos']);
   assert.match(la, /vinculos\.html[\s\S]*PrimeMod: Parenting/);
   assert.deepEqual(tem.filter((f) => /\.(dll|exe|ps1|cmd|bat|sha256)$/.test(f)), []);
   assert.ok(!fs.readFileSync(path.join(tmp, 'sai', 'PrimeMod-Parenting-mac.zip')).includes('modspremiere\\'));

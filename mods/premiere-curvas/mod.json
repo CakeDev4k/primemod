@@ -2,7 +2,7 @@
   "nome": "Curvas",
   "resumo": "Gráfico dentro do Effect Controls",
   "autor": "Threshold Editor",
-  "versao": "0.1.1",
+  "versao": "0.2.0",
   "icone": "curva",
   "grupo": "edicao",
   "ordem": 20,
@@ -12,6 +12,7 @@
     { "tipo": "cor", "chave": "destaque", "nome": "Destaque", "padrao": "", "opcional": true, "dica": "Agulha, seleção e botão do gráfico. No automático, segue o Tema" },
     { "tipo": "liga", "chave": "inteiro", "nome": "Ocupar o painel inteiro", "padrao": "false", "dica": "O gráfico cobre também a lista de efeitos. O botão de curva abre e fecha" },
     { "tipo": "escolha", "chave": "botao", "nome": "Lugar do botão", "padrao": "baixo", "valores": [["baixo", "Embaixo"], ["cima", "Em cima"]], "dica": "O botão de curva que abre e fecha o gráfico. F1 faz o mesmo" },
-    { "tipo": "liga", "chave": "travar", "nome": "Travar o Transform do Parent", "padrao": "true", "dica": "Marca o efeito e não deixa mexer nele enquanto o clipe segue um pai. O botão Soltar destrava" }
+    { "tipo": "liga", "chave": "travar", "nome": "Travar o Transform do Parent", "padrao": "true", "dica": "Marca o efeito e não deixa mexer nele enquanto o clipe segue um pai. O botão Soltar destrava" },
+    { "tipo": "liga", "chave": "ancora", "nome": "Grade de âncora", "padrao": "true", "dica": "Um botão de nove pontos na linha Anchor Point do Motion. A imagem não sai do lugar no quadro da agulha" }
   ]
 }

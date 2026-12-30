@@ -9,6 +9,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 | Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada |
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
+| Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar) |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
 | Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
 | Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | só 2027; provado no 27.0.1 (ligar, cortes, precisão, camada de ajuste, Ctrl+Z) |
@@ -108,7 +109,7 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
 `build.ps1` (PowerShell 7, Rust e o compilador que vem com o Windhawk; só para quem desenvolve) monta `bin`, que fica fora
 do git. `-So <id>` monta um mod só; `-Saida <pasta>` monta sem tocar em `bin`. Depois, `testar.ps1` roda todos os testes que não
 precisam do Premiere, em cerca de um minuto, e em `nativo`, `cargo test --release --offline`. Prévia no navegador: sirva esta
-pasta e abra `testes/previa-index.html` ou `previa-vinculos.html` (ou `previa-ferramentas.html`).
+pasta e abra `testes/previa-index.html` ou `previa-vinculos.html`.
 
 Cada mod é uma pasta em `mods`, com código, descrição, opções, versões aceitas, scripts e testes. `catalogo.mjs` confere os
 `mod.json` e gera o que o painel e o motor leem. **Para criar um mod: `mods/LEIA.md`.** O Tema e a Timeline leve também instalam
@@ -145,19 +146,23 @@ A sequência é copiada (`clone`) e só a origem do clipe é trocada: corte, efe
 mudar tudo volta. Áudio ligado vai junto, clipes escolhidos do mesmo nest dividem a cópia, e os nests de dentro também são
 copiados (opção "Duplicar os nests de dentro"). Testes: `duplicar-nest.test.mjs` e `testes/bancada/duplicar-nest.mjs`.
 
-## Painel Ferramentas (30/12)
+## Âncora, null e pausa dentro do Premiere (30/12)
 
-`ferramentas.html`, só script: `js/ferramentas.js` decide, `js/ferramentas-contas.js` faz as contas e `jsx/ferramentas.jsx` mexe no Premiere.
+Já foram um painel, que saiu a pedido do dono. Agora moram onde a pessoa já está. Só no Windows, porque quem desenha são os mods.
 
-- Ponto de âncora: nove posições, até 50 clipes. A Posição compensa, e a imagem fica onde estava no quadro da agulha; com escala ou
-  giro animado, só nesse quadro. Se o Premiere mudar a curva da Posição, tudo volta. Recusa âncora animada e clipe que é pai de outro.
-- Null de controle: `PrimeMod/null.png`, transparente, ao lado do projeto. Entra numa faixa livre acima dos escolhidos e vira o pai
-  deles pelo Parenting, então pede Premiere 2027 e o gravador. O projeto precisa estar salvo.
-- Camadas de ajuste: desliga as escolhidas (ou todas) que têm efeito e religa só as que desligou. A lista fica em `pausas.json`, em
-  `ThresholdMods`. O Premiere não deixa o script desligar um efeito sozinho: efeito posto direto no clipe não é pausado.
-- Âncora e pausa **não entram no Ctrl+Z** do Premiere: o painel tem Voltar (só a última troca, com o painel aberto) e Religar.
+- **Ponto de âncora** (mod Curvas, opção "Grade de âncora"): botão na linha Anchor Point do Motion, no Effect Controls. Nove posições, um
+  clipe por vez: com vários escolhidos, o Premiere esvazia o Effect Controls. A Posição compensa, e a imagem fica onde estava no quadro da agulha; com escala ou giro animado, só nesse quadro. Vira um
+  Ctrl+Z só, pelo mesmo caminho das alças (`nativo/src/alcas.rs`). Recusa âncora animada e clipe que é pai de outro.
+- **Null de controle**: botão direito nos clipes escolhidos (mod Null e camadas de ajuste) ou "Novo null de controle" na lista Parent do gráfico.
+  `PrimeMod/null.png`, transparente, fica ao lado do projeto. Entra numa faixa livre acima e vira o pai deles pelo Parenting, então pede
+  Premiere 2027, o gravador e o projeto salvo.
+- **Pausar camadas de ajuste**: no mesmo botão direito. Desliga as escolhidas (ou todas) que têm efeito; "Religar (n)" só aparece quando
+  há pausadas, e religa só as que ele desligou (`pausas.json`, em `ThresholdMods`). **Não entra no Ctrl+Z** do Premiere. Efeito
+  posto direto no clipe não é pausado: o script não consegue desligar um efeito sozinho.
+- Abriu a exportação com camada pausada: aviso com o botão Religar. A tela é reconhecida porque a timeline e os monitores somem.
 
-Provado no 27.0.1 com `testes/bancada/ferramentas.mjs`, e com os botões do painel real. Prévia no navegador: `testes/previa-ferramentas.html`.
+`js/agente-ferramentas.js` atende os pedidos, `js/ferramentas.js` decide, `js/ferramentas-contas.js` faz as contas e `jsx/ferramentas.jsx` mexe no
+Premiere. Recados e avisos usam o aviso do Curvas; com ele desligado, vão para o painel Events. Prova: `testes/bancada/ferramentas.mjs`.
 
 ## Aviso ao apagar clipe vinculado (30/12)
 

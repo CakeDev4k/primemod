@@ -76,6 +76,6 @@ em `texto`. Dois mods não podem usar o mesmo nome de pedido. Em `A`:
 | `opcoes()` | As opções do mod, já com os padrões |
 | `escrever(nome, texto)` | Resposta para a DLL, em `%LOCALAPPDATA%\ThresholdMods` |
 | `pid()`, `espera(ms)` | Número do Premiere; esperar |
-| `host`, `parenting` | As funções de `jsx/host.jsx` e do Parent. São da base e podem mudar |
+| `host`, `parenting`, `ferramentas` | As funções de `jsx/host.jsx`, do Parent, e o null e a pausa das camadas de ajuste. São da base e podem mudar |
 
 O `.jsx` é ES3 e só ASCII, e todas as extensões dividem o mesmo `$`: use um nome de objeto só seu.

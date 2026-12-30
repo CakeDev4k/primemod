@@ -83,9 +83,11 @@
 
     // Um clipe vinculado saiu da timeline (apagado, recortado, aninhado). O Premiere não avisa antes: conto logo depois.
     const nomes = (l) => { const n = [...new Set(l)].map((x) => '"' + x + '"'); return n.length < 3 ? n.join(' e ') : n[0] + ', ' + n[1] + ' e mais ' + (n.length - 2); };
+    // botao: 0 nenhum, 1 Desfazer, 2 Religar.
+    const recado = (botao, titulo, detalhe) => { perda = null; return ['X', ++avisos, botao, titulo, detalhe].map((t) => String(t).replace(/[\t\r\n]/g, ' ')).join('\t'); };
     function alertar(volta, titulo, detalhe) {
-      const limpo = (t) => t.replace(/[\t\r\n]/g, ' ');
-      if (alerta) alerta(['X', ++avisos, volta ? 1 : 0, limpo(titulo), limpo(detalhe)].join('\t'));
+      const l = recado(volta ? 1 : 0, titulo, detalhe);
+      if (alerta) alerta(l);
       return avisos;
     }
     function calar() { if (perda) { perda = null; if (alerta) alerta('X\t0'); } }
@@ -310,7 +312,7 @@
       else if (c[0] === 'PX') await desistir(Number(c[1]) || 0);
     }
 
-    return { viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar, atualizar,
+    return { recado, viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar, atualizar,
       versaoVelha() { fechou = true; falta = 'O Parenting precisa do Premiere 2027'; }, fechar() { fechou = true; } };
   }
 

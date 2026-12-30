@@ -6,7 +6,7 @@
 #include <string>
 #include <map>
 #include <vector>
-static std::map<std::wstring, std::wstring> g_op{{L"destaque", L""}, {L"travar", L"1"}};
+static std::map<std::wstring, std::wstring> g_op{{L"destaque", L""}, {L"travar", L"1"}, {L"ancora", L"1"}};
 // O laço anda pelo mouse de verdade: aqui ele é de mentira, para não mexer no da pessoa.
 static POINT g_falsoMouse{}; static bool g_falsoBotao = false, g_falsoEsc = false; static HWND g_falsaTimeline = nullptr, g_falsoFoco = nullptr;
 static std::vector<std::pair<UINT, LPARAM>> g_cliques;
@@ -25,6 +25,10 @@ static BOOL falsoMonitor(HMONITOR, MONITORINFO* m) { m->rcWork = {-4000, 0, -300
 #define GetMonitorInfoW falsoMonitor
 #define SetForegroundWindow(h) TRUE
 #define SetFocus(h) (HWND)nullptr
+// Os menus não abrem na tela: o teste diz qual item foi escolhido e guarda o que havia nele.
+static int g_escolhe = 0; static std::vector<std::wstring> g_noMenu;
+static int falsoMenu(HMENU m) { g_noMenu.clear(); for (int i = 0; i < GetMenuItemCount(m); i++) { wchar_t t[200] = L""; GetMenuStringW(m, i, t, 200, MF_BYPOSITION); g_noMenu.push_back(t); } return g_escolhe; }
+#define TrackPopupMenu(m, ...) falsoMenu(m)
 #define WH_MOD
 #include "../../nativo/compat/windhawk_api.h"
 #include "mod.cpp"
@@ -267,6 +271,9 @@ int main(int, char** v) {
     falar(p, "F\t1\tn1\tp1\tPersonagem & cia.png \xC2\xB7 V2\tO Transform foi mudado \xC3\xA0 m\xC3\xA3o"); CONFERE(g_lig.pai == "p1" && !g_lig.nota.empty());
     foto(g_graf.h, std::string(v[1]) + "/pai.bmp");
     ouvir(p, 200); clicar(kListaPai); CONFERE(ouvir(p) == "PL\tn1\n");
+    g_escolhe = kOpcaoNull; falar(p, "M\tn1\nO\tp1\tA"); CONFERE(ouvir(p) == "PN\n" && g_noMenu.size() == 4 && g_noMenu[1] == L"Novo null de controle" && g_noMenu[3] == L"A");
+    g_escolhe = kOpcaoPai + 1; clicar(kListaPai); CONFERE(ouvir(p) == "PL\tn1\n"); falar(p, "M\tn1\nO\tp2\tA"); CONFERE(ouvir(p) == "PS\tn1\tp2\n"); g_escolhe = 0;
+    clicar(kListaPai); CONFERE(ouvir(p) == "PL\tn1\n");
     clicar(kAtualizaPai); CONFERE(ouvir(p) == "PR\n");
     lugar({323, 40, 640, 540}); CONFERE(g_rNota.left == 8 && g_rNota.top == kBarra + kLinhaPai); foto(g_graf.h, std::string(v[1]) + "/pai-estreito.bmp"); lugar({323, 40, 928, 851}); CONFERE(g_rNota.left > 8);
     g_lig.pediu = 0; falar(p, "M\tn1\nO\tp1\tA"); CONFERE(g_arr.g == kParado);  // resposta atrasada não abre menu
@@ -455,6 +462,28 @@ int main(int, char** v) {
         // o agente caiu ou soltou: destrava
         falar(p, "F\t1\tn1\t\t\t\t"); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 200, 300));
         falar(p, "F\t1\tn1\tn9\tPai\t\t1,2,Transform"); CONFERE(visivel());
+        // Grade de âncora: a âncora é o parâmetro 5 do Motion, e a coluna sai da caixinha, o 3
+        {
+            static EfeitoFalso q[8] = {{"", 63, 21}, {"", 84, 21}, {"", 105, 21}, {"", 126, 21}, {"", 147, 21}, {"", 168, 21}, {"", 189, 21}, {"", 210, 21}}; static void* qs[16]; for (int i = 0; i < 8; i++) qs[i * 2] = &q[i];
+            static char cx[0x80], onde2[0x600]; *(void**)(cx + 0x48) = onde2; *(float*)(onde2 + 0x524) = 150; static struct { alignas(8) char b[0x600]; } q3; memcpy(q3.b, q[3].b, 0x100); *(void**)(q3.b + 0x4f0) = cx; qs[6] = q3.b;
+            *(void***)(mov.b + 0x38) = qs; *(void***)(mov.b + 0x40) = qs + 16; mov.b[0x8d] = 1;
+            auto tem = [&] { return g_anc.h && IsWindowVisible(g_anc.h); };
+            desenha(); CONFERE(!tem());  // ninguém disse ainda como o Motion se chama
+            falar(p, "G\tMotion"); desenha(); CONFERE(tem());
+            RECT a; GetWindowRect(g_anc.h, &a); MapWindowPoints(nullptr, pai, (POINT*)&a, 2); CONFERE(a.top == 40 + 168 + 1 && a.left == 17 + 150 - 24 && a.right - a.left == 20);
+            foto(g_anc.h, std::string(v[1]) + "/ancora.bmp"); while (ouvir(p, 100) != "") {}
+            auto abre = [&] { g_fechouGrade = 0; SendMessageW(g_anc.h, WM_LBUTTONDOWN, 0, MAKELPARAM(8, 8)); bombear(20); };
+            HWND foco = GetFocus(); abre(); CONFERE(g_grade.h && IsWindowVisible(g_grade.h) && GetFocus() == foco);
+            SendMessageW(g_grade.h, WM_MOUSEMOVE, 0, MAKELPARAM(kBeira + 5, kBeira + 2 * kCasa + 5)); CONFERE(g_ponto == 6); bombear(30); foto(g_grade.h, std::string(v[1]) + "/grade.bmp");
+            SendMessageW(g_grade.h, WM_LBUTTONDOWN, 0, MAKELPARAM(kBeira + 5, kBeira + 2 * kCasa + 5)); CONFERE(!g_grade.h && ouvir(p) == "PA\t0\t2\n");
+            SendMessageW(g_anc.h, WM_LBUTTONDOWN, 0, MAKELPARAM(8, 8)); CONFERE(!g_grade.h);  // o clique que fechou não reabre
+            abre(); SendMessageW(g_grade.h, WM_LBUTTONDOWN, 0, MAKELPARAM(-30, 5)); CONFERE(!g_grade.h && ouvir(p, 100) == "");
+            abre(); ReleaseCapture(); bombear(30); CONFERE(!g_grade.h);
+            q[5].b[0x85] = 1; desenha(); CONFERE(!tem()); q[5].b[0x85] = 0; desenha(); CONFERE(tem());
+            g_op[L"ancora"] = L"0"; SendMessageW(g_ctl, kAjustes, 0, 0); CONFERE(!tem()); g_op[L"ancora"] = L"1"; SendMessageW(g_ctl, kAjustes, 0, 0); CONFERE(tem());
+            abre(); mov.b[0x8d] = 0; desenha(); CONFERE(!tem() && !g_grade.h);  // Motion fechado na lista
+            mov.b[0x8d] = 1; *(int*)(q[5].b + 0x70) = -10; desenha(); CONFERE(!tem()); *(int*)(q[5].b + 0x70) = 168; desenha(); CONFERE(tem());
+        }
     }
     // Clipe vinculado saiu da timeline: aviso com Desfazer, sem roubar o foco.
     {
@@ -467,6 +496,10 @@ int main(int, char** v) {
         clica(g_diz.botao); CONFERE(!g_aviso.h && ouvir(p) == "PU\t7\n");
         falar(p, "X\t8\t0\tSem botão\t"); bombear(30); CONFERE(g_aviso.h); clica(g_diz.fecha); CONFERE(!g_aviso.h && ouvir(p, 100) == "");
         falar(p, "X\t9\t1\ta\tb"); CONFERE(g_aviso.h); falar(p, "X\t0"); CONFERE(!g_aviso.h);
+        // camada de ajuste pausada: o botão é Religar, e a exportação avisa uma vez cada vez que abre
+        falar(p, "X\t9\t2\t1 camada de ajuste pausada\tReligue antes de exportar"); foto(g_aviso.h, std::string(v[1]) + "/aviso-religar.bmp"); clica(g_diz.botao); CONFERE(!g_aviso.h && ouvir(p) == "PY\n");
+        falar(p, "Y\t2"); CONFERE(g_pausadas == 2 && !telaDeExportar()); olharExportar(); olharExportar(); CONFERE(!g_aviso.h);
+        falar(p, "Y\t0"); CONFERE(!g_pausadas);
         falar(p, "X\t10\t1\ta\tb"); CONFERE(g_aviso.h);  // e a queda do agente, mais abaixo, fecha
     }
     // lixo no cano não derruba

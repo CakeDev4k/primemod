@@ -14,7 +14,7 @@ const liga = (o) => ({ tipo: 'liga', chave: 'x', nome: 'X', padrao: 'true', ...o
 const de = (o, fonte) => erros('meu-mod', base(o), ['mod.cpp', 'agente.js'], fonte).join('\n');
 
 test('os mods do projeto estão certos, na ordem do painel', () => {
-  assert.deepEqual(ler().map((m) => m.nome), ['Tema', 'Curvas', 'Timeline leve', 'Memória leve', 'Arrastar nas faixas', 'Aninhar como no After', 'Duplicar sequência e nest']);
+  assert.deepEqual(ler().map((m) => m.nome), ['Tema', 'Curvas', 'Timeline leve', 'Memória leve', 'Arrastar nas faixas', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest']);
 });
 
 test('uma pasta nova aparece sozinha; o modelo, não', () => {
