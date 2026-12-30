@@ -7,7 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ler, paletas } from './catalogo.mjs';
+import { ler, paletas, marcaDoEfeito } from './catalogo.mjs';
 const { COMECO, sha, conferir, lerLacre } = createRequire(import.meta.url)('./js/instalados.js');
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Escolhido um a um: o que não está aqui não sai deste PC.
@@ -56,12 +56,21 @@ export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'),
     const vai = { 'mod.json': Buffer.from(JSON.stringify(m)), padroes: fs.readFileSync(path.join(bin, 'mods', m.id + '.padroes')) };
     for (const a of fs.readdirSync(fonte)) if (/\.jsx?$/.test(a)) vai[a] = fs.readFileSync(path.join(fonte, a));
     if (paletas(fs.readFileSync(path.join(fonte, 'mod.cpp'), 'utf8').replace(/\r/g, '')).length) vai['paletas.js'] = fs.readFileSync(path.join(bin, 'mods', 'paletas.js'));
+    // O efeito viaja na pasta do mod, no mesmo lacre. Quem o põe na pasta da Adobe é o app, com a permissão de administrador.
+    const efeito = m.efeito ? m.efeito.split('/')[1] : '';
+    if (efeito) {
+      const aex = path.join(bin, 'efeito', efeito + '.aex'), marca = path.join(bin, 'efeito', efeito + '.marca'), monte = `Rode efeitos/${m.efeito.split('/')[0]}/montar.ps1`;
+      if (!fs.existsSync(aex) || !fs.existsSync(marca)) throw new Error(`${m.id}: falta o efeito ${efeito}. ${monte}`);
+      const b = fs.readFileSync(aex);
+      if (fs.readFileSync(marca, 'utf8').trim() !== marcaDoEfeito(m.efeito.split('/')[0], raiz) + ' ' + hash(b)) throw new Error(`${m.id}: o efeito ${efeito} não é deste código. ${monte}`);
+      vai[efeito + '.aex'] = b;
+    }
     const { de, ate, firme } = m.premiere;
     let t = COMECO + Object.entries({ id: m.id, versao: m.versao, ...(de && { de }), ...(ate && { ate }), ...(firme && { firme: 1 }), sha256: por(`mods/${m.id}/mod.dll`, d) }).map(([a, b]) => `${a}=${b}\n`).join('');
     for (const [a, b] of Object.entries(vai)) t += `arquivo:${a}=${por(`mods/${m.id}/${a}`, b)}\n`;
     const lacre = por(`mods/${m.id}/lacre.txt`, Buffer.from(t));
     por(`mods/${m.id}/lacre.assinatura`, assinar(k, Buffer.from(t)));
-    mods.push({ id: m.id, nome: m.nome, resumo: m.resumo, autor: m.autor, versao: m.versao, grupo: m.grupo || '', icone: m.icone || '', premiere: m.premiere, lacre });
+    mods.push({ id: m.id, nome: m.nome, resumo: m.resumo, autor: m.autor, versao: m.versao, grupo: m.grupo || '', icone: m.icone || '', premiere: m.premiere, ...(efeito && { efeito }), lacre });
   }
   const versao = /ExtensionBundleVersion="([^"]+)"/.exec(fs.readFileSync(path.join(raiz, 'CSXS', 'manifest.xml'), 'utf8'))[1];
   let doApp;

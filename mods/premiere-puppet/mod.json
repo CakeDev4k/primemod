@@ -1,0 +1,16 @@
+{
+  "nome": "Puppet",
+  "resumo": "Um botão nas Ferramentas: clique em pontos da imagem no monitor e puxe, como o Puppet do After",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "elo",
+  "grupo": "edicao",
+  "ordem": 27,
+  "premiere": { "de": "24.0", "ate": "27.0" },
+  "bibliotecas": ["gdi32", "user32", "gdiplus"],
+  "agente": ["agente.js"],
+  "efeito": "puppet/PuppetPrime",
+  "opcoes": [
+    {"tipo": "liga", "chave": "anima", "nome": "Pino novo já nasce com o cronômetro ligado", "padrao": "true"}
+  ]
+}

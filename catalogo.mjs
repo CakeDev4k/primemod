@@ -1,6 +1,7 @@
 // Lê mods/<id>/mod.json, confere, e grava em bin/mods o que o painel (catalogo.js) e o motor (<id>.padroes e <id>.ficha) usam.
 //   node catalogo.mjs --lista [pasta dos mods]          o que o build.ps1 compila
 //   node catalogo.mjs <pasta de saída> [pasta dos mods] [só a ficha deste mod]
+//   node catalogo.mjs --efeito <pasta em efeitos/>      a marca do código de um efeito, que o montar.ps1 dele guarda
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -9,6 +10,13 @@ import { fileURLToPath } from 'node:url';
 const { NOMES, GRUPOS } = createRequire(import.meta.url)('./js/icones.js');
 
 export const PASTA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mods');
+
+// De que código um efeito saiu. O empacotar.mjs compara com a que ficou ao lado do .aex: um efeito velho não vai no pacote.
+export function marcaDoEfeito(pasta, raiz = path.dirname(PASTA)) {
+  const src = path.join(raiz, 'efeitos', pasta, 'src'), h = createHash('sha256');
+  for (const f of fs.readdirSync(src).sort()) h.update(f + '\0' + fs.readFileSync(path.join(src, f), 'latin1').replace(/\r/g, '') + '\0', 'latin1');
+  return h.digest('hex');
+}
 
 // O bloco de opções de um mod que também instala no Windhawk.
 export function padroes(fonte) {
@@ -48,7 +56,7 @@ export function paletas(fonte) {
 
 const texto = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 const versao = (v) => typeof v === 'string' && /^\d+(\.\d+){0,2}$/.test(v);
-const CAMPOS = ['nome', 'resumo', 'autor', 'versao', 'licenca', 'comunidade', 'icone', 'grupo', 'ordem', 'premiere', 'bibliotecas', 'agente', 'opcoes'];
+const CAMPOS = ['nome', 'resumo', 'autor', 'versao', 'licenca', 'comunidade', 'icone', 'grupo', 'ordem', 'premiere', 'bibliotecas', 'agente', 'efeito', 'opcoes'];
 const DE_TODAS = ['tipo', 'chave', 'nome', 'padrao', 'dica', 'so', 'painel'];
 // O que cada tipo de opção tem a mais, e o que o padrão dela precisa ser.
 const TIPOS = {
@@ -83,6 +91,9 @@ export function erros(id, m, arquivos, fonte) {
     falta(Array.isArray(m.agente) && m.agente.length > 0, '"agente" é uma lista de arquivos .js');
     for (const a of [].concat(m.agente)) falta(typeof a === 'string' && /^[\w-]+\.js$/.test(a) && arquivos.includes(a), `"agente": não achei ${a} na pasta do mod`);
   }
+  // Vira nome de pasta e de arquivo dentro da pasta de efeitos da Adobe: nada além de letras e números.
+  falta(m.efeito === undefined || (typeof m.efeito === 'string' && /^[a-z][a-z0-9-]*\/[A-Za-z0-9]{1,40}$/.test(m.efeito)), '"efeito" é a pasta em efeitos/ e o nome do .aex, como "puppet/PuppetPrime"');
+  falta(m.efeito === undefined || !m.comunidade, '"efeito" pede administrador para instalar: só em mod do projeto');
   if (!Array.isArray(m.opcoes)) return r.concat('falta "opcoes" (pode ser [])');
   const chaves = m.opcoes.map((o) => o && o.chave).filter(Boolean);
   m.opcoes.forEach((o, i) => {
@@ -145,7 +156,8 @@ export function gravar(saida, pasta = PASTA, so = '') {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [oque, pasta, so] = process.argv.slice(2);
   try {
-    if (oque === '--lista') console.log(JSON.stringify(ler(pasta).map((m) => ({ id: m.id, libs: m.bibliotecas.map((b) => '-l' + b) }))));
+    if (oque === '--efeito') console.log(marcaDoEfeito(pasta));
+    else if (oque === '--lista') console.log(JSON.stringify(ler(pasta).map((m) => ({ id: m.id, libs: m.bibliotecas.map((b) => '-l' + b) }))));
     else for (const m of gravar(oque, pasta, so)) console.log(`${m.id} ${m.versao}: ${m.opcoes.filter((o) => o.chave).length} opções`);
   } catch (e) { console.error(e.message); process.exit(1); }
 }

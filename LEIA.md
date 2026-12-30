@@ -11,6 +11,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 | Timeline suave | DLL mostra uma foto da timeline por cima dela, e o Windows a move enquanto o Premiere redesenha; não lê nem muda o projeto | provado no 27.0.1 com roda simulada e no uso da pessoa: rolagem e zoom, até com 4.000 clipes. Zoom e rolagem misturados, e o zoom com cada curva, só na janela de teste (`../timeline-suave`). No 24.0 só se viu que ela reconhece a timeline |
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z); no 24.0, um clipe, deixando e movendo os efeitos |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
+| Puppet | DLL acha a coluna de Ferramentas pela imagem (`barra.h`) e põe o botão; o script põe o efeito Puppet Prime no clipe, e a DLL abre o Effect Controls e clica no nome dele (`lista.h`), porque o Premiere só entrega o monitor ao efeito escolhido. O efeito (`efeitos/puppet`, C++) recebe os cliques, desenha os pinos e deforma na placa. Puxar o pino é do próprio Premiere, que grava o keyframe | provado no 27.0.1 (`puppet.mjs`), com CUDA: criar, puxar, tirar, Ctrl+Z, clipe girado, e o vídeo exportado igual ao monitor. Em 1080p, 0,4 a 1,8 ms por quadro. OpenCL e DX12 só fora do Premiere. Premiere 24.0 não testado, e o After também não. Vídeo com silhueta que muda refaz a malha a cada quadro, e pode tremer. A imagem que passar da borda de cima ou da esquerda da sequência sem levar um pino junto sai cortada na placa: Render Mode em CPU resolve. A CPU dobra um pouco diferente da placa, nas beiradas |
 | Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar); no 24.0, pausar e religar. O null precisa do Parenting, então do 25.6 |
 | Tocar sem parar | DLL vê se tocava quando o botão desceu; script toca de novo se o clique parou | provado no 27.0.1: clipe, vazio, régua, arrasto e cliques seguidos; no 24.0, cliques e arrasto na régua |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
@@ -129,6 +130,14 @@ Cada mod é uma pasta em `mods`, com código, descrição, opções, versões ac
 no Windhawk como estão. O gráfico de Curvas e o Parenting ainda têm partes na base (`js/`, `jsx/host.jsx`, `uxp/`), porque um usa
 o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte:
 `node testar-premiere.mjs` roda as provas principais de uma vez. `node trocar.mjs <id>` troca um mod com o Premiere aberto.
+
+### O efeito do Puppet
+
+O mod sozinho não deforma nada: precisa do Puppet Prime em cada PC que abrir ou exportar o projeto.
+
+- Montar: `pwsh efeitos/puppet/montar.ps1`. Pede o Visual Studio e os SDKs do After e do Premiere, que não podem ser redistribuídos. Sai em `bin/efeito`, com os testes `teste.exe`, `placas.exe` e `host.exe PuppetPrime.aex`.
+- Instalar: feche o Premiere e o After e rode `pwsh efeitos/puppet/instalar.ps1`. Pede administrador uma vez. Com `-Remover`, sai.
+- Distribuir: `"efeito": "puppet/PuppetPrime"` no `mod.json` faz o `empacotar.mjs` pôr o `.aex` na pasta do mod, no mesmo lacre. O app o copia para a pasta da Adobe, com a permissão de administrador, e o tira junto com o mod. O `montar.ps1` grava ao lado do `.aex` a marca do código de que ele saiu: se o código mudou depois, o pacote não é feito.
 
 ## Versões do Premiere
 

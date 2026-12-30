@@ -10,6 +10,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ler as doProjeto } from '../catalogo.mjs';
+import { porEfeito } from './efeito-falso.mjs';
 import { empacotar, publica, novaChave } from '../empacotar.mjs';
 const require = createRequire(import.meta.url), I = require('../js/instalados.js');
 const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url))), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-inst-'));
@@ -23,6 +24,7 @@ for (const d of ['', 'mods']) for (const f of fs.readdirSync(path.join(raiz, 'bi
   assert.ok(i > 0, 'rode build.ps1');
   b.write(chave, i); fs.writeFileSync(path.join(bin, 'motor.dll'), b); fs.writeFileSync(path.join(bin, 'motor.sha256'), I.sha(crypto, b));
 }
+const { AEX, MARCA } = porEfeito(bin);
 const pac = path.join(tmp, 'pacote');
 empacotar(pac, k, { bin, chave });
 test.after(() => fs.rmSync(tmp, { recursive: true }));
@@ -61,6 +63,17 @@ test('lacre, assinatura ou arquivo trocado: o mod não vale, e os outros seguem'
   for (const f of fs.readdirSync(d)) fs.copyFileSync(path.join(d, f), path.join(o, f));
   assert.equal(le(chave, path.dirname(o)).mods[0].pasta, undefined);
   for (const ch of ['0'.repeat(128), '', publica(par())]) assert.ok(le(ch).mods.every((x) => !x.pasta), 'sem a chave certa, nada entra');
+});
+
+test('efeito: vai no lacre do mod e na lista, e só se saiu deste código', () => {
+  const P = 'premiere-puppet', d = path.join(pac, 'mods', P), l = I.lerLacre(fs.readFileSync(path.join(d, 'lacre.txt'), 'utf8')), lista = JSON.parse(fs.readFileSync(path.join(pac, 'lista.json'), 'utf8'));
+  assert.deepEqual(fs.readFileSync(path.join(d, 'PuppetPrime.aex')), fs.readFileSync(AEX));
+  assert.equal(l.arquivos['PuppetPrime.aex'], I.sha(crypto, fs.readFileSync(AEX)));
+  assert.deepEqual(lista.mods.filter((m) => m.efeito).map((m) => [m.id, m.efeito]), [[P, 'PuppetPrime']]);
+  let n = 0; const faz = () => empacotar(path.join(tmp, 'e' + ++n), k, { bin, chave });
+  com(AEX, vira, () => assert.throws(faz, /não é deste código/));
+  com(MARCA, (b) => { b[0] ^= 1; return b; }, () => assert.throws(faz, /não é deste código/));
+  const era = fs.readFileSync(MARCA); fs.unlinkSync(MARCA); assert.throws(faz, /montar\.ps1/); fs.writeFileSync(MARCA, era);
 });
 
 test('lista: trocada, sem assinatura ou antiga não vale', () => {

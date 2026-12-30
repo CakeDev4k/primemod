@@ -10,6 +10,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { trocar } from '../trocar.mjs';
 import { empacotar, publica } from '../empacotar.mjs';
+import { porEfeito } from './efeito-falso.mjs';
 import crypto from 'node:crypto';
 const M = createRequire(import.meta.url)('../js/mods.js'), Q = createRequire(import.meta.url)('../js/quedas.js');
 const pasta = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -238,6 +239,7 @@ test('mods instalados: entram com a assinatura certa, sem nada na pasta do paine
   const m = fs.readFileSync(path.join(pasta, 'bin', 'motor.dll')), i = m.indexOf(fs.readFileSync(path.join(pasta, 'chave-publica.txt'), 'utf8').trim());
   assert.ok(i > 0); m.write(chave, i);
   fs.writeFileSync(path.join(orig, 'motor.dll'), m); fs.writeFileSync(path.join(orig, 'motor.sha256'), createHash('sha256').update(m).digest('hex'));
+  porEfeito(orig);
   empacotar(pac, k, { bin: orig, chave });
   for (const id of [DUP, AN, TEMA]) { fs.mkdirSync(path.join(inst, id), { recursive: true }); for (const f of fs.readdirSync(path.join(pac, 'mods', id))) fs.copyFileSync(path.join(pac, 'mods', id, f), path.join(inst, id, f)); }
   for (const id of [TEMA, LEVE, NOVO, AN, DUP]) grava(`Config\\${id}`, 'Ligado', '0');

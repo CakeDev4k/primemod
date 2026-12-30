@@ -31,6 +31,7 @@ um mod novo não mexe em mais nada do projeto.
 | `icone`, `grupo` | Opcionais. O ícone é um nome de `js/icones.js`; o grupo é `aparencia`, `edicao`, `desempenho` ou `outros` |
 | `ordem` | Opcional. Lugar no grupo; sem ela, vai para o fim, por nome |
 | `agente` | Opcional: scripts a carregar, na ordem, como `["agente.js"]` |
+| `efeito` | Só em mod do projeto: o efeito de vídeo que vai junto, como `"puppet/PuppetPrime"` (a pasta em `efeitos/` e o nome do `.aex`). Instalar pede administrador |
 | `opcoes` | As opções do mod, ou `[]` |
 
 Cada opção tem `tipo`, `chave`, `nome` e `padrao` (sempre texto: `"true"`, `"28"`). `dica` aparece no "?".

@@ -91,6 +91,17 @@ Ao aninhar, escolha se movimento, efeitos e keyframes ficam no clipe ou vão par
 <p align="center"><img src="docs/gifs/aninhar.gif" width="100%" alt="Antes: tudo vai para dentro do nest. Depois: os atributos continuam no clipe"></p>
 
 
+#### Puppet
+
+O Puppet do After, na barra de ferramentas do Premiere. Clique no botão do pino e depois na imagem para criar pinos. Arraste um pino e a imagem dobra em volta dele.
+
+- Cada pino é uma propriedade no Effect Controls, com cronômetro e keyframes.
+- Alt + clique num pino tira. Esc ou outra ferramenta desliga.
+- A conta roda na placa de vídeo, e a exportação sai igual ao que você vê.
+- O efeito Puppet Prime vem junto pelo instalador, que pede a permissão de administrador. Outro PC que abrir o projeto também precisa dele.
+
+<p align="center"><img src="docs/gifs/puppet.gif" width="100%" alt="Antes: a imagem só anda inteira. Depois: pinos na imagem, e cada parte se mexe sozinha"></p>
+
 #### Null e camadas de ajuste
 
 No botão direito do clipe: crie um null que move todos os selecionados, ou pause as camadas de ajuste para a prévia ficar leve. Religue antes de exportar.

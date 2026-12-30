@@ -255,6 +255,18 @@
     passos: ['Dê play', 'Clique na timeline ou na régua: o vídeo segue dali', 'Para parar, espaço, como sempre'] };
   MODS['premiere-timeline-suave'] = { f: suave, dura: [4.4, 4.8], lados: ['Sem', 'Com'], sem: 'Cada clique da roda é um pulo', com: 'A timeline desliza até o lugar',
     passos: ['Role ou dê zoom na timeline, como sempre', 'Em Movimento, escolha como ela parte e para', 'Se parecer lenta, diminua a Duração'] };
+  // Puppet: um boneco de traço grosso; os pinos são as pontas e as juntas dele.
+  function puppet(t, com) {
+    const acena = com ? (t < 2.6 ? 0 : t < 3.4 ? vai(t, 2.6, 3.4) : .8 + .2 * Math.cos((t - 3.4) * 5)) : 0, mx = mix(108, 118, acena), my = mix(96, 30, acena), cor = COR.imagem;
+    const osso = (d, l) => `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${l}" stroke-linecap="round" stroke-linejoin="round"/>`, pino = (x, y, k) => g(bola(n(x), n(y), 5, '#141414') + bola(n(x), n(y), 3.9, '#ffd11a'), k);
+    let s = fundo + ret(44, 6, 270, 144, '#050505') + osso('M180 66V104', 34) + bola(180, 38, 19, cor) + osso(`M172 60Q${n(mix(138, 140, acena))} ${n(mix(70, 66, acena))} ${n(mx)} ${n(my)}`, 14) + osso('M188 60Q224 70 250 92', 14) + osso('M173 108L160 140', 15) + osso('M187 108L200 140', 15);
+    if (!com) return s + nota('A imagem é dura: só anda inteira', some(t, .4, 9), 166);
+    s += ret(6, 6, 30, 144, PR.painel) + [0, 1, 2, 3].map((i) => ret(14, 16 + i * 26, 14, 14, '#8a8a8a', 3)).join('') + ret(9, 119, 24, 24, t > .8 ? VERM : 'none', 4) + linha('M24 124L18 136', '#fff', 1.6) + bola(24, 126, 4, '#fff');
+    s += pino(180, 100, vai(t, 1.2, 1.3)) + pino(180, 38, vai(t, 1.6, 1.7)) + pino(mx, my, vai(t, 2.1, 2.2));
+    return s + mouse(...passeio(t, t < 2.6 ? [[0, 100, 168], [.7, 21, 131], [.85, 21, 131], [1.2, 180, 100], [1.6, 180, 38], [2.1, 108, 96]] : [[2.6, 108, 96], [3.4, 118, 30], [9, 118, 30]]), t, [.8, 1.2, 1.6, 2.1], t > 2.5 && t < 3.4) + nota(t < 1 ? 'Ligue nas Ferramentas' : t < 2.5 ? 'Clique para criar pinos' : 'Puxe, e a imagem dobra', 1, 166);
+  }
+  MODS['premiere-puppet'] = { f: puppet, dura: [2, 6], lados: ['Sem', 'Com'], sem: 'A imagem é dura: só anda inteira', com: 'Pinos na imagem, e cada parte se mexe sozinha',
+    passos: ['Escolha um clipe e aperte o alfinete, embaixo das Ferramentas do Premiere', 'No monitor, clique nas partes da imagem: cada clique põe um pino', 'Puxe um pino e a imagem dobra. Os outros seguram o resto no lugar', 'Alt + clique tira um pino. Esc desliga a ferramenta'] };
   MODS['premiere-null-ajuste'] = { f: (t, com) => (!com ? nulo(Math.min(t, .3)) : t < 5.4 ? nulo(t) : pausa(t - 5.4)), dura: [1.2, 10.6], lados: ['Sem', 'Com'], sem: 'Cada clipe é movido sozinho', com: 'Um null move todos, e as camadas de ajuste pausam',
     passos: ['Selecione os clipes e clique com o botão direito', 'Criar null de controle: mova o null e todos vão junto', 'Pausar camadas de ajuste: a prévia fica leve. Religue antes de exportar'] };
 
