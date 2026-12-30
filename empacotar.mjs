@@ -1,6 +1,7 @@
 // Prepara o que o instalador vai distribuir, a partir do que o build.ps1 montou. Não publica nada.
 //   node empacotar.mjs --nova-chave <arquivo.pem>    uma vez só; pede uma senha e troca chave-publica.txt
-//   node empacotar.mjs <pasta vazia> <arquivo.pem>   painel/, mods/<id>/ e lista.json, assinados
+//   node empacotar.mjs <pasta vazia> <arquivo.pem> [painel assinado] [instalador do app]
+//       painel/, mods/<id>/ e lista.json. O painel assinado é a pasta de um ZXP extraído: sem ela, o app não instala o painel.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -27,7 +28,7 @@ function novaChave(arquivo, senha, raiz = RAIZ) {
   fs.writeFileSync(path.join(raiz, 'chave-publica.txt'), publica(k) + '\n');
 }
 
-export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'), chave = fs.readFileSync(path.join(raiz, 'chave-publica.txt'), 'utf8') } = {}) {
+export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'), chave = fs.readFileSync(path.join(raiz, 'chave-publica.txt'), 'utf8'), assinado, app } = {}) {
   if (publica(k) !== chave.trim()) throw new Error('Esta não é a chave de chave-publica.txt: o painel recusaria tudo');
   if (fs.existsSync(saida) && fs.readdirSync(saida).length) throw new Error('A pasta de saída precisa estar vazia');
   const por = (nome, b) => { const f = path.join(saida, nome); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); return hash(b); };
@@ -39,6 +40,14 @@ export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'),
     else painel[nome] = por('painel/' + nome, nome === 'chave-publica.txt' ? Buffer.from(chave.trim() + '\n') : fs.readFileSync(de));
   };
   for (const n of PAINEL) leva(n.startsWith('bin/') ? path.join(bin, n.slice(4)) : path.join(raiz, n), n);
+
+  // Assinar não pode ter mudado nada do que foi montado aqui; só entra o que a Adobe pede.
+  if (assinado) {
+    const tem = fs.readdirSync(assinado, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.relative(assinado, path.join(f.parentPath, f.name)).replace(/\\/g, '/'));
+    for (const [f, h] of Object.entries(painel)) if (!tem.includes(f) || hash(fs.readFileSync(path.join(assinado, f))) !== h) throw new Error(`O painel assinado não é este: ${f} é diferente`);
+    if (!tem.includes('META-INF/signatures.xml')) throw new Error('O painel assinado não tem assinatura');
+    for (const f of tem) if (!painel[f]) { if (!/^(META-INF\/signatures\.xml|mimetype)$/.test(f)) throw new Error('O painel assinado tem um arquivo a mais: ' + f); leva(path.join(assinado, f), f); }
+  }
 
   const mods = [];
   for (const { bibliotecas, ...m } of ler(path.join(raiz, 'mods'))) {
@@ -52,10 +61,16 @@ export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'),
     for (const [a, b] of Object.entries(vai)) t += `arquivo:${a}=${por(`mods/${m.id}/${a}`, b)}\n`;
     const lacre = por(`mods/${m.id}/lacre.txt`, Buffer.from(t));
     por(`mods/${m.id}/lacre.assinatura`, assinar(k, Buffer.from(t)));
-    mods.push({ id: m.id, nome: m.nome, resumo: m.resumo, autor: m.autor, versao: m.versao, premiere: m.premiere, lacre });
+    mods.push({ id: m.id, nome: m.nome, resumo: m.resumo, autor: m.autor, versao: m.versao, grupo: m.grupo || '', icone: m.icone || '', premiere: m.premiere, lacre });
   }
   const versao = /ExtensionBundleVersion="([^"]+)"/.exec(fs.readFileSync(path.join(raiz, 'CSXS', 'manifest.xml'), 'utf8'))[1];
-  const lista = Buffer.from(JSON.stringify({ tipo: 'primemod-lista', numero: Math.floor(Date.now() / 1000), painel: { versao, arquivos: painel }, mods }, null, 1));
+  let doApp;
+  if (app) {
+    const v = /^PrimeMod_(\d+\.\d+\.\d+)_x64-setup\.exe$/.exec(path.basename(app));
+    if (!v) throw new Error('O instalador do app precisa se chamar PrimeMod_<versão>_x64-setup.exe');
+    doApp = { versao: v[1], arquivo: v[0], sha256: por(v[0], fs.readFileSync(app)) };
+  }
+  const lista = Buffer.from(JSON.stringify({ tipo: 'primemod-lista', numero: Math.floor(Date.now() / 1000), painel: { versao, arquivos: painel }, mods, app: doApp }, null, 1));
   por('lista.json', lista); por('lista.assinatura', assinar(k, lista));
   if (!conferir(crypto, chave, lista, fs.readFileSync(path.join(saida, 'lista.assinatura')))) throw new Error('A assinatura não conferiu');
   return mods;
@@ -80,7 +95,7 @@ function pedirSenha(texto) {
 export { novaChave };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const [a, b] = process.argv.slice(2);
+    const [a, b, assinado, app] = process.argv.slice(2);
     if (!a || !b) throw new Error('Uso: node empacotar.mjs --nova-chave <arquivo.pem>  ou  node empacotar.mjs <pasta vazia> <arquivo.pem>');
     if (a === '--nova-chave') {
       const s = await pedirSenha('Senha nova: ');
@@ -89,7 +104,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       console.log('Pronto. Guarde uma cópia do arquivo e a senha fora deste PC, e rode build.ps1.');
     } else {
       const k = crypto.createPrivateKey({ key: fs.readFileSync(b), passphrase: await pedirSenha('Senha da chave: ') });
-      for (const m of empacotar(path.resolve(a), k)) console.log(`${m.id} ${m.versao}`);
+      for (const m of empacotar(path.resolve(a), k, { assinado, app })) console.log(`${m.id} ${m.versao}`);
     }
   } catch (e) { console.error(e.message); process.exit(1); }
 }

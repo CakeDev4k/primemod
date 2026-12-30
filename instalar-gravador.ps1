@@ -39,4 +39,4 @@ if (Get-Instalada) { Invoke-Adobe '/remove' $m.name; if (-not (Wait-Versao '')) 
 if ($Remover) { Write-Host 'Gravador removido. Os clipes ja vinculados continuam com o movimento.'; exit 0 }
 Invoke-Adobe '/install' (New-Pacote)
 if (-not (Wait-Versao $m.version)) { Stop-Aqui 'O instalador da Adobe nao pos o gravador. Confira se o Premiere Pro 2027 esta instalado.' }
-Write-Host "Gravador $($m.version) instalado. Abra o Premiere e va em Janela > Extensoes > Mods: Parenting." -ForegroundColor Green
+Write-Host "Gravador $($m.version) instalado. Abra o Premiere e va em Window > Extensions > PrimeMod: Parenting." -ForegroundColor Green

@@ -76,6 +76,19 @@ test('lista: trocada, sem assinatura ou antiga não vale', () => {
   assert.throws(() => { const r = I.lerLista(crypto, chave, fs.readFileSync(path.join(d, 'lacre.txt')), fs.readFileSync(path.join(d, 'lacre.assinatura')), 0); if (!r) throw new Error('nada'); });
 });
 
+test('painel assinado: só passa se é o mesmo, mais a assinatura; e o app entra na lista', () => {
+  const s = path.join(tmp, 'assinado'), app = path.join(tmp, 'PrimeMod_0.2.0_x64-setup.exe'); let n = 0;
+  for (const f of todos(path.join(pac, 'painel'))) { fs.mkdirSync(path.dirname(path.join(s, f)), { recursive: true }); fs.copyFileSync(path.join(pac, 'painel', f), path.join(s, f)); }
+  const faz = (o) => { const d = path.join(tmp, 'p' + ++n); empacotar(d, k, { bin, chave, assinado: s, ...o }); return JSON.parse(fs.readFileSync(path.join(d, 'lista.json'), 'utf8')); };
+  assert.throws(() => faz(), /não tem assinatura/);
+  fs.mkdirSync(path.join(s, 'META-INF')); fs.writeFileSync(path.join(s, 'META-INF', 'signatures.xml'), 'x'); fs.writeFileSync(app, 'app');
+  const l = faz({ app });
+  assert.ok(l.painel.arquivos['META-INF/signatures.xml']);
+  assert.deepEqual(l.app, { versao: '0.2.0', arquivo: path.basename(app), sha256: I.sha(crypto, 'app') });
+  fs.writeFileSync(path.join(s, 'a-mais.js'), ''); assert.throws(() => faz(), /a mais/); fs.unlinkSync(path.join(s, 'a-mais.js'));
+  com(path.join(s, 'js', 'painel.js'), vira, () => assert.throws(() => faz(), /diferente/));
+});
+
 test('chave nova: com senha, fora do projeto e nunca por cima', () => {
   const r = path.join(tmp, 'projeto'), f = path.join(tmp, 'chave.pem'), senha = 'uma senha de teste'; fs.mkdirSync(r);
   assert.throws(() => novaChave(path.join(r, 'x.pem'), senha, r), /dentro do projeto/);

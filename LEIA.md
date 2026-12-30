@@ -117,7 +117,8 @@ o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Po
 
 ## Preparar uma versão
 
-`node empacotar.mjs <pasta vazia> <chave.pem>` junta `painel/`, `mods/<id>/` e `lista.json`, assinados. Não publica nada. A lista leva um
+`node empacotar.mjs <pasta vazia> <chave.pem> [painel assinado] [instalador do app]` junta `painel/`, `mods/<id>/` e `lista.json`, assinados. Não publica nada. O painel assinado é
+a pasta de um ZXP extraído; sem ela, o app (`primemod-app`, projeto à parte) recusa o painel. A lista leva um
 número que só cresce: uma mais antiga que a última vista não vale. `chave-publica.txt` só com zeros quer dizer que ainda não há chave,
 e nenhum mod instalado entra. Para criar, num terminal: `node empacotar.mjs --nova-chave <arquivo fora do projeto>` e depois `build.ps1`.
 **Perder a chave ou a senha é não poder mais atualizar quem já instalou:** guarde uma cópia fora do PC.
