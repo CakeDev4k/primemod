@@ -121,7 +121,7 @@ Desfaz na hora a limpeza de RAM que faz o Premiere engasgar, e adormece o que es
 
 - [LEIA.md](LEIA.md): como funciona, como montar, como testar e o que falta provar.
 - [mods/LEIA.md](mods/LEIA.md): como fazer um mod novo.
-- `node docs/gifs/gerar.mjs [nome…]` refaz os GIFs a partir das cenas do painel (`js/explica.js`).
+- `node docs/gifs/gerar.mjs [nome…]` refaz os GIFs a partir das cenas de `docs/gifs/cenas.js` e `js/demo/demo.js`. `--fotos <pasta>` salva só alguns quadros, para conferir antes.
 
 ## Licença e créditos
 

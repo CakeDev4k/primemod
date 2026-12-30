@@ -1,39 +1,62 @@
 <!doctype html><meta charset="utf-8"><title>GIFs</title>
 <style>
 *{box-sizing:border-box;margin:0}
-body{width:1040px;height:366px;padding:16px;display:flex;gap:16px;background:#08080a;color:#f3f3f3;font:600 17px/1.25 Inter,"Segoe UI",sans-serif;overflow:hidden}
-section{width:496px;height:334px;border-radius:14px;overflow:hidden;background:#141417;border:2px solid #232327}
-section.vez{border-color:#55555c}
-section.com.vez{border-color:#dc2626}
-section:not(.vez){opacity:.38}
-section:not(.vez) .cena{filter:grayscale(1)}
-header{height:53px;padding:0 14px;display:flex;align-items:center;gap:11px}
-b{flex:none;padding:4px 12px;border-radius:99px;background:#34343a;font-size:14px;font-weight:700}
-.com.vez b{background:#dc2626}
-.cena{display:block;width:492px;height:277px}
+body{width:960px;height:616px;position:relative;overflow:hidden;color:#f5f5f6;font:600 21px/1.2 Inter,"Segoe UI",sans-serif;
+  background:radial-gradient(760px 460px at 12% -8%,#3a1820 0,transparent 70%),radial-gradient(820px 520px at 100% 112%,#1b2140 0,transparent 70%),linear-gradient(160deg,#15151b,#0c0c11)}
+header{position:absolute;left:40px;right:40px;top:22px;height:42px;display:flex;align-items:center;gap:20px}
+.lados{position:relative;flex:none;width:184px;height:38px;border-radius:19px;background:#0c0c10;border:1px solid #34343c;box-shadow:inset 0 2px 5px #0009;display:flex;font-size:15px;font-weight:700}
+.lados span{flex:1;z-index:1;display:grid;place-items:center;color:#8e8e96}
+.lados span.vez{color:#fff}
+.lados i{position:absolute;top:3px;left:3px;width:88px;height:30px;border-radius:15px;background:#46464f;box-shadow:0 3px 8px #000a}
+.fala{position:relative;flex:1;height:26px}
+.fala span{position:absolute;inset:0;white-space:nowrap}
+main{position:absolute;left:40px;top:80px;width:880px;height:495px;border-radius:12px;background:#000;box-shadow:0 0 0 1px #45454e,0 6px 14px #0008,0 22px 44px #000b}
+main div{position:absolute;inset:0;border-radius:12px;overflow:hidden}
+svg.cena{display:block;width:880px;height:495px}
+.anda{position:absolute;left:40px;top:593px;width:880px;height:4px;border-radius:2px;background:#ffffff1c;overflow:hidden}
+.anda i{display:block;height:100%;width:100%;border-radius:2px;transform-origin:0 0}
 </style>
-<section class="sem"><header><b>Antes</b><span></span></header><svg class="cena"></svg></section>
-<section class="com"><header><b>Depois</b><span></span></header><svg class="cena"></svg></section>
-<script src="../../js/demo/demo.js"></script>
-<script src="../../js/explica.js"></script>
+<header><div class="lados"><i></i><span>Antes</span><span>Depois</span></div><div class="fala"><span></span><span></span></div></header>
+<main><div><svg class="cena"></svg></div></main>
+<div class="anda"><i></i></div>
+<script src="./visual.js"></script>
 <script>
-const lados = [...document.querySelectorAll('section')], svgs = lados.map((s) => s.querySelector('svg'));
+// O demo.js é do painel e do app: aqui ele entra com as peças trocadas pelas do README (visual.js), sem mudar o arquivo.
+// Ler arquivo vizinho pede --allow-file-access-from-files, que gerar.mjs já passa.
+const texto = (f) => { const x = new XMLHttpRequest(); x.open('GET', f, false); x.send(); return x.responseText; };
+const troca = (s, de, por) => { if (s.split(de).length !== 2) throw new Error('demo.js mudou, e visual.js não encaixa mais: ' + de); return s.replace(de, () => por); };
+const TROCA = 'passeio, mouse, menu, linhaDoTempo, monitor, controles, clip', MAIS = 'fx, recorte, regua, faixa, codigo, LIN, CAB, TOPO, COL, corpo, coroa, filme, foto, fundo, recortada, FCOELHO, FCOROA, onda';
+let demo = texto('../../js/demo/demo.js');
+demo = troca(demo, /const CASA = [^\n]+/, "const CASA = '../../js/demo/img/';");
+for (const p of ['pilula', 'balao']) demo = troca(demo, `const ${p} = `, `let ${p} = `);
+demo = troca(demo, 'const fxx = com ? jx + 124', 'const fxx = com ? jx + 136');          // a Inter é mais larga que a Segoe
+demo = troca(demo, 'MW / 2 + 22, 176', 'MW / 2, 146');                    // sem cobrir os botões do monitor
+demo = troca(demo, 'const PECAS = {', `const NOVAS = raiz.Visual({ VERM, ROSA, PR, COR, lim, mix, n, ret, bola, txt, linha, g, losango, seta, agulha, clip, meio, fim, ${MAIS} });\n  ({ ${TROCA}, pilula, balao } = NOVAS);\n  const PECAS = { ...NOVAS, balao, ${MAIS}, clip, linhaDoTempo, monitor, controles,`);
+document.head.append(Object.assign(document.createElement('script'), { textContent: demo }));
+</script>
+<script src="../../js/explica.js"></script>
+<script src="./cenas.js"></script>
+<script>
+const $ = (s) => document.querySelector(s), svg = $('svg.cena'), INI = .3, TROCA_S = .45, FIM = 1.1;
 let cena, dura;
-// A cena de um lado parada enquanto a outra toca: primeiro o antes, depois o depois.
-window.abrir = async (origem, id, sem, com) => {
-  const c = Explica[origem][id]; cena = { ...c, lados: c.caixa ? c.lados : null }; dura = c.dura;
-  lados.forEach((s, i) => { s.querySelector('span').textContent = [sem || c.sem, com || c.com][i]; });
-  svgs.forEach((s) => { s.setAttribute('viewBox', c.caixa || '0 0 320 180'); s.innerHTML = (c.imagens || '') + '<g></g>'; });
+window.abrir = async (nome, origem, id, sem, com) => {
+  const c = Explica[origem][id]; cena = Cenas[nome] || { ...c, lados: null }; dura = cena.dura;
+  document.querySelectorAll('.fala span').forEach((s, i) => { s.textContent = [sem || c.sem, com || c.com][i]; if (s.scrollWidth > 676) s.style.fontSize = Math.floor(21 * 676 / s.scrollWidth * 2) / 2 + 'px'; });
+  svg.setAttribute('viewBox', Cenas[nome] ? '0 0 640 360' : c.caixa || '0 0 320 180'); svg.innerHTML = Demo.IMAGENS + '<g></g>';
   await document.fonts.ready;
-  const fotos = [...document.querySelectorAll('image')].map((x) => x.getAttribute('href'));
-  await Promise.all([...new Set(fotos)].map((h) => { const i = new Image(); i.src = h; return i.decode(); }));
-  return .3 + dura[0] + .5 + dura[1] + 1;
+  await Promise.all([...new Set([...document.querySelectorAll('image')].map((x) => x.getAttribute('href')))].map((h) => { const i = new Image(); i.src = h; return i.decode(); }));
+  return INI + dura[0] + TROCA_S + dura[1] + FIM;
 };
-// Os dois lados estão na mesma página: sem nomes próprios, um usaria os recortes do outro.
-const nomear = (s, p) => s.replace(/\bid="(?!img-)/g, `id="${p}`).replace(/url\(#/g, `url(#${p}`).replace(/href="#(?!img-)/g, `href="#${p}`);
+// Primeiro o antes, depois o depois, no mesmo lugar: o botão desliza e a cena escurece um instante entre os dois.
 window.pintar = (t) => {
-  const a = Math.min(dura[0] - .02, Math.max(0, t - .3)), vez = t < .3 + dura[0] + .5 ? 0 : 1, b = vez ? Math.min(dura[1] - .02, t - .8 - dura[0]) : 0;
-  [a, b].forEach((x, i) => { svgs[i].lastElementChild.innerHTML = nomear(Explica.quadro(cena, x, !!i), 'l' + i + '-'); lados[i].classList.toggle('vez', vez === i); });
-  return new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => f(1))));
+  const corte = INI + dura[0] + TROCA_S / 2, com = t >= corte, x = com ? Math.min(dura[1] - .02, Math.max(0, t - corte - TROCA_S / 2)) : Math.min(dura[0] - .02, Math.max(0, t - INI));
+  const p = Math.max(0, Math.min(1, (t - corte + TROCA_S / 2) / TROCA_S)), e = p * p * (3 - 2 * p), i = $('.lados i'), f = document.querySelectorAll('.fala span'), l = document.querySelectorAll('.lados span'), a = $('.anda i');
+  svg.lastElementChild.innerHTML = Explica.quadro(cena, x, com);
+  svg.style.opacity = p > 0 && p < 1 ? Math.abs(p - .5) * 2 : 1;
+  i.style.transform = `translateX(${e * 88}px)`; i.style.background = p < .5 ? '#46464f' : '#dc2626';
+  l[0].className = com ? '' : 'vez'; l[1].className = com ? 'vez' : '';
+  f[0].style.opacity = Math.max(0, 1 - p * 2); f[1].style.opacity = Math.max(0, p * 2 - 1); f[1].style.transform = `translateX(${(1 - e) * 14}px)`;
+  a.style.transform = `scaleX(${Math.min(1, x / (dura[+com] - .02))})`; a.style.background = com ? '#dc2626' : '#8e8e96';
+  return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(1))));
 };
 </script>
