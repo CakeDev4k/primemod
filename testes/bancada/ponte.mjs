@@ -43,6 +43,13 @@ export function abrir() {
   return { js, host, fechar: () => p.kill() };
 }
 
+// Falha em segundos, e não depois do prazo de 15 minutos da Ponte, se o Premiere está ocupado ou o projeto é outro.
+export async function noTeste(P, prazo = 20000) {
+  let t;
+  const tarde = new Promise((_, ruim) => { t = setTimeout(() => ruim(new Error('O Premiere não respondeu em ' + prazo / 1000 + ' s: está ocupado ou com uma janela aberta')), prazo); });
+  try { await Promise.race([P.js('return 1;'), tarde]); } finally { clearTimeout(t); }
+}
+
 // O agente aberto também escreve em pedido.json: se o meu foi coberto antes de ser lido, vai de novo.
 const pasta = path.join(os.homedir(), 'AppData', 'Roaming', 'ThresholdMods', 'parenting');
 let n = 0, fila = Promise.resolve();

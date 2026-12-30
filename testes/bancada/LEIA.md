@@ -6,6 +6,8 @@ Precisa do Premiere 2027 aberto, da Ponte Claude (à parte; a variável `PONTE_C
 dela), do gravador instalado e, para comparar imagens, de Python com Pillow. Toda chamada
 confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e não mexe em nada.
 
+**Para rodar as principais de uma vez:** `node testar-premiere.mjs`, na raiz.
+
 - `ponte.mjs`, `base.mjs`: conversa com o Premiere e montagem da cena
 - `cena.mjs [pasta com fundo.png, pai.png e filho.png]`: usa `midia/` se não disser outra; cria a sequência "Parent bancada"
 - `velocidade.mjs`: tempo de ligar e refazer, por etapa

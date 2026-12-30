@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { trocar } from '../trocar.mjs';
 import { empacotar, publica } from '../empacotar.mjs';
 import crypto from 'node:crypto';
 const M = createRequire(import.meta.url)('../js/mods.js'), Q = createRequire(import.meta.url)('../js/quedas.js');
@@ -181,6 +182,22 @@ test('arquivo trocado e versão não testada ficam de fora; insistir vale só pa
   await liga('1'); await ate(NOVO, 'Motor', 'versao');
   await liga('0'); ficha(NOVO, { de: '27.0', ate: '27.0' }); await liga('1'); await ate(NOVO, 'Motor', 'ligado');
   vivo();
+});
+
+test('trocar com o programa aberto: entra o mod novo; se não montar ou for recusado, volta o de antes', async () => {
+  const reg = { ler: () => M.lerReg(spawnSync('reg', ['query', R, '/s'], { encoding: 'utf8' }).stdout, 'ThresholdModsHospedeiro\\Software\\ThresholdMods'), gravar: grava };
+  const cpp = path.join(tmp, 'mods', NOVO, 'mod.cpp'), era = fs.readFileSync(cpp, 'utf8'), dll = path.join(bin, 'mods', NOVO + '.dll');
+  const monta = () => { const s = spawnSync('pwsh', ['-NoProfile', '-File', path.join(pasta, 'build.ps1'), '-PastaMods', path.join(tmp, 'mods'), '-Saida', bin, '-So', NOVO], { encoding: 'utf8' }); return s.status ? s.stdout + s.stderr : ''; };
+  const pid = h.pid, com = (t) => { fs.writeFileSync(cpp, t); return trocar({ id: NOVO, bin, reg, montar: monta }); };
+  assert.ok(era.includes('modelo: exemplo'));
+  await com(era.replaceAll('modelo: exemplo', 'segunda: exemplo'));
+  assert.match(log(), /segunda: exemplo/); const boa = fs.readFileSync(dll);
+  await assert.rejects(com(era + '\nisto não compila'), /Não montou/);
+  assert.equal(le(NOVO, 'Motor'), 'ligado'); assert.deepEqual(fs.readFileSync(dll), boa);
+  await assert.rejects(com(era.replace(/BOOL Wh_ModInit\(\)\s*\{/, (x) => x + ' return FALSE;')), /recusou carregar. O de antes voltou/);
+  assert.equal(le(NOVO, 'Motor'), 'ligado'); assert.deepEqual(fs.readFileSync(dll), boa);
+  assert.equal(h.pid, pid); vivo();
+  await assert.rejects(trocar({ id: 'premiere-nada', bin, reg, montar: monta }), /não está ligado/);
 });
 
 test('motor trocado não entra', () => {

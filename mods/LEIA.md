@@ -6,7 +6,8 @@ um mod novo não mexe em mais nada do projeto.
 
 1. Copie `_modelo` com o nome do seu mod e preencha o `mod.json`.
 2. Escreva o `mod.cpp`.
-3. `build.ps1 -So <id>` monta só ele. Reabra o Premiere e o painel Mods, e ligue.
+3. `build.ps1 -So <id>` monta só ele. Reabra o Premiere e o painel Mods, e ligue. Daí em diante, `node trocar.mjs <id>` testa, monta e
+   troca com o Premiere aberto (precisa da Ponte Claude e de um projeto `teste-parent…`).
 4. `testar.ps1 -So <id>` roda os testes da pasta; sem `-So`, roda todos.
 
 | Arquivo | Para que serve |

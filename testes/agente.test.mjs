@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ler } from '../catalogo.mjs';
+import { peloAgente } from '../trocar.mjs';
 const require = createRequire(import.meta.url), raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const espera = (ms) => new Promise((f) => setTimeout(f, ms));
 
@@ -16,8 +17,8 @@ async function agente(reg, instalado) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-agente-')), pedidos = path.join(tmp, 'ThresholdMods', 'pedidos'), scripts = [], ditos = [], ordem = [];
   let aviso = null;
   const w = { console: { log: (t) => ditos.push(t) }, process: { env: { LOCALAPPDATA: tmp } }, setTimeout, setInterval: () => 0, URL,
-    require: (n) => (n === 'fs' ? { ...fs, watch: (p, f) => { aviso = f; } } : n === 'net' ? { connect: () => ({ setEncoding() {}, on() {} }) } : require(n)) };
-  w.window = w;
+    require: (n) => (n === 'fs' ? { ...fs, watch: (p, f) => { aviso = f; return { close: () => ordem.push('vigia fechada') }; } } : n === 'net' ? { connect: () => ({ setEncoding() {}, on() {}, destroy() { ordem.push('cano fechado'); } }) } : require(n)) };
+  w.window = w; w.location = { reload: () => ordem.push('recarregou') };
   const ctx = vm.createContext(w), roda = (f) => vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
   w.CATALOGO = ler();
   if (instalado) {
@@ -31,13 +32,13 @@ async function agente(reg, instalado) {
   w.Base = { cep, host: async (n) => { scripts.push('host ' + n); return { seq: 's', clipes: [{ id: 'a' }], filhos: [{ id: 'a' }] }; } };
   w.Vivo = { ligados: () => [], soltar: async (s, ids) => { scripts.push('soltar ' + ids); }, grafico() {}, pedido() {}, olha() {} };
   w.Gravador = { dormir: espera };
-  w.Sistema = { ler: async () => reg, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); }, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
+  w.Sistema = { ler: async () => reg, gravar: async (m) => { for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); }, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
   for (const f of ['js/mods.js', 'js/agente-mods.js', 'js/agente.js']) roda(f);
   for (let i = 0; i < 100 && !aviso; i++) await espera(10);
   assert.ok(aviso, 'o agente não terminou de abrir: ' + ditos);
   let n = 0;
-  return { tmp, scripts, ditos, ordem, pedidos, dados: path.dirname(pedidos), fim: () => fs.rmSync(tmp, { recursive: true }),
-    async pede(nome, t = '') { scripts.length = 0; fs.writeFileSync(path.join(pedidos, nome === 'acordar' ? nome : `${nome}-7-${++n}`), t); aviso(); await espera(250); } };
+  return { tmp, avisa: () => aviso(), scripts, ditos, ordem, pedidos, dados: path.dirname(pedidos), fim: () => fs.rmSync(tmp, { recursive: true }),
+    async pede(nome, t = '') { scripts.length = 0; fs.writeFileSync(path.join(pedidos, ['acordar', 'recarregar'].includes(nome) ? nome : `${nome}-7-${++n}`), t); aviso(); await espera(250); } };
 }
 const on = (id, op) => ({ ['Config\\' + id]: { Ligado: '1' }, ...(op && { ['Config\\' + id + '\\Opcoes']: op }) });
 const DUP = 'premiere-duplicar-sequencia', AN = 'premiere-aninhar';
@@ -90,4 +91,24 @@ test('mod instalado: os scripts vêm da pasta dele, e um trocado não roda', asy
   assert.deepEqual(a.scripts.filter((s) => /evalFile/.test(s)), []);
   assert.match(a.ditos.at(-1) || '', /trocado/);
   a.fim();
+});
+
+test('trocar um mod: a página escondida começa de novo, uma vez só', async () => {
+  const a = await agente(on(DUP));
+  await a.pede('recarregar');
+  assert.deepEqual(a.ordem.slice(-3), ['vigia fechada', 'cano fechado', 'recarregou']);
+  assert.deepEqual(fs.readdirSync(a.pedidos), []);
+  a.fim();
+});
+
+test('trocar liga e desliga pelo agente, e só enxerga o Premiere dele', async () => {
+  const reg = { ...on(DUP), [DUP]: { Motor: 'ligado', Pid: '7' } }, a = await agente(reg), v = peloAgente(DUP, a.dados, 3000), bate = setInterval(() => a.avisa(), 40);
+  try {
+    assert.deepEqual(await v.ler(), { ['Config\\' + DUP]: { Ligado: '1' }, [DUP]: { Motor: 'ligado' } });
+    await v.gravar('Config\\' + DUP, 'Ligado', '0'); assert.equal(reg['Config\\' + DUP].Ligado, '0');
+    reg[DUP].Pid = '8'; assert.equal((await v.ler())[DUP].Motor, '');
+    await assert.rejects(peloAgente('premiere-nada', a.dados, 300).ler(), /não respondeu/);
+    assert.equal(reg['Config\\premiere-nada'], undefined);
+    assert.deepEqual(fs.readdirSync(a.pedidos), []);
+  } finally { clearInterval(bate); a.fim(); }
 });

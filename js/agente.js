@@ -41,12 +41,26 @@
   const iniciar = async () => { const r = await Sistema.ler(); await mods.iniciar((id) => (r['Config\\' + id] || {}).Ligado === '1'); };
   await iniciar();
 
+  // trocar.mjs liga e desliga por aqui: o registro que um programa de fora enxerga pode ser uma cópia só dele.
+  async function trocar(f) {
+    let p;
+    try { p = JSON.parse(fs.readFileSync(path.join(pedidos, f), 'utf8')); fs.unlinkSync(path.join(pedidos, f)); } catch (e) { return; }
+    if (!Mods.CATALOGO.some((c) => c.id === p.id)) return;
+    if (p.ligado !== undefined) await Sistema.gravar({ ['Config\\' + p.id]: { Ligado: p.ligado === '1' ? '1' : '0' } });
+    const r = await Sistema.ler(), st = r[p.id] || {};
+    const s = path.join(dados, f + '.txt');
+    fs.writeFileSync(s + '.novo', JSON.stringify({ ligado: (r['Config\\' + p.id] || {}).Ligado || '0', motor: String(st.Pid) === Sistema.pid() ? st.Motor : '' })); fs.renameSync(s + '.novo', s);
+  }
+
   let ocupado = false;
   async function atender() {
     if (ocupado) return;
     ocupado = true;
     try {
       const l = fs.readdirSync(pedidos);
+      // Script de um mod mudou (trocar.mjs): a página escondida começa de novo. O cano antigo prenderia o lugar do novo.
+      if (l.includes('recarregar')) { fs.unlinkSync(path.join(pedidos, 'recarregar')); vigia.close(); if (cano) cano.destroy(); location.reload(); return; }
+      for (const f of l) if (/^troca-\d+$/.test(f)) await trocar(f);
       if (!Sistema.pid() && l.length) await Sistema.carregar();
       if (l.includes('acordar')) { fs.unlinkSync(path.join(pedidos, 'acordar')); await Sistema.carregar(); ligarCano(); await iniciar(); }
       await mods.atender(Sistema.pid(), iniciar);
@@ -95,6 +109,6 @@
   setInterval(ligarCano, 2000);
   ligarCano();
 
-  fs.watch(pedidos, () => setTimeout(atender, 30));
+  const vigia = fs.watch(pedidos, () => setTimeout(atender, 30));
   atender();
 })();
