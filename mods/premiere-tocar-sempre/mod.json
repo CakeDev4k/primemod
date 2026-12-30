@@ -1,0 +1,13 @@
+{
+  "nome": "Tocar sem parar",
+  "resumo": "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "tocar",
+  "grupo": "edicao",
+  "ordem": 57,
+  "premiere": { "de": "27.0", "ate": "27.0" },
+  "bibliotecas": ["gdi32"],
+  "agente": ["agente.js"],
+  "opcoes": []
+}

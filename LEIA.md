@@ -10,6 +10,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
 | Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar) |
+| Tocar sem parar | DLL vê se tocava quando o botão desceu; script toca de novo se o clique parou | provado no 27.0.1: clipe, vazio, régua, arrasto e cliques seguidos |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
 | Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
 | Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | só 2027; provado no 27.0.1 (ligar, cortes, precisão, camada de ajuste, Ctrl+Z) |
@@ -163,6 +164,17 @@ Já foram um painel, que saiu a pedido do dono. Agora moram onde a pessoa já es
 
 `js/agente-ferramentas.js` atende os pedidos, `js/ferramentas.js` decide, `js/ferramentas-contas.js` faz as contas e `jsx/ferramentas.jsx` mexe no
 Premiere. Recados e avisos usam o aviso do Curvas; com ele desligado, vão para o painel Events. Prova: `testes/bancada/ferramentas.mjs`.
+
+## Tocar sem parar (30/12)
+
+Medido no 27.0.1: clicar num clipe, no vazio ou no cabeçalho não para o vídeo. Quem para é o clique na régua, e o Gestos do mouse usa a
+régua para levar a agulha ("Clique move a agulha"). O mod não mexe no clique: olha o relógio no canto da timeline, que muda a cada quadro
+enquanto toca, e ao soltar o botão deixa o pedido `seguir-tocando`; o agente confere `isPlaying` e chama `player.play()`.
+
+- Toca sempre em velocidade normal: J/L acelerado volta a 1×.
+- Quem quer selecionar clipes sem a agulha pular desliga "Clique move a agulha" nos Gestos; aí o vídeo nem chega a parar.
+- Clicar no relógio não religa: é para digitar um tempo.
+- Provado também que não dá play sozinho: parado, cliques rápidos parado, parou e clicou, espaço e clicou.
 
 ## Aviso ao apagar clipe vinculado (30/12)
 
