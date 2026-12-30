@@ -167,6 +167,77 @@ int main(int, char** v) {
     auto m1 = partir(partir(itens(s)[2], '|')[1], ':');
     CONFERE(s[0] == 'G' && std::llabs(atoll(m1[0].c_str()) - std::llround(1.5 * kTicks)) < 2 && atoll(m1[6].c_str()) == std::llround(kTicks) && numero(m1[7]) < 150 && numero(m1[7]) > 80);
     volta();
+    // mover na lista do Premiere: ele guarda a velocidade, e a curva passaria do ponto
+    {
+        struct T { double seg, v, a[4]; int m = 5; };
+        auto monta = [&](std::vector<T> ks, int tipo = 0) { std::string r = "D\tn1\tClipe\t0.05\t0.7\t3600\t0\nP\tn1,1,1,M\tScale\t" + std::to_string(tipo); for (auto& k : ks) { char b[40]; snprintf(b, 40, "%g", k.v); char x[260]; snprintf(x, 260, "\nK\t%lld\t%.12g\t%g\t%d\t%.12g\t%.12g\t%.12g\t%.12g\t%s", (long long)std::llround(k.seg * kTicks), k.seg, k.v, k.m, k.a[0], k.a[1], k.a[2], k.a[3], b); r += x; } return r; };
+        auto novo = [&](const std::string& r) { ouvir(p, 60); g_pediu = false; falar(p, r); std::string z = ouvir(p, 120); size_t i = z[0] == 'V' ? 0 : z.find("\nV"); return i == std::string::npos ? std::string() : z.substr(i ? i + 1 : 0, z.find('\n', i + 1) - (i ? i + 1 : 0)); };
+        auto formato = [&](int seg) { std::vector<double> r; auto& q = g_d.ps[0]; for (int i = 0; i <= 40; i++) r.push_back((valorEm(q, q.ks[seg].t + (q.ks[seg + 1].t - q.ks[seg].t) * i / 40.0001) - q.ks[seg].v) / (q.ks[seg + 1].v - q.ks[seg].v)); return r; };
+        auto igualF = [](const std::vector<double>& a, const std::vector<double>& b) { for (size_t i = 0; i < a.size(); i++) if (std::fabs(a[i] - b[i]) > 1e-4) return false; return true; };
+        // "Chega macio" de 0 a 100 em 1 s
+        const T A{0, 0, {0, 1. / 6, 625, .16}}, B{1, 100, {0, .7, 0, 1. / 6}};
+        for (bool aberto : {true, false}) for (double para : {3., .3}) {
+            g_aberto = aberto;
+            falar(p, "R\n" + monta({A, B})); auto f0 = formato(0);
+            T C = B; C.seg = para; std::string m = novo(monta({A, C}));
+            CONFERE(!m.empty()); if (m.empty()) continue;
+            auto c = partir(m, '\t'); auto k = partir(partir(c[2], '|')[0], ':');
+            CONFERE(c.size() == 4 && c[1] == "n1,1,1,M" && std::fabs(numero(k[2 + 2]) - 625 / para) < 1e-6 && numero(k[5]) == .16 && k[0] == k[6]);
+            CONFERE(igualF(f0, formato(0)));
+            CONFERE(partir(partir(c[2], '|')[1], ':') == partir(partir(c[3], '|')[1], ':'));  // quem não muda vai igual
+            // Ctrl+Z que devolve só o tempo: refaz de volta. O que devolve tudo: nada a fazer
+            T A2 = A; A2.a[2] = 625 / para; m = novo(monta({A2, B})); CONFERE(!m.empty() && igualF(f0, formato(0)) && std::fabs(g_d.ps[0].ks[0].a[2] - 625) < 1e-6);
+            novo(monta({A, C})); CONFERE(novo(monta({A, B})).empty() && igualF(f0, formato(0)));
+        }
+        g_aberto = true;
+        // entortou com o mod desligado e foi lido assim: o Ctrl+Z para o que já valeu não é "corrigido" de novo
+        { T C = B; C.seg = 2.8; falar(p, "R\n" + monta({A, B})); falar(p, "R\n" + monta({A, C})); CONFERE(novo(monta({A, B})).empty() && g_d.ps[0].ks[0].a[2] == 625); }
+        // mudou a velocidade, o valor, ou nada: é da pessoa, não se mexe. A nossa gravação também não
+        falar(p, "R\n" + monta({A, B})); CONFERE(novo(monta({A, B})).empty());
+        { T C = B; C.v = 60; CONFERE(novo(monta({A, C})).empty()); C = A; C.a[2] = 300; CONFERE(novo(monta({C, B})).empty()); }
+        falar(p, "R\n" + monta({A, B})); { T C = B; C.seg = 2; CONFERE(novo("R\n" + monta({A, C})).empty()); }
+        // andaram todos juntos, ou tudo é reto: nada entorta
+        falar(p, "R\n" + monta({A, B})); { T C = A, D = B; C.seg = .5; D.seg = 1.5; CONFERE(novo(monta({C, D})).empty()); }
+        { T C = A, D = B; C.m = D.m = 0; falar(p, "R\n" + monta({C, D})); D.seg = 2; CONFERE(novo(monta({C, D})).empty()); }
+        // o primeiro também se move, e com dois juntos só os trechos das pontas mudam
+        const T E{2, 20, {-300, .3, 0, 1. / 6}}, F{3, 80, {0, .5, 0, 1. / 6}}; const T M{1, 100, {0, .7, -400, .2}};
+        falar(p, "R\n" + monta({A, M, E, F})); std::vector<double> fs[3] = {formato(0), formato(1), formato(2)};
+        { T m2 = M, e2 = E; m2.seg = 1.6; e2.seg = 2.6; CONFERE(!novo(monta({A, m2, e2, F})).empty()); for (int i = 0; i < 3; i++) CONFERE(igualF(fs[i], formato(i))); }
+        falar(p, "R\n" + monta({A, M, E, F})); { T a2 = A; a2.seg = .8; CONFERE(!novo(monta({a2, M, E, F})).empty() && igualF(fs[0], formato(0))); }
+        // passou por cima do vizinho: nenhum trecho sai da faixa dos dois valores
+        auto dentro = [&] { auto& q = g_d.ps[0]; for (size_t i = 0; i + 1 < q.ks.size(); i++) for (int j = 0; j < 40; j++) { double x = valorEm(q, q.ks[i].t + (q.ks[i + 1].t - q.ks[i].t) * j / 40.), a = std::min(q.ks[i].v, q.ks[i + 1].v), b = std::max(q.ks[i].v, q.ks[i + 1].v); if (x < a - .01 || x > b + .01) return false; } return true; };
+        falar(p, "R\n" + monta({A, M, E, F})); { T m2 = M; m2.seg = 2.5; CONFERE(!novo(monta({A, E, m2, F})).empty() && dentro()); }
+        // caiu em cima de outro, e ele sumiu
+        falar(p, "R\n" + monta({A, M, E, F})); { T m2 = M; m2.seg = 2; novo(monta({A, m2, F})); CONFERE(dentro()); }
+        // Alças sempre retas: a que foi puxada na lista do Premiere volta para a horizontal
+        {
+            const T N0{0, 0, {0, 1. / 6, 0, .4}}, N1{1, 100, {0, .4, 0, .4}}, N2{2, 50, {0, .4, 0, 1. / 6}};
+            T sobe = N1; sobe.a[0] = sobe.a[2] = 300;
+            falar(p, "R\n" + monta({N0, N1, N2})); CONFERE(novo(monta({N0, sobe, N2})).empty() && !dentro());  // desligada, é da pessoa
+            g_op[L"retas"] = L"1"; SendMessageW(g_ctl, kAjustes, 0, 0);
+            g_ult.clear(); falar(p, monta({N0, sobe, N2})); CONFERE(!dentro());  // já estava assim: fica
+            falar(p, "R\n" + monta({N0, N1, N2})); std::string m = novo(monta({N0, sobe, N2})); CONFERE(m.empty());  // e o Ctrl+Z até ela também
+            falar(p, "R\n" + monta({N0, N1, N2})); T s2 = sobe; s2.a[0] = s2.a[2] = 280; s2.a[3] = .7; m = novo(monta({N0, s2, N2}));
+            CONFERE(!m.empty() && dentro()); { auto& a = g_d.ps[0].ks[1].a; CONFERE(!a[0] && !a[2] && a[3] == .7 && a[1] == .4); }
+            // tipo trocado no Premiere: o lado reto continua reto, o outro deita
+            T r0 = N0, r1 = N1; r0.m = r1.m = 0; falar(p, "R\n" + monta({r0, r1, N2})); T b1 = N1; b1.a[0] = 100; b1.a[2] = 90; novo(monta({r0, b1, N2}));
+            CONFERE(g_d.ps[0].ks[1].a[0] == 100 && g_d.ps[0].ks[1].a[2] == 0);
+            // feita no gráfico: fica
+            falar(p, "R\n" + monta({N0, N1, N2})); s2.a[0] = 270; CONFERE(novo("R\n" + monta({N0, s2, N2})).empty() && g_d.ps[0].ks[1].a[0] == 270);
+            // valor trocado: o formato acompanha
+            falar(p, "R\n" + monta({A, B})); auto f0 = formato(0); { T C = B; C.v = 40; CONFERE(!novo(monta({A, C})).empty() && igualF(f0, formato(0))); }
+            g_op[L"retas"] = L"0"; SendMessageW(g_ctl, kAjustes, 0, 0); g_valeram.clear();
+        }
+        // no gráfico: passagem lisa pelo do meio, espremendo um lado, não passa do ponto
+        const T L0{0, 0, {0, 1. / 6, 0, .33}}, L1{1, 50, {50, .33, 50, .33}}, L2{2, 100, {0, .33, 0, 1. / 6}};
+        falar(p, "R\n" + monta({L0, L1, L2})); comecar_mudanca(); g_antes[0].ks[1].sel = true; g_ativas = {"n1,1,1,M"};
+        refazer(false, [](const Prop&, double& t, double&) { t = .1; }); CONFERE(dentro() && g_d.ps[0].ks[1].a[0] == g_d.ps[0].ks[1].a[2] && g_d.ps[0].ks[1].a[0] > 50);
+        // e passando por cima do vizinho com o mouse
+        falar(p, "R\n" + monta({A, M, E, F})); comecar_mudanca(); g_antes[0].ks[1].sel = true;
+        refazer(false, [](const Prop&, double& t, double&) { t = 2.5; }); CONFERE(g_d.ps[0].ks[2].v == 100 && dentro());
+        g_ativas.clear(); g_ult.clear(); g_antes.clear();
+        volta(); comando(kFicha + 1); bombear(30);
+    }
     // laço pega os três; a caixa escala em volta do lado oposto
     arrasta((float)g_rArea.left + 2, (float)g_rArea.top + 2, (float)(g_rArea.right - 4), (float)(g_rArea.bottom - g_rArea.top - 4));
     CONFERE(g_arr.g == kLaco);
@@ -458,7 +529,8 @@ int main(int, char** v) {
         falar(p, "F\t1\tn1\tn9\tPai\t\tlixo"); CONFERE(!visivel()); falar(p, "F\t1\tn1\tn9\tPai\t\t1,2,Transform"); CONFERE(visivel());
         // gráfico fechado: a seleção continua sendo perguntada, sem reler o gráfico
         while (ouvir(p, 150) != "") {}
-        g_aberto = false; pedir(); CONFERE(ouvir(p) == "S\n"); g_aberto = true;
+        g_aberto = false; g_vale = false; pedir(); CONFERE(ouvir(p) == "S\n"); g_vale = true;
+        g_pediu = false; pedir(); CONFERE(ouvir(p) == "L\n"); g_aberto = true;  // fechado também lê: é para ver quem moveu
         // o agente caiu ou soltou: destrava
         falar(p, "F\t1\tn1\t\t\t\t"); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 200, 300));
         falar(p, "F\t1\tn1\tn9\tPai\t\t1,2,Transform"); CONFERE(visivel());

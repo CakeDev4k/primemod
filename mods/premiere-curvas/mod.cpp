@@ -50,7 +50,7 @@ constexpr wchar_t kChave[] = TH_CHAVE;
 struct Chave {
     long long tk = 0, origem = 0;    // tempo do Premiere; origem: qual keyframe copiar
     double t = 0, v = 0;             // segundos desde o começo do clipe; número que o gráfico mostra
-    int modo = kReta;
+    int modo = kReta, bruto = -1;    // bruto: o tipo como o Premiere escreveu
     double a[4] = {0, 1.0 / 6, 0, 1.0 / 6};  // entrada (velocidade, influência), saída
     std::string txt;                 // o valor como o script escreveu
     bool sel = false;
@@ -1323,12 +1323,14 @@ bool nativoAndando() {
 }
 bool nativo(const Dados& d, double hist);
 void aplicarNativo();
+void seguirMovidos(Dados& d, bool nossa);
 
 void pedir() {
     if (nativoAndando()) return;  // no fim ele mesmo relê
-    // Gráfico fechado: basta saber de quem é a seleção, para a trava do Parent.
-    if (!g_aberto && g_travar && g_lista.pai && g_arr.g == kParado) { mandar("S"); return; }
-    if (!g_aberto || !g_vale || !g_graf.h || g_arr.g != kParado) return;
+    // Sem a área dos keyframes à vista, basta saber de quem é a seleção, para a trava do Parent.
+    if (!g_aberto && !g_vale && g_travar && g_lista.pai && g_arr.g == kParado) { mandar("S"); return; }
+    // Com o gráfico fechado também se lê: é ali que o Premiere entorta a curva de quem move um keyframe.
+    if (!g_vale || !g_graf.h || g_arr.g != kParado) return;
     // Uma leitura por vez; o que mudar no meio dela pede outra no fim.
     if (g_pediu && GetTickCount64() - g_pediuEm < 8000) { g_deNovo = true; return; }
     if (g_pediu) g_gravando = 0;  // a resposta se perdeu
@@ -1405,7 +1407,7 @@ void receber(const std::string& s) {
             k.tk = strtoll(c[1].c_str(), nullptr, 10);
             k.t = numero(c[2]);
             k.v = numero(c[3]);
-            k.modo = atoi(c[4].c_str());
+            k.modo = k.bruto = atoi(c[4].c_str());
             if (k.modo != kReta && k.modo != kParada) k.modo = kBezier;
             for (int i = 0; i < 4; i++) k.a[i] = numero(c[5 + i]);
             k.txt = c[9];
@@ -1425,6 +1427,7 @@ void receber(const std::string& s) {
     if (daSonda ? !nativo(d, hist) : nativoAndando()) return;
     // Tocando, o Premiere às vezes diz que não há clipe selecionado: a curva fica até parar.
     if (!daSonda && d.ps.empty() && !g_d.ps.empty() && GetTickCount64() - g_moveu < 500) { SetTimer(g_ctl, kRelogioLer, 600, nullptr); return; }
+    if (!daSonda) seguirMovidos(d, gravou);
     if (d.clipe != g_d.clipe) { g_livre = false; g_ativas.clear(); }
     for (auto& p : d.ps) for (auto& v : g_d.ps) if (p.id == v.id) for (auto& k : p.ks) for (auto& w : v.ks) if (k.tk == w.tk) k.sel = w.sel;
     g_d = std::move(d);
@@ -1528,22 +1531,144 @@ void tipoDe(int id) {
     terminar();
 }
 
-// Depois de mover: a curva de cada trecho acompanha o novo tamanho dele em vez de entortar.
+// Depois de mover: a curva de cada trecho acompanha o novo tamanho dele em vez de entortar. O Premiere guarda na alça
+// uma velocidade, e não um formato: num trecho mais longo, a mesma velocidade passa do ponto e volta.
 void acompanhar(Prop& p, const Prop& v) {
     if (!suaviza(p)) return;
-    auto de = [&](long long tk) { for (size_t i = 0; i < v.ks.size(); i++) if (v.ks[i].tk == tk) return (int)i; return -1; };
-    for (size_t i = 0; i + 1 < p.ks.size(); i++) {
+    const int nv = (int)v.ks.size(), np = (int)p.ks.size();
+    auto de = [&](long long tk) { for (int i = 0; i < nv; i++) if (v.ks[i].tk == tk) return i; return -1; };
+    // i: o trecho novo; o: o trecho de onde a alça veio. Passando por cima do vizinho, cada lado tem o seu.
+    auto leva = [&](double vel, int i, int o) {
+        if (o < 0 || o + 1 >= nv) return 0.;
+        double s0 = inclina(v, o), s1 = inclina(p, i);
+        // Trecho que sai e volta ao mesmo valor: só o tempo dá a medida.
+        if (std::fabs(s0) < 1e-12) return vel * (v.ks[o + 1].t - v.ks[o].t) / (p.ks[i + 1].t - p.ks[i].t);
+        return vel * s1 / s0;
+    };
+    for (int i = 0; i + 1 < np; i++) {
         int a = de(p.ks[i].origem), b = de(p.ks[i + 1].origem);
-        if (a < 0 || b != a + 1) continue;
-        double s0 = inclina(v, a), s1 = inclina(p, (int)i);
-        if (std::fabs(s0) < 1e-12) continue;
-        p.ks[i].a[2] = v.ks[a].a[2] * s1 / s0;
-        p.ks[i + 1].a[0] = v.ks[b].a[0] * s1 / s0;
+        if (a >= 0) p.ks[i].a[2] = leva(v.ks[a].a[2], i, a);
+        if (b >= 0) p.ks[i + 1].a[0] = leva(v.ks[b].a[0], i, b - 1);
     }
-    for (size_t i = 1; i + 1 < p.ks.size(); i++) {
+    // Passagem lisa por um keyframe continua lisa, mas sem passar do ponto se antes não passava.
+    for (int i = 1; i + 1 < np; i++) {
         int a = de(p.ks[i].origem);
-        if (a > 0 && v.ks[a].modo == kBezier && std::fabs(v.ks[a].a[0] - v.ks[a].a[2]) < 1e-6 * (1 + std::fabs(v.ks[a].a[0]))) p.ks[i].a[0] = p.ks[i].a[2] = (p.ks[i].a[0] + p.ks[i].a[2]) / 2;
+        if (a <= 0 || a + 1 >= nv || v.ks[a].modo != kBezier || std::fabs(v.ks[a].a[0] - v.ks[a].a[2]) > 1e-6 * (1 + std::fabs(v.ks[a].a[0]))) continue;
+        double &e = p.ks[i].a[0], &s = p.ks[i].a[2];
+        auto teto = [&](int seg, int o, double inf) {
+            double s0 = std::fabs(inclina(v, o)), f = std::max(inf, .001);
+            return std::fabs(inclina(p, seg)) / f * std::max(1., s0 < 1e-12 ? 1. : std::fabs(v.ks[a].a[0]) * f / s0);
+        };
+        double m = e * s < 0 ? 0 : (e + s) / 2, c = std::min(teto(i - 1, a - 1, p.ks[i].a[1]), teto(i, a, p.ks[i].a[3]));
+        e = s = std::clamp(m, -c, c);
     }
+}
+
+// Mover um keyframe na lista do Premiere, com o gráfico fechado, não passa por aqui: vemos na leitura seguinte. Mudou
+// de lugar com o mesmo valor e a mesma velocidade, então a curva entortou, e só ela é refeita. Vai sem histórico, para o
+// Ctrl+Z continuar sendo o de mover; se ele devolver só o tempo, a leitura vê outra mudança de lugar e refaz de volta.
+std::vector<Prop> g_ult;
+
+// Opção "Alças sempre retas": a alça mexida na lista do Premiere volta para a horizontal, na altura do keyframe dela, e o
+// valor não passa do ponto. Só o que mudou agora: o que já estava no projeto e o que se faz no gráfico ficam como estão.
+// Um estado que já valeu continua valendo, senão o Ctrl+Z que devolve uma alça inclinada seria desfeito aqui.
+bool g_retas = false;
+std::set<std::string> g_valeram;
+std::set<size_t> g_inteiras;  // a propriedade toda, como já esteve: voltar a ela não é mover
+std::string estado(const Prop& p, const Chave& k) {
+    char b[160];
+    snprintf(b, sizeof b, "|%lld|%d|%.6g|%.6g|%.6g|%.6g", k.tk, k.modo, k.a[0], k.a[1], k.a[2], k.a[3]);
+    return p.id + b;
+}
+size_t retrato(const Prop& p) {
+    std::string s;
+    for (auto& k : p.ks) s += estado(p, k) + "|" + k.txt;
+    return std::hash<std::string>{}(s);
+}
+bool mesmaChave(const Chave& a, const Chave& b) {
+    if (a.modo != b.modo || a.txt != b.txt) return false;
+    if (a.modo == kBezier) for (int i = 0; i < 4; i++) if (std::fabs(a.a[i] - b.a[i]) > 1e-6 * (1 + std::fabs(a.a[i]))) return false;
+    return true;
+}
+// Diz de onde veio cada keyframe (origem). Os que a pessoa pegou andam todos o mesmo tanto.
+bool deOnde(Prop& p, const Prop& v) {
+    if (p.ks.size() > v.ks.size()) return false;
+    std::map<long long, int> era;
+    for (int i = 0; i < (int)v.ks.size(); i++) era[v.ks[i].tk] = i;
+    const Chave* foi = nullptr;
+    for (auto& k : p.ks) if (auto o = era.find(k.tk); o == era.end() || !mesmaChave(k, v.ks[o->second])) { foi = &k; break; }  // caiu num lugar vazio ou em cima de outro
+    std::vector<long long> ds;
+    if (foi) for (auto& o : v.ks) if (mesmaChave(*foi, o)) ds.push_back(foi->tk - o.tk);
+    std::sort(ds.begin(), ds.end(), [](long long a, long long b) { return std::llabs(a) < std::llabs(b); });
+    for (long long d : ds) {
+        std::set<int> usados;
+        std::vector<int> qual;
+        for (auto& k : p.ks) {
+            int q = -1;
+            for (long long x : {k.tk, k.tk - d}) if (auto o = era.find(x); q < 0 && o != era.end() && !usados.count(o->second) && mesmaChave(k, v.ks[o->second])) q = o->second;
+            if (q < 0) break;
+            usados.insert(q); qual.push_back(q);
+        }
+        if (qual.size() < p.ks.size()) continue;
+        for (size_t i = 0; i < qual.size(); i++) p.ks[i].origem = v.ks[qual[i]].tk;
+        return true;
+    }
+    // Só o lugar mudou, na mesma ordem.
+    bool mudou = false;
+    if (p.ks.size() != v.ks.size()) return false;
+    for (size_t i = 0; i < p.ks.size(); i++) { if (!mesmaChave(p.ks[i], v.ks[i])) return false; mudou |= p.ks[i].tk != v.ks[i].tk; }
+    if (mudou) for (size_t i = 0; i < p.ks.size(); i++) p.ks[i].origem = v.ks[i].tk;
+    return mudou;
+}
+void endireitar(Prop& p, const Prop& v) {
+    const Prop era = p;
+    const int n = (int)p.ks.size();
+    for (int i = 0; i < n; i++) {
+        Chave& k = p.ks[i];
+        if (k.modo != kBezier || g_valeram.count(estado(p, k))) continue;
+        const Chave* o = nullptr;
+        for (auto& x : v.ks) if (x.tk == k.tk) o = &x;
+        if (!o) continue;
+        for (int s = 0; s < 2; s++) {
+            if (s ? i + 1 >= n : !i) continue;
+            double vel = k.a[s * 2], reta = inclina(era, s ? i : i - 1);
+            // De reta para bezier, o lado que ainda é a própria reta não curva nada.
+            bool mexeu = o->modo == kBezier ? std::fabs(vel - o->a[s * 2]) > 1e-6 * (1 + std::fabs(vel)) : std::fabs(vel - reta) > 1e-4 * (1 + std::fabs(reta));
+            if (mexeu) k.a[s * 2] = 0;
+        }
+    }
+}
+// O valor mudou e as velocidades não: a curva entorta do mesmo jeito que ao mover.
+bool soValor(const Prop& p, const Prop& v) {
+    if (p.ks.size() != v.ks.size()) return false;
+    for (size_t i = 0; i < p.ks.size(); i++) { Chave k = p.ks[i]; if (k.tk != v.ks[i].tk) return false; k.txt = v.ks[i].txt; if (!mesmaChave(k, v.ks[i])) return false; }
+    return true;
+}
+void seguirMovidos(Dados& d, bool nossa) {
+    if (d.ps.empty()) return;
+    // No meio do arrasto o lugar ainda vai mudar: espera soltar.
+    if (GetKeyState(VK_LBUTTON) < 0) { SetTimer(g_ctl, kRelogioLer, 250, nullptr); return; }
+    std::string s;
+    if (!nossa) for (auto& p : d.ps) for (auto& v : g_ult) if (p.id == v.id && suaviza(p) && !g_inteiras.count(retrato(p))) {
+        const Prop era = p;
+        bool mexe = false;
+        if (deOnde(p, v) || (g_retas && soValor(p, v))) acompanhar(p, v);
+        else if (g_retas) endireitar(p, v);
+        for (size_t i = 0; i < p.ks.size(); i++) {
+            Chave& k = p.ks[i];
+            k.origem = k.tk;
+            // Quem não muda vai do jeito que veio, e o script não toca nele.
+            if (k.modo != kBezier || mesmaChave(k, era.ks[i])) memcpy(k.a, era.ks[i].a, sizeof k.a); else { mexe = true; k.bruto = kBezier; }
+        }
+        if (!mexe) continue;
+        auto escreve = [](Prop q) { for (auto& k : q.ks) k.modo = k.bruto; return lista(q); };
+        s += "\t" + p.id + "\t" + escreve(p) + "\t" + escreve(era);
+    }
+    if (!s.empty()) mandar("V" + s);
+    g_ult = d.ps;
+    if (g_valeram.size() > 20000) g_valeram.clear();
+    if (g_inteiras.size() > 20000) g_inteiras.clear();
+    for (auto& p : d.ps) if (suaviza(p)) { g_inteiras.insert(retrato(p)); if (g_retas) for (auto& k : p.ks) g_valeram.insert(estado(p, k)); }
 }
 // Refaz as propriedades a partir de g_antes, passando cada keyframe selecionado por f(prop, tempo, valor).
 template <class F> void refazer(bool vira, F f) {
@@ -2712,6 +2837,7 @@ void ajustes() {
     Wh_FreeStringSetting(s);
     g_inteiro = Wh_GetIntSetting(L"inteiro") != 0;
     g_travar = Wh_GetIntSetting(L"travar") != 0;
+    g_retas = Wh_GetIntSetting(L"retas") != 0;
     g_comAncora = Wh_GetIntSetting(L"ancora") != 0;
     s = Wh_GetStringSetting(L"botao");
     g_cima = s && !wcscmp(s, L"cima");

@@ -176,6 +176,22 @@ enquanto toca, e ao soltar o botão deixa o pedido `seguir-tocando`; o agente co
 - Clicar no relógio não religa: é para digitar um tempo.
 - Provado também que não dá play sozinho: parado, cliques rápidos parado, parou e clicou, espaço e clicou.
 
+## Curva que não entorta (30/12)
+
+O Premiere guarda na alça uma velocidade, e não um formato. Mover um keyframe deixa o trecho maior ou menor com a mesma velocidade: o valor
+passa do ponto e volta. O gráfico já refazia a alça; quem movia na lista do Premiere, com o gráfico fechado, ficava sem isso.
+
+- `seguirMovidos` (mod Curvas) compara cada leitura com a anterior. Mudou o lugar e não mudaram valor nem velocidade: refaz a velocidade na
+  proporção do trecho novo. Só vê o clipe selecionado, com a área dos keyframes à vista, e que já foi lido uma vez antes de mover.
+- A correção entra sem histórico (`V`): o Ctrl+Z desfaz o mover, sem passo a mais, e a leitura seguinte acerta a curva se for preciso.
+- Com o gráfico fechado o mod agora lê os keyframes quando o painel se desenha e sossega, como já fazia aberto.
+- No gráfico: passar por cima do vizinho e a passagem lisa pelo keyframe do meio também não saem mais do ponto.
+- Opção "Alças sempre retas" (vem desligada): a alça puxada na lista do Premiere volta para a horizontal ao soltar, e trocar o valor não
+  entorta a curva. O que já estava no projeto e o que se faz no gráfico ficam como estão.
+- Provado no 27.0.1 arrastando na lista do Premiere: escala de 50 a 100, o segundo keyframe de 0,8 s para 2,8 s. Sem o mod o valor vai a 143; com
+  ele, 100. Alça puxada para cima: 146 sem a opção, 100 com ela. O Premiere conta cada um desses arrastos como dois passos no histórico, com ou sem o mod.
+- Falta provar no Premiere, só testado fora: os dois casos do gráfico.
+
 ## Aviso ao apagar clipe vinculado (30/12)
 
 Pai ou filho que sai da timeline (apagado, recortado, aninhado) mostra um aviso embaixo da janela do Premiere, com Desfazer. Vem logo
