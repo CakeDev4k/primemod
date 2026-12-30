@@ -5,13 +5,13 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 
 | Parte | Onde roda | Versões |
 |---|---|---|
-| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar, qualquer uma com esse menu |
-| Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | provado só numa timeline simulada, com os ícones do 27.0.1 |
+| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar testado no 27.0, em outra só com "Usar assim mesmo" |
+| Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada |
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
 | Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
-| Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | 2027; só provado fora do Premiere |
+| Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | só 2027; provado no 27.0.1 (ligar, cortes, precisão, camada de ajuste, Ctrl+Z) |
 
 ## Como funciona
 
@@ -113,7 +113,8 @@ pasta e abra `testes/previa-index.html` ou `previa-vinculos.html`.
 Cada mod é uma pasta em `mods`, com código, descrição, opções, versões aceitas, scripts e testes. `catalogo.mjs` confere os
 `mod.json` e gera o que o painel e o motor leem. **Para criar um mod: `mods/LEIA.md`.** O Tema e a Timeline leve também instalam
 no Windhawk como estão. O gráfico de Curvas e o Parenting ainda têm partes na base (`js/`, `jsx/host.jsx`, `uxp/`), porque um usa
-o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte.
+o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte:
+`node testar-premiere.mjs` roda as provas principais de uma vez. `node trocar.mjs <id>` troca um mod com o Premiere aberto.
 
 ## Preparar uma versão
 
