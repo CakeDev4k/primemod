@@ -76,8 +76,9 @@ export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'),
   return mods;
 }
 
-// Sem mostrar na tela.
+// Sem mostrar na tela. Com --senha-stdin, quem pergunta é outro programa (primemod-app/senhas.ps1).
 function pedirSenha(texto) {
+  if (process.argv.includes('--senha-stdin')) return Promise.resolve(fs.readFileSync(0, 'utf8').replace(/^\ufeff/, '').split(/\r?\n/)[0]);
   if (!process.stdin.isTTY) throw new Error('Rode num terminal: a senha é digitada por você');
   return new Promise((ok, ruim) => {
     process.stdout.write(texto); process.stdin.setRawMode(true); process.stdin.resume(); process.stdin.setEncoding('utf8');
@@ -95,11 +96,11 @@ function pedirSenha(texto) {
 export { novaChave };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const [a, b, assinado, app] = process.argv.slice(2);
+    const [a, b, assinado, app] = process.argv.slice(2).filter((x) => x !== '--senha-stdin');
     if (!a || !b) throw new Error('Uso: node empacotar.mjs --nova-chave <arquivo.pem>  ou  node empacotar.mjs <pasta vazia> <arquivo.pem>');
     if (a === '--nova-chave') {
       const s = await pedirSenha('Senha nova: ');
-      if (s !== await pedirSenha('De novo: ')) throw new Error('As senhas são diferentes');
+      if (!process.argv.includes('--senha-stdin') && s !== await pedirSenha('De novo: ')) throw new Error('As senhas são diferentes');
       novaChave(b, s);
       console.log('Pronto. Guarde uma cópia do arquivo e a senha fora deste PC, e rode build.ps1.');
     } else {
