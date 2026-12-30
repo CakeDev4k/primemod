@@ -3,7 +3,8 @@
 (function (raiz) {
   const fs = require('fs'), path = require('path'), os = require('os');
   // Os dois lados partem da pasta do usuário: o UXP não enxerga as variáveis do Windows.
-  const pasta = path.join(os.homedir(), 'AppData', 'Roaming', 'ThresholdMods', 'parenting');
+  // Mudou aqui, mude em uxp/parenting/main.js.
+  const pasta = path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Application Support'] : ['AppData', 'Roaming']), 'ThresholdMods', 'parenting');
   // O relógio do Node: o do navegador anda a um passo por segundo numa página escondida, como a do agente.
   const dormir = (ms) => new Promise((f) => require('timers').setTimeout(f, ms));
   let n = 0, fila = Promise.resolve();

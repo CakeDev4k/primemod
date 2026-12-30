@@ -45,7 +45,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
   Skew Axis marca o nosso efeito; ele não muda a imagem. Efeito mudado à mão não é regravado.
 - `js/parenting.js` decide, `jsx/host.jsx` lê e `uxp/parenting/main.js` grava numa transação.
   Quem chama é só o agente escondido (`js/seguidor.js`). A linha Parent do gráfico fala com
-  ele pelo cano das Curvas; o painel, por eventos do CEP (`js/elo.js`).
+  ele pelo cano das Curvas; os painéis, por eventos do CEP (`js/elo.js`).
 - Laço da linha Parent: cada parada do mouse vira um clique na janela da timeline, e o clipe
   que ficou selecionado é o que estava embaixo. Depois a seleção e a agulha voltam. O gráfico
   só clica com a seleção já guardada, e nunca antes da divisória das trilhas.
@@ -108,7 +108,7 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
 `build.ps1` (PowerShell 7, Rust e o compilador que vem com o Windhawk; só para quem desenvolve) monta `bin`, que fica fora
 do git. `-So <id>` monta um mod só; `-Saida <pasta>` monta sem tocar em `bin`. Depois, `testar.ps1` roda todos os testes que não
 precisam do Premiere, em cerca de um minuto, e em `nativo`, `cargo test --release --offline`. Prévia no navegador: sirva esta
-pasta e abra `testes/previa-index.html` ou `previa-vinculos.html`.
+pasta e abra `testes/previa-index.html` ou `previa-vinculos.html` (ou `previa-ferramentas.html`).
 
 Cada mod é uma pasta em `mods`, com código, descrição, opções, versões aceitas, scripts e testes. `catalogo.mjs` confere os
 `mod.json` e gera o que o painel e o motor leem. **Para criar um mod: `mods/LEIA.md`.** O Tema e a Timeline leve também instalam
@@ -144,3 +144,41 @@ depois de "Aninhar…" e deixa um pedido `duplicar-nest-<pid>-…`; quem faz é 
 A sequência é copiada (`clone`) e só a origem do clipe é trocada: corte, efeitos e keyframes são conferidos, e se algo
 mudar tudo volta. Áudio ligado vai junto, clipes escolhidos do mesmo nest dividem a cópia, e os nests de dentro também são
 copiados (opção "Duplicar os nests de dentro"). Testes: `duplicar-nest.test.mjs` e `testes/bancada/duplicar-nest.mjs`.
+
+## Painel Ferramentas (30/12)
+
+`ferramentas.html`, só script: `js/ferramentas.js` decide, `js/ferramentas-contas.js` faz as contas e `jsx/ferramentas.jsx` mexe no Premiere.
+
+- Ponto de âncora: nove posições, até 50 clipes. A Posição compensa, e a imagem fica onde estava no quadro da agulha; com escala ou
+  giro animado, só nesse quadro. Se o Premiere mudar a curva da Posição, tudo volta. Recusa âncora animada e clipe que é pai de outro.
+- Null de controle: `PrimeMod/null.png`, transparente, ao lado do projeto. Entra numa faixa livre acima dos escolhidos e vira o pai
+  deles pelo Parenting, então pede Premiere 2027 e o gravador. O projeto precisa estar salvo.
+- Camadas de ajuste: desliga as escolhidas (ou todas) que têm efeito e religa só as que desligou. A lista fica em `pausas.json`, em
+  `ThresholdMods`. O Premiere não deixa o script desligar um efeito sozinho: efeito posto direto no clipe não é pausado.
+- Âncora e pausa **não entram no Ctrl+Z** do Premiere: o painel tem Voltar (só a última troca, com o painel aberto) e Religar.
+
+Provado no 27.0.1 com `testes/bancada/ferramentas.mjs`, e com os botões do painel real. Prévia no navegador: `testes/previa-ferramentas.html`.
+
+## Aviso ao apagar clipe vinculado (30/12)
+
+Pai ou filho que sai da timeline (apagado, recortado, aninhado) mostra um aviso embaixo da janela do Premiere, com Desfazer. Vem logo
+depois, não antes: segurar a tecla Delete não pegaria menu, recorte nem ripple. O agente percebe (`perdas`, em `js/seguidor.js`) e o mod
+Curvas desenha (`abrirAviso`); com o Curvas desligado não há aviso. Desfazer volta só até o clipe reaparecer, e recusa se já houve outra
+edição. Se outro clipe cobrir o filho inteiro sem mudar a quantidade de clipes, ele não é percebido. Prova: `testes/bancada/perda.mjs`.
+
+## Parenting no Mac (30/12, sem prova num Mac)
+
+Só o Parenting: os mods são DLLs do Windows, e no Mac o painel não mostra nenhum. A linha Parent e o laço ficam no gráfico de
+Curvas, então ali vale o painel `PrimeMod: Parenting`
+(`vinculos.html`), que só entra no pacote do Mac; no Windows ele saiu em 30/12, porque ninguém usava. Sem o motor, pai com curva vira um keyframe por quadro.
+Os arquivos entre o painel e o gravador ficam em `~/Library/Application Support/ThresholdMods/parenting`.
+
+`pwsh montar-mac.ps1` deixa em `bin/mac` um zip para experimentar, sem assinatura. Num Mac com o Premiere 2027 e o Creative Cloud:
+
+1. Feche o Premiere e ponha a pasta `com.threshold.modspremiere` em `~/Library/Application Support/Adobe/CEP/extensions`.
+2. No Terminal: `defaults write com.adobe.CSXS.12 PlayerDebugMode 1`. Reinicie o Mac se o painel não aparecer.
+3. Abra `gravador.ccx` com dois cliques e aceite no Creative Cloud.
+4. Abra o Premiere, um projeto de teste e **Window > Extensions > PrimeMod: Parenting**.
+
+O que falta saber lá: se o painel abre, se o Creative Cloud aceita o gravador, se o UXP lê a pasta acima e se o desfazer se comporta igual.
+Testado aqui só com um Mac de mentira (`testes/mac.test.mjs`).

@@ -6,10 +6,12 @@
 //
 // Baseado no motor da Sinuosa, de Felix (FelyxArk), Apache 2.0. Ver AVISOS.md.
 const ppro = require('premierepro'), fs = require('fs'), os = require('os');
-const VERSAO = '0.1.0', CHAVE = 'threshold.parenting', EFEITO = 'AE.ADBE Geometry2';
+const VERSAO = '0.1.1', CHAVE = 'threshold.parenting', EFEITO = 'AE.ADBE Geometry2';
 // Parâmetros do Transform, pela posição.
 const UNIFORME = 2, MARCA = 6, CAMPOS = [['pos', 1], ['esc', 3], ['rot', 7]];
-const CASA = 'file:/' + os.homedir().replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/?$/, '/') + 'AppData/Roaming/ThresholdMods/parenting/';
+// No Mac a pasta do usuário começa por barra; no Windows, pela letra do disco. Mudou aqui, mude em js/gravador.js.
+const DADOS = /^\//.test(os.homedir()) ? 'Library/Application Support' : 'AppData/Roaming';
+const CASA = 'file:/' + os.homedir().replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/?$/, '/') + DADOS + '/ThresholdMods/parenting/';
 let pasta = '';
 
 const tempo = (t) => ppro.TickTime.createWithTicks(String(t));

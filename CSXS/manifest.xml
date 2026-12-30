@@ -2,7 +2,7 @@
 <ExtensionManifest Version="7.0" ExtensionBundleId="com.threshold.modspremiere" ExtensionBundleVersion="0.3.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ExtensionList>
     <Extension Id="com.threshold.modspremiere.panel" Version="0.3.0" />
-    <Extension Id="com.threshold.modspremiere.vinculos" Version="0.3.0" />
+    <Extension Id="com.threshold.modspremiere.ferramentas" Version="0.3.0" />
     <Extension Id="com.threshold.modspremiere.agente" Version="0.3.0" />
   </ExtensionList>
   <ExecutionEnvironment>
@@ -35,10 +35,10 @@
         </UI>
       </DispatchInfo>
     </Extension>
-    <Extension Id="com.threshold.modspremiere.vinculos">
+    <Extension Id="com.threshold.modspremiere.ferramentas">
       <DispatchInfo>
         <Resources>
-          <MainPath>./vinculos.html</MainPath>
+          <MainPath>./ferramentas.html</MainPath>
           <ScriptPath>./jsx/host.jsx</ScriptPath>
           <CEFCommandLine>
             <Parameter>--enable-nodejs</Parameter>
@@ -51,9 +51,9 @@
         <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
         <UI>
           <Type>Panel</Type>
-          <Menu>PrimeMod: Parenting</Menu>
+          <Menu>PrimeMod: Ferramentas</Menu>
           <Geometry>
-            <Size><Height>420</Height><Width>340</Width></Size>
+            <Size><Height>480</Height><Width>340</Width></Size>
             <MinSize><Height>240</Height><Width>260</Width></MinSize>
           </Geometry>
         </UI>

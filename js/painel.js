@@ -267,7 +267,7 @@
   addEventListener('focus', () => { if (!ocupado) ler(); });
   $('#premiere').textContent = versao ? 'Premiere ' + versao : '';
   (async () => {
-    if (!Mods.CATALOGO.length) { desenhar(); return recado('Nenhum mod instalado'); }
+    if (!Mods.CATALOGO.length) { desenhar(); return recado(Mods.MAC ? 'No Mac, por enquanto só o Parenting funciona' : 'Nenhum mod instalado'); }
     await Sistema.primeiraVez(await Sistema.ler());
     await ler();
     if (mods.some((m) => m.ligado)) await entrar();

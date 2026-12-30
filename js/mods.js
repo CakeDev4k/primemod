@@ -2,9 +2,13 @@
 'use strict';
 (function (raiz) {
   // Gerado de mods/<id>/mod.json por catalogo.mjs; carregado antes deste arquivo.
-  const CATALOGO = raiz.CATALOGO || [];
+  // Os mods são DLLs do Windows: no Mac só o Parenting, que é script e plugin, funciona.
+  const MAC = typeof process !== 'undefined' && process.platform === 'darwin';
+  const CATALOGO = (!MAC && raiz.CATALOGO) || [];
   const PAINEIS = [
-    { id: 'com.threshold.modspremiere.vinculos', nome: 'Parenting', resumo: 'Um clipe segue o movimento de outro', icone: 'elo', grupo: 'edicao' },
+    // Só no Mac: no Windows quem liga e solta é a linha Parent das Curvas (pedido do dono, 30/12/2026).
+    ...(MAC ? [{ id: 'com.threshold.modspremiere.vinculos', nome: 'Parenting', resumo: 'Um clipe segue o movimento de outro', icone: 'elo', grupo: 'edicao' }] : []),
+    { id: 'com.threshold.modspremiere.ferramentas', nome: 'Ferramentas', resumo: 'Âncora em 9 pontos, null de controle e pausa das camadas de ajuste', icone: 'ferramentas', grupo: 'edicao' },
   ];
   const RAIZ = 'HKCU\\Software\\ThresholdMods';
   const WINDHAWK = 'HKLM\\SOFTWARE\\Windhawk\\Engine\\Mods';
@@ -107,7 +111,7 @@
   const ligadoNoWindhawk = (wh) => ['premiere-timeline-leve', 'premiere-pro-theme', 'premiere-medidor-timeline']
     .some((id) => [wh['local@' + id], wh[id]].some((k) => k && k.LibraryFileName && k.Disabled !== 1));
 
-  const api = { CATALOGO, PAINEIS, RAIZ, WINDHAWK, CORES, lerReg, escreverReg, montar, normalizarCor, temaTexto, lerTema, doWindhawk, ligadoNoWindhawk };
+  const api = { MAC, CATALOGO, PAINEIS, RAIZ, WINDHAWK, CORES, lerReg, escreverReg, montar, normalizarCor, temaTexto, lerTema, doWindhawk, ligadoNoWindhawk };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.Mods = api;
 })(typeof window !== 'undefined' ? window : globalThis);

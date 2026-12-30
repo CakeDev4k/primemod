@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Ferramentas</title>
+  <link rel="stylesheet" href="../styles/painel.css">
+</head>
+<body>
+  <header><h1>Ferramentas</h1></header>
+  <main>
+    <section class="mod">
+      <div class="topo"><div class="cresce"><b id="t-ancora">Ponto de âncora</b><small>Clique onde ela deve ficar</small></div><div id="pontos"></div></div>
+      <button type="button" id="voltar-ancora" class="menor largo" disabled>Voltar a âncora</button>
+    </section>
+    <section class="mod">
+      <b id="t-null">Null de controle</b><small>Um clipe invisível move os selecionados</small>
+      <button type="button" id="null" class="menor forte largo" disabled>Criar null para os selecionados</button>
+      <p id="falta" class="aviso" hidden></p>
+    </section>
+    <section class="mod">
+      <b id="t-camadas">Camadas de ajuste</b><small>Pausa as selecionadas ou, sem seleção, todas as que têm efeito</small>
+      <div class="dupla"><button type="button" id="pausar" class="menor">Pausar</button><button type="button" id="religar" class="menor">Religar</button></div>
+      <p id="pausadas" class="aviso" hidden><span></span></p>
+    </section>
+  </main>
+  <p id="recado" role="status" hidden></p>
+  <script src="./previa-ferramentas.js"></script>
+  <script src="../js/base.js"></script>
+  <script src="../js/elo.js"></script>
+  <script src="../js/vinculo.js"></script>
+  <script src="../js/parenting.js"></script>
+  <script src="../js/ferramentas-contas.js"></script>
+  <script src="../js/ferramentas.js"></script>
+  <script src="../js/ferramentas-tela.js"></script>
+</body>
+</html>

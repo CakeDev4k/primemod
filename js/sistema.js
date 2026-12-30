@@ -1,6 +1,12 @@
 // Fala com o Windows: o registro do usuário e o carregador dos mods.
 'use strict';
 (function (raiz) {
+  // No Mac não há registro, motor nem mods: o painel lê uma lista vazia.
+  if (raiz.Mods.MAC) {
+    raiz.Sistema = { ler: async () => ({}), lerWindhawk: async () => ({}), gravar: async () => false, carregar: async () => 0, acordar() {}, primeiraVez: async () => false,
+      largarWindhawk: async () => 'erro', verQuedas: async () => [], quedas: () => [], esquecerQuedas: () => true, pid: () => '' };
+    return;
+  }
   const cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
   const M = raiz.Mods;
   const sis = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');

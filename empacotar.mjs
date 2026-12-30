@@ -11,7 +11,7 @@ import { ler, paletas } from './catalogo.mjs';
 const { COMECO, sha, conferir, lerLacre } = createRequire(import.meta.url)('./js/instalados.js');
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Escolhido um a um: o que não está aqui não sai deste PC.
-const PAINEL = ['CSXS', 'js', 'jsx', 'styles', 'uxp', 'index.html', 'agente.html', 'vinculos.html', 'aplicar.ps1', 'instalar-gravador.cmd', 'instalar-gravador.ps1',
+const PAINEL = ['CSXS', 'js', 'jsx', 'styles', 'uxp', 'index.html', 'agente.html', 'ferramentas.html', 'aplicar.ps1', 'instalar-gravador.cmd', 'instalar-gravador.ps1',
   'AVISOS.md', 'LICENCA', 'chave-publica.txt', 'bin/motor.dll', 'bin/motor.sha256', 'bin/carregar.exe'];
 
 const hash = (b) => sha(crypto, b);

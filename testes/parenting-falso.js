@@ -89,6 +89,7 @@
     const CASA = 'C:\\Users\\João da Silva', D = 'file:/C:/Users/João da Silva/AppData/Roaming/ThresholdMods/parenting/';
     const fsp = { readFile: async (f) => { if (!(f in S.disco)) throw new Error('não existe'); return S.disco[f]; }, writeFile: async (f, t) => { S.disco[f] = t; } };
     new Function('require', motor)((n) => ({ premierepro: ppro, os: { homedir: () => CASA }, fs: fsp }[n]));
+    S.ppro = ppro;
     let n = 0;
     S.pede = async (cmd, d, prazo) => {
       if (S.antesDe) S.antesDe(cmd);

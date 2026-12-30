@@ -12,8 +12,8 @@ const dormir = (ms) => new Promise((f) => setTimeout(f, ms));
 test.after(() => setTimeout(() => process.exit(), 50));
 
 async function novo(o = {}) {
-  const S = Falso({ host, motor }), ditos = [];
-  const s = Seguidor.criar({ host: S.host, pede: o.pede || S.pede, espera: (ms) => new Promise((f) => { setTimeout(f, ms).unref(); }), avisa() {}, agora: o.agora });
+  const S = Falso({ host, motor }), ditos = [], avisos = [];
+  const s = Seguidor.criar({ host: S.host, pede: o.pede || S.pede, espera: (ms) => new Promise((f) => { setTimeout(f, ms).unref(); }), avisa() {}, alerta: (l) => avisos.push(l), agora: o.agora });
   S.novo('pai', 1, 0, 90); S.novo('filho', 2, 10, 80); S.novo('longe', 3, 200, 300); S.novo('texto', 3, 0, 60, { info: null });
   S.anima('pai', 0, [[0, [0.2, 0.5]], [60, [0.7, 0.4]]]);
   S.sel = ['filho']; S.agulha = 20 * S.Q;
@@ -21,7 +21,7 @@ async function novo(o = {}) {
   const l = () => s.linha().split('\t').slice(0, 6), p = (x) => s.pedido(x, (r) => ditos.push(r));
   // O gráfico só clica depois que o agente guardou a seleção.
   const puxa = async () => { ditos.length = 0; p('PI\tfilho'); while (!ditos.length) await dormir(2); assert.equal(ditos[0], 'W\t0\t0\t'); };
-  return { S, s, l, p, ditos, puxa };
+  return { S, s, l, p, ditos, puxa, avisos };
 }
 
 test('a linha: lista só quem aparece junto, liga, troca e solta', async () => {
@@ -40,6 +40,37 @@ test('a linha: lista só quem aparece junto, liga, troca e solta', async () => {
   await p('PS\tfilho\t'); assert.equal(l()[3], ''); assert.equal(S.efeitos('filho').length, 0); assert.equal(S.st.dados, null);
   await p('PS\toutro\tpai'); assert.equal(S.efeitos('filho').length, 0, 'pedido de um clipe que já não é o da tela');
   S.sel = []; await s.selecao(); assert.deepEqual(l().slice(0, 3), ['F', '0', '']);
+});
+
+const apaga = (S, ...ids) => S.muda(() => { S.st.trilhas = S.st.trilhas.map((t) => t.filter((c) => !ids.includes(c.id))); });
+test('apagou o pai: avisa quem ficou sem ele, e Desfazer traz o pai e o vínculo de volta', async () => {
+  const { S, s, p, avisos } = await novo();
+  await p('PS\tfilho\tpai'); S.sel = ['texto']; await s.selecao(); await p('PS\ttexto\tpai'); await s.passo();
+  assert.deepEqual(avisos, []);
+  apaga(S, 'longe'); await s.passo(); assert.deepEqual(avisos, [], 'clipe sem vínculo não avisa');
+  apaga(S, 'pai'); await s.passo();
+  assert.equal(avisos.length, 1);
+  const c = avisos[0].split('\t');
+  assert.deepEqual(c.slice(0, 3), ['X', '1', '1']); assert.match(c[3], /^"pai · V2" saiu da timeline e era pai de 2 clipes$/); assert.match(c[4], /"filho".*"texto"|"texto".*"filho"/);
+  await s.passo(); assert.equal(avisos.length, 1, 'uma vez só');
+  await p('PU\t1'); await s.passo();
+  assert.ok(S.clip('pai')); assert.equal(S.clip('longe'), undefined, 'não volta além do pai');
+  assert.deepEqual(s.estado().linhas.map((l) => [l.p, l.aviso]), [['pai', ''], ['pai', '']]);
+  S.anima('pai', 0, [[0, [0.1, 0.1]], [60, [0.9, 0.9]]]); S.muda(() => {}); await s.passo(); assert.equal(s.estado().problema, '');
+});
+test('apagou o filho: aviso curto; mexer depois ou desfazer na mão não deixa o botão velho agir', async () => {
+  const { S, s, p, avisos } = await novo();
+  await p('PS\tfilho\tpai'); await s.passo();
+  apaga(S, 'filho'); await s.passo();
+  assert.equal(avisos[0], 'X\t1\t1\t"filho" saiu da timeline\tSeguia "pai · V2"');
+  S.muda(() => {}); await p('PU\t1'); assert.equal(S.clip('filho'), undefined); assert.match(avisos[1], /^X\t2\t0\tVocê já fez outra edição/);
+  S.volta(); S.volta(); await s.passo(); assert.ok(S.clip('filho'));
+  S.anima('pai', 0, [[0, [0.1, 0.1]], [60, [0.9, 0.9]]]); const era = JSON.stringify(S.efeitos('filho')); S.muda(() => {}); await s.passo(); await s.passo();
+  assert.notEqual(JSON.stringify(S.efeitos('filho')), era, 'o filho que voltou continua seguindo');
+  apaga(S, 'filho'); await s.passo(); assert.match(avisos.at(-1), /^X\t3\t1/);
+  S.volta(); await s.passo(); assert.equal(avisos.at(-1), 'X\t0');
+  const n = avisos.length; await p('PS\tfilho\t'); await s.passo(); assert.equal(avisos.length, n, 'soltar não é perder');
+  await p('PS\tfilho\tpai'); await s.passo(); apaga(S, 'pai', 'filho'); await s.passo(); assert.match(avisos.at(-1), /"filho" saiu da timeline\tSeguia/);
 });
 
 test('trava: diz ao gráfico qual Transform é o do Parent, e só enquanto há vínculo', async () => {

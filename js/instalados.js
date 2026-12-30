@@ -68,7 +68,7 @@
   const api = { COMECO, sha, conferir, lerLacre, ler, arquivo, lerLista, juntar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.Instalados = api;
-  if (typeof window === 'undefined' || !window.__adobe_cep__) return;
+  if (typeof window === 'undefined' || !window.__adobe_cep__ || process.platform === 'darwin') return;
   try {
     const fs = require('fs'), path = require('path'), crypto = require('crypto');
     const painel = decodeURIComponent(window.__adobe_cep__.getSystemPath('extension').replace(/^file:\/\/\/?/, ''));

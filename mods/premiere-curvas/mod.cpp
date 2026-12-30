@@ -34,6 +34,7 @@ constexpr UINT_PTR kRelogioAgulha = 8; // onde está a agulha, sem reler o gráf
 constexpr UINT_PTR kRelogioSolto = 9;  // relê sozinho quando a lista está coberta
 constexpr UINT_PTR kRelogioNativo = 10; // próximo passo do preset pedido no menu do Premiere
 constexpr UINT_PTR kRelogioFaixa = 11; // a explicação da trava some
+constexpr UINT_PTR kRelogioAviso = 12; // o aviso de clipe vinculado que saiu some
 constexpr UINT kListou = WM_APP + 8;   // a lista de efeitos foi desenhada
 constexpr UINT_PTR kRelogioLer = 1, kRelogioVivo = 2, kRelogioLaco = 3;
 constexpr double kTicks = 254016000000.0;
@@ -538,11 +539,12 @@ void icone(Tela& t, RECT r, int id, D2D1_COLOR_F k) {
         t.linha(x - 1.7f, y + 1.7f, x + 4.5f, y - 4.5f, k, 1.4f);
         t.trilha({{x + .7f, y - 4.9f}, {x + 4.9f, y - 4.9f}, {x + 4.9f, y - .7f}}, k, 1.4f);
         break;
-    case kAtualizaPai: {  // volta quase inteira, com a ponta em cima
+    case kAtualizaPai: {  // volta aberta à direita, terminando no canto da seta: juntas, viravam um círculo borrado
         std::vector<D2D1_POINT_2F> p;
-        for (int i = 0; i <= 20; i++) { double a = -.45 + 5. * i / 20; p.push_back({(float)(x + 4.6 * std::cos(a)), (float)(y + 4.6 * std::sin(a))}); }
+        for (int i = 0; i <= 28; i++) { double a = 5.53 * i / 28; p.push_back({(float)(x + 5.4 * std::cos(a)), (float)(y + 5.4 * std::sin(a))}); }
+        p.push_back({x + 5.4f, y - 2.3f});
         t.trilha(p, k, 1.4f);
-        t.trilha({{x + 4.9f, y - 5.6f}, {x + 4.3f, y - 1.8f}, {x + .6f, y - 2.4f}}, k, 1.4f);
+        t.trilha({{x + 5.4f, y - 5.8f}, {x + 5.4f, y - 2.3f}, {x + 1.9f, y - 2.3f}}, k, 1.4f);
         break;
     }
     case kDesfazer: {
@@ -1082,6 +1084,89 @@ bool barraMouse(const MSG& m) {
     return false;
 }
 
+// ------------------------------------------------------------------ aviso de clipe vinculado que saiu da timeline
+
+// Embaixo, sobre a janela do Premiere, sem tirar o foco dela: a tecla seguinte continua indo para a timeline.
+Tela g_aviso;
+struct { int n = 0, sobre = 0; bool volta = false; std::wstring titulo, detalhe; RECT botao{}, fecha{}; } g_diz;
+void fecharAviso() { if (g_ctl) KillTimer(g_ctl, kRelogioAviso); if (g_aviso.h) DestroyWindow(g_aviso.h); }
+// A maior janela solta desta thread: a principal, mesmo com o Effect Controls escondido ou o Premiere em segundo plano.
+HWND janelaMaior() {
+    struct Achado { HWND h = nullptr; long long a = 0; } m;
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND h, LPARAM l) -> BOOL {
+        auto& m = *(Achado*)l;
+        RECT r;
+        if (!IsWindowVisible(h) || IsIconic(h) || GetWindow(h, GW_OWNER) || !GetWindowRect(h, &r)) return TRUE;
+        long long a = (long long)(r.right - r.left) * (r.bottom - r.top);
+        if (a > m.a) m = {h, a};
+        return TRUE;
+    }, (LPARAM)&m);
+    return m.h;
+}
+void abrirAviso(int n, bool volta, const std::wstring& titulo, const std::wstring& detalhe) {
+    fecharAviso();
+    // Clicar num painel solto traz ele para a frente: vale a janela que a pessoa está usando.
+    HWND dono = GetForegroundWindow();
+    if (!dono || GetWindowThreadProcessId(dono, nullptr) != GetCurrentThreadId()) dono = janelaMaior();
+    RECT r;
+    if (!n || !dono || !recursos() || !GetWindowRect(dono, &r)) return;
+    g_diz = {n, 0, volta, titulo, detalhe, {}, {}};
+    int b = volta ? medir(L"Desfazer") + 24 : 0, w = std::clamp(std::max(medir(titulo), medir(detalhe)) + 14 + 12 + b + 34, 260, std::max(260, std::min(620, (int)(r.right - r.left) - 40))), a = 54;
+    g_diz.fecha = {w - 30, 15, w - 6, 39};
+    g_diz.botao = {w - 34 - b, 14, w - 34, 40};
+    g_aviso.h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, classeDe(L"ThCurvasAviso").c_str(), L"", WS_POPUP, (r.left + r.right - w) / 2, r.bottom - a - 46, w, a, dono, nullptr, eu(), nullptr);
+    if (!g_aviso.h) return;
+    ShowWindow(g_aviso.h, SW_SHOWNOACTIVATE);
+    if (g_ctl) SetTimer(g_ctl, kRelogioAviso, 12000, nullptr);
+}
+void pintarAviso() {
+    Tela& t = g_aviso;
+    if (!recursos() || !t.abrir()) return;
+    RECT c;
+    GetClientRect(t.h, &c);
+    int d = brilho(g_fundo) < .2 ? 1 : -1;
+    auto vivo = cor(d > 0 ? RGB(240, 240, 240) : RGB(20, 20, 20)), txt = cor(d > 0 ? RGB(175, 175, 175) : RGB(80, 80, 80));
+    t.rt->BeginDraw();
+    t.rt->Clear(cor(clareia(g_fundo, 16 * d)));
+    t.borda(c, cor(clareia(g_fundo, 46 * d)), 0);
+    t.rt->FillRectangle({0, 0, 3, (float)c.bottom}, t.tinta(cor(g_destaque)));
+    int dir = (g_diz.volta ? g_diz.botao.left : g_diz.fecha.left) - 10;
+    t.texto(caber(g_diz.titulo, dir - 14), {14, 8, dir, 27}, vivo, g_txt);
+    t.texto(caber(g_diz.detalhe, dir - 14), {14, 27, dir, 46}, txt, g_txt);
+    if (g_diz.volta) {
+        if (g_diz.sobre == 1) t.caixa(g_diz.botao, cor(clareia(g_fundo, 40 * d)));
+        t.borda(g_diz.botao, cor(clareia(g_fundo, 70 * d)));
+        t.texto(L"Desfazer", g_diz.botao, vivo, g_txtC);
+    }
+    if (g_diz.sobre == 2) t.caixa(g_diz.fecha, cor(clareia(g_fundo, 40 * d)));
+    float x = (g_diz.fecha.left + g_diz.fecha.right) / 2.f, y = (g_diz.fecha.top + g_diz.fecha.bottom) / 2.f;
+    t.linha(x - 3.5f, y - 3.5f, x + 3.5f, y + 3.5f, txt, 1.4f); t.linha(x + 3.5f, y - 3.5f, x - 3.5f, y + 3.5f, txt, 1.4f);
+    if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
+}
+LRESULT CALLBACK procAviso(HWND h, UINT m, WPARAM w, LPARAM l) {
+    POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    auto onde = [&] { return g_diz.volta && PtInRect(&g_diz.botao, p) ? 1 : PtInRect(&g_diz.fecha, p) ? 2 : 0; };
+    auto pinta = [&](int s) { if (s != g_diz.sobre) { g_diz.sobre = s; InvalidateRect(h, nullptr, FALSE); } };
+    switch (m) {
+    case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); pintarAviso(); EndPaint(h, &ps); return 0; }
+    case WM_ERASEBKGND: return 1;
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_MOUSEMOVE: {  // lendo: o tempo só volta a contar quando o mouse sai
+        pinta(onde());
+        if (g_ctl) KillTimer(g_ctl, kRelogioAviso);
+        TRACKMOUSEEVENT t = {sizeof t, TME_LEAVE, h, 0};
+        TrackMouseEvent(&t);
+        return 0;
+    }
+    case WM_MOUSELEAVE: pinta(0); if (g_ctl) SetTimer(g_ctl, kRelogioAviso, 4000, nullptr); return 0;
+    case WM_LBUTTONUP:
+        if (int o = onde()) { if (o == 1) mandar("PU\t" + std::to_string(g_diz.n)); fecharAviso(); }
+        return 0;
+    case WM_NCDESTROY: g_aviso.fechar(); g_aviso.h = nullptr; break;
+    }
+    return DefWindowProcW(h, m, w, l);
+}
+
 void repintar() { if (g_graf.h) InvalidateRect(g_graf.h, nullptr, FALSE); if (g_bot.h) InvalidateRect(g_bot.h, nullptr, FALSE); }
 
 // ------------------------------------------------------------------ dados
@@ -1158,6 +1243,9 @@ bool receberPai(const std::string& s) {
         std::vector<std::vector<std::string>> l;
         for (auto& x : partir(s, '\n')) { auto o = partir(x, '\t'); if (o[0] == "O" && o.size() >= 3 && l.size() < 200) l.push_back(o); }
         if (vale) menuPais(l);
+    } else if (c[0] == "X" && c.size() >= 2) {
+        c.resize(std::max<size_t>(c.size(), 5));
+        abrirAviso(atoi(c[1].c_str()), c[2] == "1", largo(c[3]), largo(c[4]));
     } else if (c[0] == "W" && c.size() >= 3) doLaco(atoi(c[1].c_str()), atoi(c[2].c_str()), c.size() > 3 ? largo(c[3]) : L"");
     else return false;
     return true;
@@ -2733,7 +2821,7 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
     case kSujou: SetTimer(h, kRelogioLer, 160, nullptr); return 0;
     case kNomear: abrirNome(); return 0;
     case kChegou: { auto* s = (std::string*)l; receber(*s); delete s; return 0; }
-    case kLigou: g_pediu = false; g_gravando = 0; g_lig = {}; porFaixa(); if (!w) fecharLaco(); repintar(); if (w) pedir(); return 0;
+    case kLigou: g_pediu = false; g_gravando = 0; g_lig = {}; porFaixa(); if (!w) { fecharLaco(); fecharAviso(); } repintar(); if (w) pedir(); return 0;
     case kAjustes: {
         bool era = g_inteiro, eraCima = g_cima;
         ajustes();
@@ -2745,6 +2833,7 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_TIMER:
         if (w == kRelogioLaco) passoDoLaco();
         else if (w == kRelogioFaixa) { KillTimer(h, w); if (g_faixa.h) InvalidateRect(g_faixa.h, nullptr, FALSE); }
+        else if (w == kRelogioAviso) fecharAviso();
         else if (w == kRelogioNativo) { KillTimer(h, w); if (nativoAndando()) mandar("N"); }
         else if (w == kRelogioLer) {
             // Os cliques do laço trocam a seleção a toda hora: o gráfico espera ele acabar.
@@ -2788,6 +2877,7 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     case kAcabou:
         fecharLaco();
+        fecharAviso();
         if (g_nome.h) DestroyWindow(g_nome.h);
         if (g_teclado) { UnhookWindowsHookEx(g_teclado); g_teclado = nullptr; }
         if (g_graf.h) DestroyWindow(g_graf.h);
@@ -2796,7 +2886,7 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (IsWindow(g_pai)) RedrawWindow(g_pai, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
         g_ctl = nullptr;
         DestroyWindow(h);
-        for (auto* n : {L"ThCurvas", L"ThCurvasBotao", L"ThCurvasNome", L"ThCurvasPreso"}) UnregisterClassW(classeDe(n).c_str(), eu());
+        for (auto* n : {L"ThCurvas", L"ThCurvasBotao", L"ThCurvasNome", L"ThCurvasPreso", L"ThCurvasAviso"}) UnregisterClassW(classeDe(n).c_str(), eu());
         solta(g_txt); solta(g_txtC); solta(g_txtD); solta(g_dw); solta(g_d2d);
         return 0;
     }
@@ -2819,6 +2909,8 @@ void comecar() {
     c.lpfnWndProc = procNome; c.lpszClassName = nm.c_str(); RegisterClassW(&c);
     std::wstring f = classeDe(L"ThCurvasPreso");
     c.lpfnWndProc = procFaixa; c.lpszClassName = f.c_str(); RegisterClassW(&c);
+    std::wstring av = classeDe(L"ThCurvasAviso");
+    c.lpfnWndProc = procAviso; c.lpszClassName = av.c_str(); RegisterClassW(&c);
     g_aberto = lerReg(L"Grafico") != L"0";
     g_caixa = lerReg(L"Caixa") != L"0";
     g_velocidade = lerReg(L"Velocidade") == L"1";

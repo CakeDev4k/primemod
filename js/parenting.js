@@ -24,6 +24,15 @@
     for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0; }
     return a.toString(36) + b.toString(36);
   }
+  // Tamanho do clipe em pixels da sequência com a escala em 100%. Na dúvida, recusa.
+  function quadro(c) {
+    const m = /^\s*(\d+)\s*x\s*(\d+)\s*\((\d+)[.,](\d+)\)/.exec(c.tam || '');
+    if (c.tam === 'seq') return [c.W, c.H];
+    if (!m || c.ajuste === null) throw new Error('Não consegui ler o tamanho de "' + c.nome + '"');
+    if (Number(m[3] + '.' + m[4]) !== 1) throw new Error('"' + c.nome + '" não tem pixel quadrado');
+    const w = +m[1], h = +m[2], f = c.ajuste ? Math.min(c.W / w, c.H / h) : 1;
+    return [w * f, h * f];
+  }
   const dela = (c) => ({ nome: c.nome, v: c.v, ini: c.ini, fim: c.fim, inp: c.inp }), dono = (p) => ({ nome: p.nome, ini: p.ini, inp: p.inp, v: p.v });
   // Quanto dois clipes aparecem juntos na timeline; e se usam trechos diferentes do mesmo arquivo,
   // que é o que separa um pedaço cortado de uma cópia.
@@ -52,6 +61,11 @@
     }
 
     const carregar = async (s) => aceitar(s, (await pede('ler', { seq: s })).dados);
+    // Depois de um Ctrl+Z: clipe apagado sai de L sem gravar nada, então o texto guardado é o mesmo quando ele volta.
+    async function recarregar(s) {
+      if (await carregar(s) || !texto) return;
+      for (const e of JSON.parse(texto).l) if (!doFilho(e.f) && await clipe(e.f, true)) L = L.concat(e);
+    }
     // Devolve true se os vínculos guardados não eram os que eu tinha.
     function aceitar(s, dados) {
       if (s === seq && dados === texto) return false;
@@ -67,15 +81,6 @@
 
     // ---------------------------------------------------------------- leitura
 
-    // Tamanho do clipe em pixels da sequência com a escala em 100%. Na dúvida, recusa.
-    function quadro(c) {
-      const m = /^\s*(\d+)\s*x\s*(\d+)\s*\((\d+)[.,](\d+)\)/.exec(c.tam || '');
-      if (c.tam === 'seq') return [c.W, c.H];
-      if (!m || c.ajuste === null) throw new Error('Não consegui ler o tamanho de "' + c.nome + '"');
-      if (Number(m[3] + '.' + m[4]) !== 1) throw new Error('"' + c.nome + '" não tem pixel quadrado');
-      const w = +m[1], h = +m[2], f = c.ajuste ? Math.min(c.W / w, c.H / h) : 1;
-      return [w * f, h * f];
-    }
     function serve(c, falta) {
       if (!c) throw new Error(falta);
       if (!c.mov) throw new Error('"' + c.nome + '" não tem Movimento');
@@ -541,11 +546,11 @@
       const r = [];
       for (const e of L) {
         const f = await clipe(e.f, true), p = await clipe(e.p), st = situacao(e, f);
-        if (st !== 'sem') r.push({ f: e.f, p: e.p, nome: f.nome, pai: p ? p.nome + ' · V' + (p.v + 1) : e.de.nome, aviso: st === 'mexido' ? 'O Transform foi mudado à mão' : p ? '' : 'O pai não está mais nesta sequência' });
+        if (st !== 'sem') r.push({ f: e.f, p: e.p, orfao: !p, nome: f.nome, pai: p ? p.nome + ' · V' + (p.v + 1) : e.de.nome, aviso: st === 'mexido' ? 'O Transform foi mudado à mão' : p ? '' : 'O pai não está mais nesta sequência' });
       }
       return r;
     }
-    const X = { carregar, ligar, soltar, refazer, atualizar, listar, voltarAte, tem: () => L.length > 0, vinculos: () => L, esquecer, seq: () => seq, semCurva: '' };
+    const X = { carregar, recarregar, ligar, soltar, refazer, atualizar, listar, voltarAte, tem: () => L.length > 0, vinculos: () => L, esquecer, seq: () => seq, semCurva: '' };
     return X;
   }
 
@@ -566,7 +571,7 @@
     };
   }
 
-  const api = { criar, relogio };
+  const api = { criar, relogio, quadro };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.Parenting = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -456,12 +456,25 @@ int main(int, char** v) {
         falar(p, "F\t1\tn1\t\t\t\t"); CONFERE(!visivel() && !pega(WM_LBUTTONDOWN, 200, 300));
         falar(p, "F\t1\tn1\tn9\tPai\t\t1,2,Transform"); CONFERE(visivel());
     }
+    // Clipe vinculado saiu da timeline: aviso com Desfazer, sem roubar o foco.
+    {
+        while (ouvir(p, 150) != "") {}
+        HWND foco = GetFocus();
+        falar(p, "X\t7\t1\t\"Personagem · V3\" saiu da timeline e era pai de 4 clipes\t\"Braço\", \"Perna\" e mais 2 ficam com o movimento que tinham, sem pai"); bombear(60);
+        CONFERE(g_aviso.h && IsWindowVisible(g_aviso.h) && GetFocus() == foco); foto(g_aviso.h, std::string(v[1]) + "/aviso.bmp");
+        auto clica = [&](RECT r) { SendMessageW(g_aviso.h, WM_LBUTTONUP, 0, MAKELPARAM((r.left + r.right) / 2, (r.top + r.bottom) / 2)); };
+        clica({0, 0, 40, 40}); CONFERE(g_aviso.h && ouvir(p, 100) == "");
+        clica(g_diz.botao); CONFERE(!g_aviso.h && ouvir(p) == "PU\t7\n");
+        falar(p, "X\t8\t0\tSem botão\t"); bombear(30); CONFERE(g_aviso.h); clica(g_diz.fecha); CONFERE(!g_aviso.h && ouvir(p, 100) == "");
+        falar(p, "X\t9\t1\ta\tb"); CONFERE(g_aviso.h); falar(p, "X\t0"); CONFERE(!g_aviso.h);
+        falar(p, "X\t10\t1\ta\tb"); CONFERE(g_aviso.h);  // e a queda do agente, mais abaixo, fecha
+    }
     // lixo no cano não derruba
     falar(p, "F\t1"); CONFERE(!IsWindowVisible(g_faixa.h)); falar(p, "W\t9"); falar(p, "M"); falar(p, "M\tn1\nO");
     falar(p, "K\t1"); falar(p, "P"); falar(p, "D\t1\t2"); falar(p, std::string(200000, 'x')); falar(p, "D\ta\tb\tnan\t1e999\nP\tx\ty\t0\nK\t0\tnan\tinf\t9\t1\t2\t3\t4\nK\t5\t0\t0\t0\t0\t0\t0\t0");
     bombear(100);
     CloseHandle(p); bombear(200);
-    CONFERE(!g_ligado);
+    CONFERE(!g_ligado && !g_aviso.h);
     p = CreateFileW(nome, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
     CONFERE(p != INVALID_HANDLE_VALUE);
     falar(p, dados);

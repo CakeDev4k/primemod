@@ -1,6 +1,7 @@
 // Roda escondido: põe os mods no Premiere quando ele abre e atende o menu da timeline.
 'use strict';
 (async function () {
+  if (Mods.MAC) return; // o Parenting já começou, em agente-parenting.js
   const fs = require('fs'), path = require('path');
   const pedidos = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'pedidos');
   try { fs.mkdirSync(pedidos, { recursive: true }); } catch (e) { return; }

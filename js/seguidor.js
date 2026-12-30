@@ -1,6 +1,6 @@
 // Cuida dos vínculos enquanto o Premiere está aberto. Vive no agente escondido, e só
 // nele: dois relógios regravando a mesma sequência apagariam o refazer um do outro.
-// A linha Parent do gráfico e o painel Parenting são duas telas disto aqui.
+// A linha Parent do gráfico e o painel Parenting (só no Mac) são duas telas disto aqui.
 //
 // O laço (escolher o pai arrastando até o clipe) segue o da Sinuosa, de Felix
 // (FelyxArk), Apache 2.0: cada parada do mouse vira um clique na timeline, e quem
@@ -8,12 +8,13 @@
 'use strict';
 (function (raiz) {
   const V = raiz.Vinculo || require('./vinculo.js'), P = raiz.Parenting || require('./parenting.js');
-  const FALTA = 'Falta o gravador do Parenting. Feche o Premiere e abra instalar-gravador.cmd, na pasta da extensão';
+  const MAC = typeof process !== 'undefined' && process.platform === 'darwin';
+  const FALTA = 'Falta o gravador do Parenting. Feche o Premiere e abra ' + (MAC ? 'gravador.ccx' : 'instalar-gravador.cmd') + ', na pasta da extensão';
   const MUITOS = 300;
   const LAMINA = 'Pegue a ferramenta de seleção (V) para ligar arrastando';
 
-  // o = { host, pede, espera, avisa(o que mudou) }
-  function criar({ host, pede, espera, avisa, agora }) {
+  // o = { host, pede, espera, avisa(o que mudou), alerta(linha para o aviso na tela do Premiere) }
+  function criar({ host, pede, espera, avisa, agora, alerta }) {
     agora = agora || Date.now;
     const X = P.criar({ host, pede, espera }), rel = P.relogio();
     let pronto = false, tentou = -1e9, falta = '', problema = '', erros = new Map(), linhas = [], seq = '';
@@ -22,6 +23,7 @@
     // filho: o clipe selecionado. Com vários é um nome inventado ("+1", "+2"...) que o gráfico
     // só devolve, e os de verdade ficam em grupo.
     let filho = '', grupo = [], voltas = 0, copia = false, qual = '', nota = null, laco = null, fechou = false;
+    let perda = null, avisos = 0; // o último aviso de clipe vinculado que saiu da timeline
     const rotulo = (k) => k.nome + ' · V' + (k.v + 1);
 
     // Um de cada vez: o relógio e os pedidos leem e gravam a mesma sequência.
@@ -79,16 +81,55 @@
     }
     const varios = () => grupo.length > 1;
 
+    // Um clipe vinculado saiu da timeline (apagado, recortado, aninhado). O Premiere não avisa antes: conto logo depois.
+    const nomes = (l) => { const n = [...new Set(l)].map((x) => '"' + x + '"'); return n.length < 3 ? n.join(' e ') : n[0] + ', ' + n[1] + ' e mais ' + (n.length - 2); };
+    function alertar(volta, titulo, detalhe) {
+      const limpo = (t) => t.replace(/[\t\r\n]/g, ' ');
+      if (alerta) alerta(['X', ++avisos, volta ? 1 : 0, limpo(titulo), limpo(detalhe)].join('\t'));
+      return avisos;
+    }
+    function calar() { if (perda) { perda = null; if (alerta) alerta('X\t0'); } }
+    async function perdas(era, antes, hist, preso) {
+      const orfaos = era.filter((x) => !x.orfao && linhas.some((l) => l.f === x.f && l.orfao));
+      let foram = [];
+      if (!orfaos.length && visto.clipes < antes.clipes) {
+        const l = era.filter((x) => !linhas.some((y) => y.f === x.f));
+        if (l.length) { const o = (await host('parOnde', { seq, ids: l.map((x) => x.f) })).l; foram = l.filter((_, i) => !o[i]); }
+      }
+      const l = orfaos.length ? orfaos : foram;
+      if (!l.length) return;
+      const pais = nomes(l.map((x) => x.pai)), filhos = nomes(l.map((x) => x.nome)), um = l.length === 1, umPai = new Set(l.map((x) => x.p)).size === 1;
+      const n = orfaos.length ? alertar(!preso, pais + (umPai ? ' saiu da timeline e era pai de ' : ' saíram da timeline e eram pais de ') + (um ? '1 clipe' : l.length + ' clipes'), filhos + (um ? ' fica com o movimento que tinha, sem pai' : ' ficam com o movimento que tinham, sem pai'))
+        : alertar(!preso, filhos + (um ? ' saiu da timeline' : ' saíram da timeline'), (um ? 'Seguia ' : 'Seguiam ') + pais);
+      perda = preso ? null : { n, seq, hist, antes: antes.hist, ids: [...new Set(l.map((x) => (orfaos.length ? x.p : x.f)))] };
+    }
+    // O botão Desfazer do aviso: volta passo a passo só até os clipes reaparecerem.
+    const desfazer = (n) => vez(async () => {
+      const p = perda;
+      if (!p || p.n !== n) return;
+      perda = null;
+      let e = await host('parEstado');
+      if (e.seq !== p.seq || e.hist !== p.hist) { alertar(false, 'Você já fez outra edição depois', 'Use o Ctrl+Z do Premiere para voltar até o clipe'); return; }
+      while (e.hist > p.antes) {
+        const h = e.hist;
+        await X.voltarAte(h - 1);
+        e = await host('parEstado');
+        if (e.hist >= h || (await host('parOnde', { seq: p.seq, ids: p.ids })).l.every(Boolean)) break;
+      }
+    });
+
     async function passo() {
       if (laco || !pronto) return;
       try {
         // folga: de quanto em quanto tempo contar os clipes sem o histórico ter andado (host.jsx).
         const e = await host('parEstado', { folga: linhas.length ? 3000 : 15000 });
-        if (e.seq !== seq) { seq = e.seq; linhas = []; erros = new Map(); }
+        if (e.seq !== seq) { calar(); seq = e.seq; linhas = []; erros = new Map(); }
+        else if (perda && e.hist < perda.hist) calar(); // a pessoa mesma desfez
         if (!e.seq) { rel.outraVez(); avisa(); return; }
         const r = rel.ve(e), mesma = visto && visto.seq === e.seq, parado = mesma && visto.hist === e.hist;
         if (!parado) mudo = false;
         else if (visto.clipes !== e.clipes) mudo = true;
+        const antes = mesma && e.hist >= visto.hist ? visto : null, era = linhas;
         visto = e;
         // Nada andou: de vez em quando confere assim mesmo. Com o número travado, sem parar.
         const olha = parado && (mudo || linhas.length) && agora() - ronda >= Math.max(mudo ? 400 : 3000, custo * (mudo ? 8 : 30));
@@ -100,9 +141,10 @@
           if (f.denovo) rel.outraVez();
           if (f.n) { rel.gravou(f.ate); visto = Object.assign({}, e, { hist: f.ate }); }
           if (!r.mudou && !f.n && !mudo && !problema) return;
-        } else { X.esquecer(); await X.carregar(e.seq); }
+        } else { X.esquecer(); await X.recarregar(e.seq); erros = new Map(); }
         problema = '';
         await listar();
+        if (antes && era.length) await perdas(era, antes, visto.hist, mudo || e.hist === antes.hist);
       } catch (e) {
         rel.outraVez(); problema = e.message; avisa();
         await espera(2000);
@@ -264,6 +306,7 @@
       else if (c[0] === 'PI') comecar(c[1], responde);
       else if (c[0] === 'PC') await passou(Number(c[1]), responde);
       else if (c[0] === 'PF') await soltou(Number(c[1]));
+      else if (c[0] === 'PU') await desfazer(Number(c[1]));
       else if (c[0] === 'PX') await desistir(Number(c[1]) || 0);
     }
 

@@ -13,6 +13,8 @@ export const PROVAS = (sai) => ({
   corte: ['corte.mjs'],
   estabilidade: ['estabilidade.mjs'],
   camera: ['camera.mjs', path.join(sai, 'camera')],
+  perda: ['perda.mjs', path.join(sai, 'perda')],
+  ferramentas: ['ferramentas.mjs', path.join(sai, 'ferramentas')],
   'duplicar-nest': ['duplicar-nest.mjs', path.join(B, 'midia'), path.join(sai, 'nest')],
 });
 

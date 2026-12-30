@@ -9,7 +9,7 @@ window.Vivo = (function () {
     const l = seg.linha();
     if (l !== ultima) { ultima = l; paraGrafico(l); }
   }
-  const seg = Seguidor.criar({ host: Base.host, pede: Gravador.pede, espera: Gravador.dormir, avisa });
+  const seg = Seguidor.criar({ host: Base.host, pede: Gravador.pede, espera: Gravador.dormir, avisa, alerta: (l) => { if (paraGrafico && !velho) paraGrafico(l); } });
   const velho = parseInt(JSON.parse(Base.cep.getHostEnvironment()).appVersion, 10) < 27;
   paraTela = Elo.atender(async (cmd, d) => {
     if (cmd === 'estado') { seg.preparar(); return seg.estado(); }
