@@ -9,14 +9,17 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), B = path.join(RAIZ, 'testes', 'bancada');
 
 // Uma por vez: todas mexem na mesma sequência. Prova nova entra aqui, e termina com "TUDO CERTO".
+// As de Parenting precisam do gravador, que só existe do 25.6 em diante.
+export const DO_PARENTING = ['corte', 'estabilidade', 'camera', 'perda', 'ferramentas'];
 export const PROVAS = (sai) => ({
+  versao: ['versao.mjs'],
   corte: ['corte.mjs'],
   estabilidade: ['estabilidade.mjs'],
   camera: ['camera.mjs', path.join(sai, 'camera')],
   perda: ['perda.mjs', path.join(sai, 'perda')],
   ferramentas: ['ferramentas.mjs', path.join(sai, 'ferramentas')],
-  'duplicar-nest': ['duplicar-nest.mjs', path.join(B, 'midia'), path.join(sai, 'nest')],
   gestos: ['gestos.mjs'],
+  'duplicar-nest': ['duplicar-nest.mjs', path.join(B, 'midia'), path.join(sai, 'nest')],
 });
 
 export function rodar(exe, args, prazo) {
@@ -66,7 +69,9 @@ async function principal(args) {
     const node = (a, prazo) => rodar(process.execPath, [path.join(B, a[0]), ...a.slice(1)], prazo);
     const abre = () => P.js('var q=app.project.sequences,i;for(i=0;i<q.numSequences;i++)if(String(q[i].name)==="Parent bancada"){app.project.openSequence(q[i].sequenceID);return 1;}return 0;');
     const preparar = async () => { await noTeste(P); if (await abre()) return; const r = await node(['cena.mjs'], 60000); if (r.codigo || !(await abre())) throw new Error('não montei a cena: ' + r.saida.slice(-300)); };
-    const provas = Object.fromEntries((quais.length ? quais : Object.keys(tem)).map((n) => [n, tem[n]]));
+    const versao = String(await P.js('return String(app.version);')), [maior, menor] = versao.split('.').map(Number), velho = maior < 25 || (maior === 25 && menor < 6);
+    const provas = Object.fromEntries((quais.length ? quais : Object.keys(tem).filter((n) => !velho || !DO_PARENTING.includes(n))).map((n) => [n, tem[n]]));
+    if (velho && !quais.length) console.log(`Premiere ${versao}: sem as provas de Parenting, que precisam do 25.6 ou mais novo`);
     const ruins = await todas({ provas, preparar, roda: (a) => node(a, 150000), diz: (t) => console.log(t), tempos });
     fs.writeFileSync(guarda, JSON.stringify(tempos));
     console.log(`${ruins.length ? ruins.length + ' com falha. Fotos em ' + sai : 'TUDO CERTO'} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);

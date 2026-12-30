@@ -17,13 +17,13 @@ public static string Foco(){int p;var i=new I();i.cb=Marshal.SizeOf(i);GetGUIThr
 public struct R{public int L,T,X,B;}public static IntPtr Pr,Nossa,Dela;public static string Tit="";
 public static void Acha(int id){EnumWindows((t,a)=>{int p;GetWindowThreadProcessId(t,out p);if(p!=id)return true;var k=new StringBuilder(200);GetClassName(t,k,200);var s=new StringBuilder(600);InternalGetWindowText(t,s,600);if(GetMenuItemCount(GetMenu(t))>4){Pr=t;Tit=s.ToString();}else if(k.ToString().StartsWith("ThAninhar-"))Nossa=t;else if(s.ToString()=="Nested Sequence Name")Dela=t;return true;},IntPtr.Zero);}}
 '@
-$p = @(Get-Process 'Adobe Premiere Pro' -EA SilentlyContinue)
+$p = @(Get-Process 'Adobe Premiere Pro' -EA SilentlyContinue | Where-Object { !$env:TH_PREMIERE -or $_.FileVersion -like "$env:TH_PREMIERE.*" })  # TH_PREMIERE=24 escolhe um, com dois abertos
 if ($p.Count -ne 1) { '{"erro":"mais de um Premiere, ou nenhum"}'; exit 1 }
 [An]::Acha($p[0].Id)
 if ([An]::Tit -notmatch '\\teste-parent') { '{"erro":"o Premiere aberto nao esta no projeto de teste"}'; exit 1 }
-if ($acao -eq 'nest') { $i = [An]::Item([An]::GetMenu([An]::Pr), 'Nest...'); if (!$i) { '{"erro":"sem o item Nest"}'; exit 1 }; [void][An]::PostMessage([An]::Pr, 0x111, [IntPtr][int64]$i, 0); Start-Sleep -Milliseconds 1500; [An]::Acha($p[0].Id) }
+if ($acao -eq 'nest') { $i = 0; foreach ($t in 'Nest...', "Aninhar$([char]0x2026)") { if (!$i) { $i = [An]::Item([An]::GetMenu([An]::Pr), $t) } }; if (!$i) { '{"erro":"sem o item Nest"}'; exit 1 }; [void][An]::PostMessage([An]::Pr, 0x111, [IntPtr][int64]$i, 0); Start-Sleep -Milliseconds 1500; [An]::Acha($p[0].Id) }
 elseif ($acao -eq 'comando') { [void][An]::PostMessage([An]::Pr, 0x111, [IntPtr][int64]$x, 0); Start-Sleep -Milliseconds 1500 }
-elseif ($acao -eq 'timeline') { $i = [An]::Primeiro([An]::GetMenu([An]::Pr), 'Timelines'); [void][An]::PostMessage([An]::Pr, 0x111, [IntPtr][int64]$i, 0); Start-Sleep -Milliseconds 800 }
+elseif ($acao -eq 'timeline') { $i = 0; foreach ($t in 'Timelines', 'Linhas de tempo') { if (!$i) { $i = [An]::Primeiro([An]::GetMenu([An]::Pr), $t) } }; [void][An]::PostMessage([An]::Pr, 0x111, [IntPtr][int64]$i, 0); Start-Sleep -Milliseconds 800 }
 elseif ($acao -eq 'clicar') { $d = [An]::GetDpiForWindow([An]::Nossa) / 96; $l = [IntPtr](([int]($y * $d) -shl 16) -bor [int]($x * $d)); [void][An]::PostMessage([An]::Nossa, 0x201, 1, $l); Start-Sleep -Milliseconds 60; [void][An]::PostMessage([An]::Nossa, 0x202, 0, $l); Start-Sleep -Milliseconds 700 }
 elseif ($acao -eq 'foto') { $h = if ([An]::Nossa -ne 0) { [An]::Nossa } else { [An]::Dela }; $r = New-Object An+R; [void][An]::GetWindowRect($h, [ref]$r); $b = New-Object Drawing.Bitmap ($r.X - $r.L), ($r.B - $r.T); $g = [Drawing.Graphics]::FromImage($b); $d = $g.GetHdc(); [void][An]::PrintWindow($h, $d, 2); $g.ReleaseHdc($d); $b.Save($sai) }
 [An]::Nossa = [An]::Dela = 0; [An]::Acha($p[0].Id)

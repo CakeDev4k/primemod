@@ -50,6 +50,18 @@ export async function noTeste(P, prazo = 20000) {
   try { await Promise.race([P.js('return 1;'), tarde]); } finally { clearTimeout(t); }
 }
 
+// Pedindo "x.png", o 24.0 grava x.png e o 27 grava x.png.png. Devolve f, com o segundo nome, quando o arquivo para de crescer.
+export async function exportado(f, voltas = 80) {
+  const curto = f.replace(/\.png\.png$/, '.png');
+  for (let i = 0, a = -1; i < voltas; i++) {
+    await dormir(150);
+    const g = [f, curto].find((x) => fs.existsSync(x)), n = g ? fs.statSync(g).size : 0;
+    if (n && n === a) { if (g !== f) fs.renameSync(g, f); break; }
+    a = n;
+  }
+  return f;
+}
+
 // O agente aberto também escreve em pedido.json: se o meu foi coberto antes de ser lido, vai de novo.
 const pasta = path.join(os.homedir(), 'AppData', 'Roaming', 'ThresholdMods', 'parenting');
 let n = 0, fila = Promise.resolve();

@@ -7,6 +7,9 @@
 //!
 //! O desvio só entra na primeira vez que o script pede, e só age no pedido
 //! seguinte.
+//!
+//! Até o 26.2 o Premiere é um programa pequeno com centenas de DLLs; depois virou um arquivo só.
+//! O código é o mesmo: muda em que arquivo cada parte mora (`parte`).
 
 use crate::registro::{gravar, ler};
 use iced_x86::{Decoder, DecoderOptions, Instruction, Mnemonic, OpKind, Register};
@@ -21,7 +24,7 @@ const NOME: &[u8] = b"\0setInterpolationTypeAtKey\0";
 
 struct Secao { va: usize, tam: usize, arq: usize, bruto: usize, exec: bool }
 
-pub struct Exe { f: std::fs::File, secoes: Vec<Secao>, pub data: u32 }
+pub struct Exe { f: std::fs::File, secoes: Vec<Secao>, pub data: u32, base: u64, importa: usize, exporta: usize }
 
 fn u32em(b: &[u8], o: usize) -> Option<u32> { Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?)) }
 
@@ -38,7 +41,51 @@ impl Exe {
             let o = pe + 24 + op + 40 * i;
             secoes.push(Secao { tam: u32em(&b, o + 8)? as usize, va: u32em(&b, o + 12)? as usize, bruto: u32em(&b, o + 16)? as usize, arq: u32em(&b, o + 20)? as usize, exec: u32em(&b, o + 36)? & 0x2000_0000 != 0 });
         }
-        Some(Exe { f, data: u32em(&b, pe + 8)?, secoes })
+        let base = u64::from_le_bytes(b.get(pe + 48..pe + 56)?.try_into().ok()?);
+        Some(Exe { f, data: u32em(&b, pe + 8)?, secoes, base, importa: u32em(&b, pe + 144)? as usize, exporta: u32em(&b, pe + 136)? as usize })
+    }
+    fn n32(&mut self, rva: usize) -> Option<usize> { Some(u32::from_le_bytes(self.ler(rva, 4)?.try_into().ok()?) as usize) }
+    fn texto(&mut self, rva: usize) -> Option<String> {
+        let mut s = Vec::new();
+        for i in (0..4096).step_by(16) {
+            let b = self.ler(rva + i, 16)?;
+            if let Some(z) = b.iter().position(|c| *c == 0) { s.extend(&b[..z]); return String::from_utf8(s).ok(); }
+            s.extend(b);
+        }
+        None
+    }
+    /// De que DLL e com que nome vem o endereço importado nesta vaga.
+    fn importado(&mut self, vaga: usize) -> Option<(String, String)> {
+        let mut d = self.importa;
+        loop {
+            let (nomes, dll, vagas) = (self.n32(d)?, self.n32(d + 12)?, self.n32(d + 16)?);
+            if dll == 0 { return None; }
+            // Cada DLL tem as vagas dela em seguida, até um zero.
+            let mut i = 0;
+            while (vagas..vagas + 0x20000).contains(&vaga) && i < 0x20000 {
+                let v = u64::from_le_bytes(self.ler(nomes + i, 8)?.try_into().ok()?);
+                if v == 0 { break; }
+                if vagas + i == vaga { return if v >> 63 == 0 { Some((self.texto(dll)?, self.texto(v as usize + 2)?)) } else { None }; }
+                i += 8;
+            }
+            d += 20;
+        }
+    }
+    fn exportado(&mut self, nome: &str) -> Option<usize> {
+        if self.exporta == 0 { return None; }
+        let (n, funcs, nomes, ordens) = (self.n32(self.exporta + 24)?, self.n32(self.exporta + 28)?, self.n32(self.exporta + 32)?, self.n32(self.exporta + 36)?);
+        // A lista vem em ordem alfabética.
+        let (mut a, mut b) = (0, n);
+        while a < b {
+            let m = (a + b) / 2;
+            let p = self.n32(nomes + 4 * m)?;
+            match self.texto(p)?.as_str().cmp(nome) {
+                std::cmp::Ordering::Equal => { let o = self.ler(ordens + 2 * m, 2)?; return self.n32(funcs + 4 * u16::from_le_bytes([o[0], o[1]]) as usize); }
+                std::cmp::Ordering::Less => a = m + 1,
+                std::cmp::Ordering::Greater => b = m,
+            }
+        }
+        None
     }
     fn ler(&mut self, rva: usize, n: usize) -> Option<Vec<u8>> {
         let s = self.secoes.iter().find(|s| rva >= s.va && rva + n <= s.va + s.bruto.min(s.tam))?;
@@ -62,8 +109,10 @@ impl Exe {
             }
         }
     }
-    /// Função `indice` da tabela virtual da classe, na base que fica em `desvio`.
-    pub fn virtual_de(&mut self, base: u64, classe: &str, desvio: u32, indice: usize) -> Option<usize> {
+    /// Função `indice` da tabela virtual da classe, na base que fica em `desvio`. Sem desvio, a base (que não a
+    /// primeira) cuja tabela tem `tam` funções: o lugar dela muda de versão, e a forma não.
+    pub fn virtual_de(&mut self, classe: &str, desvio: Option<u32>, tam: usize, indice: usize) -> Option<usize> {
+        let base = self.base;
         let nome = format!(".?AV{classe}\0").into_bytes();
         let mut tipo = None;
         self.varrer(false, |rva, b| { tipo = b.windows(nome.len()).position(|x| x == &nome[..]).map(|i| rva + i - 16); tipo.is_some() });
@@ -71,25 +120,29 @@ impl Exe {
         let mut col = Vec::new();
         self.varrer(false, |rva, b| {
             for i in (0..b.len().saturating_sub(24).min(4 << 20)).step_by(4) {
-                if u32em(b, i + 12) == Some(tipo) && u32em(b, i) == Some(1) && u32em(b, i + 4) == Some(desvio) && u32em(b, i + 20) == Some((rva + i) as u32) { col.push(rva + i); }
+                if u32em(b, i + 12) == Some(tipo) && u32em(b, i) == Some(1) && u32em(b, i + 20) == Some((rva + i) as u32)
+                    && (match desvio { Some(d) => u32em(b, i + 4) == Some(d), None => u32em(b, i + 4) != Some(0) }) { col.push((base + (rva + i) as u64).to_le_bytes()); }
             }
             false
         });
-        if col.len() != 1 { return None; }
-        let alvo = (base + col[0] as u64).to_le_bytes();
         let mut tab = Vec::new();
         self.varrer(false, |rva, b| {
-            for i in (0..b.len().saturating_sub(8).min(4 << 20)).step_by(8) { if b[i..i + 8] == alvo { tab.push(rva + i + 8); } }
+            for i in (0..b.len().saturating_sub(8).min(4 << 20)).step_by(8) { if col.iter().any(|c| b[i..i + 8] == *c) { tab.push(rva + i + 8); } }
             false
         });
-        if tab.len() != 1 { return None; }
-        let b = self.ler(tab[0] + 8 * indice, 8)?;
-        let f = u64::from_le_bytes(b.try_into().ok()?).checked_sub(base)? as usize;
+        if desvio.is_none() { let mut v = tab.clone(); v.retain(|t| self.tamanho(*t) == tam); tab = v; }
+        let [tab] = tab[..] else { return None };
+        self.funcao(tab + 8 * indice)
+    }
+    /// O endereço guardado nesta posição, se for de código deste arquivo.
+    fn funcao(&mut self, rva: usize) -> Option<usize> {
+        let f = u64::from_le_bytes(self.ler(rva, 8)?.try_into().ok()?).checked_sub(self.base)? as usize;
         self.secoes.iter().any(|s| s.exec && f >= s.va && f < s.va + s.tam).then_some(f)
     }
+    fn tamanho(&mut self, tab: usize) -> usize { (0..64).take_while(|i| self.funcao(tab + 8 * i).is_some()).count() }
 
-    /// Os três pontos de que precisamos. Qualquer dúvida devolve nada.
-    pub fn achar(&mut self) -> Option<Pontos> {
+    /// No método do script: quem copia o keyframe, e quem aplica a ação (daqui ou importada).
+    fn metodo(&mut self) -> Option<(usize, Chamada)> {
         let mut texto = None;
         self.varrer(false, |rva, b| { texto = b.windows(NOME.len()).position(|x| x == NOME).map(|i| rva + i + 1); texto.is_some() });
         let texto = texto?;
@@ -120,16 +173,68 @@ impl Exe {
         // lea r9 ; movzx r8d ; lea rdx ; lea rcx ; call
         let ap = ins[j..].windows(5).position(|w| w[0].mnemonic() == Mnemonic::Lea && w[0].op0_register() == Register::R9
             && w[1].mnemonic() == Mnemonic::Movzx && w[1].op0_register() == Register::R8D
-            && w[2].mnemonic() == Mnemonic::Lea && w[2].op0_register() == Register::RDX
-            && w[3].mnemonic() == Mnemonic::Lea && w[3].op0_register() == Register::RCX && w[4].is_call_near())?;
-        let raiz = self.virtual_de(0x1_4000_0000, "Executor@BE@@", 528, 1)?;
-        Some(Pontos { pega: c.near_branch64() as usize, aplica: ins[j + ap + 4].near_branch64() as usize, raiz })
+            && matches!(w[2].mnemonic(), Mnemonic::Lea | Mnemonic::Mov) && w[2].op0_register() == Register::RDX
+            && matches!(w[3].mnemonic(), Mnemonic::Lea | Mnemonic::Mov) && w[3].op0_register() == Register::RCX && (w[4].is_call_near() || w[4].is_call_near_indirect()))?;
+        let f = &ins[j + ap + 4];
+        let f = if f.is_call_near() { Chamada::Daqui(f.near_branch64() as usize) } else if f.is_ip_rel_memory_operand() { Chamada::Vaga(f.ip_rel_memory_address() as usize) } else { return None };
+        Some((c.near_branch64() as usize, f))
     }
 }
+enum Chamada { Daqui(usize), Vaga(usize) }
 
-/// Endereços relativos dentro do executável.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Pontos { pub pega: usize, pub aplica: usize, pub raiz: usize }
+/// Onde fica a lista dentro da ação composta: a função que percorre as ações lê o fim e o começo dela, vizinhos.
+fn lista_da_composta(e: &mut Exe) -> Option<usize> {
+    let f = e.virtual_de("CompoundAction@BE@@", None, 4, 2)?;
+    let b = e.ler(f, 96)?;
+    let ins: Vec<Instruction> = Decoder::with_ip(64, &b, f as u64, DecoderOptions::NONE).into_iter().collect();
+    let campo = |i: &Instruction| (i.mnemonic() == Mnemonic::Mov && i.op0_register().is_gpr64() && i.op1_kind() == OpKind::Memory && i.memory_base() != Register::RSP && !i.is_ip_rel_memory_operand()).then(|| (i.memory_base(), i.memory_displacement64() as usize));
+    ins.windows(2).find_map(|w| { let (a, b) = (campo(&w[0])?, campo(&w[1])?); (a.0 == b.0 && a.1 == b.1 + 8 && (8..0x80).contains(&b.1)).then_some(b.1) })
+}
+
+/// O arquivo do Premiere em que uma parte mora: a DLL dela ou, nas versões de um arquivo só, o próprio programa.
+pub fn parte(exe: &std::path::Path, dll: &str) -> std::path::PathBuf { let d = exe.with_file_name(dll); if d.is_file() { d } else { exe.to_path_buf() } }
+
+/// Os três pontos de que precisamos. Qualquer dúvida devolve nada.
+pub fn achar(exe: &std::path::Path) -> Option<Pontos> {
+    let (script, fundo) = (parte(exe, "ScriptLayerPPro.dll"), parte(exe, "Backend.dll"));
+    let mut s = Exe::abrir(&script)?;
+    let (pega, aplica) = s.metodo()?;
+    let aplica = match aplica {
+        Chamada::Daqui(r) => Ponto::novo(&script, r)?,
+        Chamada::Vaga(v) => {
+            let (dll, nome) = s.importado(v)?;
+            if !nome.contains("ExecuteActionWithoutUndo@BE@@") { return None; }
+            let p = exe.with_file_name(dll);
+            Ponto::novo(&p, Exe::abrir(&p)?.exportado(&nome)?)?
+        }
+    };
+    let mut f = Exe::abrir(&fundo)?;
+    let raiz = f.virtual_de("Executor@BE@@", None, 14, 1)?;
+    Some(Pontos { pega: Ponto::novo(&script, pega)?, aplica, raiz: Ponto::novo(&fundo, raiz)?, lista: lista_da_composta(&mut f)? })
+}
+
+/// Um endereço do Premiere: o arquivo e o lugar dentro dele.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ponto { pub arquivo: String, pub rva: usize }
+impl Ponto {
+    fn novo(p: &std::path::Path, rva: usize) -> Option<Ponto> { Some(Ponto { arquivo: p.file_name()?.to_str()?.to_string(), rva }) }
+    /// Onde ele está agora na memória. Nada se o arquivo ainda não foi carregado.
+    unsafe fn aqui(&self) -> Option<usize> {
+        let w: Vec<u16> = self.arquivo.encode_utf16().chain([0]).collect();
+        let (b, n) = medida(GetModuleHandleW(w.as_ptr()) as usize)?;
+        (self.rva != 0 && self.rva < n).then_some(b + self.rva)
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pontos { pub pega: Ponto, pub aplica: Ponto, pub raiz: Ponto, pub lista: usize }
+impl Pontos {
+    fn escrito(&self) -> String { [&self.pega, &self.aplica, &self.raiz].map(|p| format!("{:x}@{}", p.rva, p.arquivo)).join("|") + &format!("|{:x}", self.lista) }
+    fn lido(t: &str) -> Option<Pontos> {
+        let [a, b, c, l] = t.split('|').collect::<Vec<_>>()[..] else { return None };
+        let um = |p: &str| { let (r, a) = p.split_once('@')?; Some(Ponto { arquivo: a.to_string(), rva: usize::from_str_radix(r, 16).ok()? }) };
+        Some(Pontos { pega: um(a)?, aplica: um(b)?, raiz: um(c)?, lista: usize::from_str_radix(l, 16).ok()? })
+    }
+}
 
 /// Como o Premiere guarda um keyframe, até onde nos interessa.
 #[repr(C)]
@@ -151,6 +256,8 @@ static RECUSA: Mutex<String> = Mutex::new(String::new());
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static APLICA: AtomicUsize = AtomicUsize::new(0);
 static RAIZ_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
+/// Onde a ação composta guarda a lista: +0x10 no 2026 e no 2027, +0x18 no 2024.
+static LISTA: AtomicUsize = AtomicUsize::new(0);
 
 // ---- desfazer
 //
@@ -194,7 +301,7 @@ unsafe fn mudar(acao: *const Acao) {
     if classe(*a, ".?AV?$Action@VComponentAddKeyframeAction@BE@@").is_none() { return; }
     let Some(m) = trava(&MUDA).take() else { return };
     let (k, dono) = (*a.add(6) as *mut Keyframe, *a.add(7));
-    if k.is_null() || k as usize % 8 != 0 || dono == 0 { return; }
+    if k as usize % 8 != 0 || dono % 8 != 0 || !legivel(k as usize, 64) || !legivel(dono, 16) { return; }
     let Some(tipo) = classe((*k).vt, ".?AV?$Keyframe@") else { return };
     // Só mexe se a forma for a esperada e se a cópia for só da ação e do script que a criou.
     if (*k).tempo as usize != *a.add(8) || contador(&[0, 0, dono], 8).load(Ordering::Acquire) > 3 { return; }
@@ -239,7 +346,7 @@ unsafe fn colher(acao: &Acao, fundo: usize, ks: &mut Vec<*mut usize>, viu: &mut 
     let a = acao[0] as *mut usize;
     if classe(*a, ".?AV?$Action@VComponentAddKeyframeAction@BE@@").is_some() { ks.push(a); return; }
     if classe(*a, ".?AVCompoundAction@BE@@").is_some() && fundo < 4 {
-        let [ini, fim, _] = *((acao[0] + 0x10) as *const [usize; 3]);
+        let [ini, fim, _] = *((acao[0] + LISTA.load(Ordering::Acquire)) as *const [usize; 3]);
         let tam = std::mem::size_of::<Acao>();
         if ini == 0 || fim < ini || (fim - ini) % tam != 0 || (fim - ini) / tam > 200_000 { return; }
         for i in 0..(fim - ini) / tam { colher(&*((ini + i * tam) as *const Acao), fundo + 1, ks, viu); }
@@ -259,7 +366,7 @@ unsafe fn completar(acao: *const Acao) {
     for (a, l) in ks.iter().zip(&arma.lista) {
         let Some((t, modo, al)) = l else { continue };
         let k = *a.add(6) as *mut Keyframe;
-        if k.is_null() || k as usize % 8 != 0 || classe((*k).vt, ".?AV?$Keyframe@").is_none() || (*k).tempo != *t || *a.add(8) != *t as usize { arma.viu.push_str("[forma] "); return; }
+        if k as usize % 8 != 0 || !legivel(k as usize, 64) || classe((*k).vt, ".?AV?$Keyframe@").is_none() || (*k).tempo != *t || *a.add(8) != *t as usize { arma.viu.push_str("[forma] "); return; }
         faz.push((k, *modo, *al));
     }
     for (k, modo, al) in &faz { (**k).modo = *modo; (**k).alcas = *al; }
@@ -274,7 +381,7 @@ unsafe extern "system" fn raiz(este: *mut c_void, acao: *const Acao, a3: usize, 
     if !vez || acao.is_null() || (*acao)[0] == 0 || classe(*((*acao)[0] as *const usize), ".?AVCompoundAction@BE@@").is_none() { return original(este, acao, a3, a4, a5, a6); }
     let mut nossas = { let mut c = trava(&CARONA); c.levar = false; c.levadas = c.acoes.len(); std::mem::take(&mut c.acoes) };
     // vetor da composta: começo, fim e capacidade. Devolvido antes de alguém liberá-lo.
-    let lista = ((*acao)[0] + 0x10) as *mut [usize; 3];
+    let lista = ((*acao)[0] + LISTA.load(Ordering::Acquire)) as *mut [usize; 3];
     let dele = *lista;
     let ini = nossas.as_mut_ptr() as usize;
     let fim = ini + nossas.len() * std::mem::size_of::<Acao>();
@@ -288,15 +395,36 @@ static LIGAR: Mutex<Option<Result<(), String>>> = Mutex::new(None);
 
 type Pega = unsafe extern "system" fn(*mut c_void, *mut *mut Keyframe, *const c_void) -> *mut *mut Keyframe;
 
-unsafe fn modulo() -> (usize, usize) {
-    let b = GetModuleHandleW(std::ptr::null()) as usize;
+/// Dá para ler `n` bytes aqui? Numa versão com outra forma, o que parece um endereço pode não ser.
+unsafe fn legivel(p: usize, n: usize) -> bool {
+    use windows_sys::Win32::System::Memory::*;
+    if p < 0x10000 { return false; }
+    let mut m: MEMORY_BASIC_INFORMATION = std::mem::zeroed();
+    VirtualQuery(p as _, &mut m, std::mem::size_of_val(&m)) != 0 && m.State == MEM_COMMIT && m.Protect & (PAGE_NOACCESS | PAGE_GUARD) == 0 && p + n <= m.BaseAddress as usize + m.RegionSize
+}
+unsafe fn medida(b: usize) -> Option<(usize, usize)> {
+    if b == 0 { return None; }
     let pe = b + *((b + 0x3c) as *const u32) as usize;
-    (b, *((pe + 80) as *const u32) as usize)
+    Some((b, *((pe + 80) as *const u32) as usize))
+}
+/// O arquivo do Premiere em que este endereço está. Plugins e o Windows não contam.
+unsafe fn modulo(p: usize) -> Option<(usize, usize)> {
+    static NOSSOS: Mutex<Vec<(usize, usize)>> = Mutex::new(Vec::new());
+    if let Some(m) = trava(&NOSSOS).iter().find(|(b, n)| p >= *b && p < b + n) { return Some(*m); }
+    let mut h = std::ptr::null_mut();
+    if GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, p as _, &mut h) == 0 { return None; }
+    let m = medida(h as usize)?;
+    let mut w = [0u16; 1024];
+    let n = GetModuleFileNameW(h, w.as_mut_ptr(), 1024) as usize;
+    let casa = std::env::current_exe().ok()?;
+    if !std::path::PathBuf::from(String::from_utf16_lossy(&w[..n])).parent()?.as_os_str().eq_ignore_ascii_case(casa.parent()?) { return None; }
+    trava(&NOSSOS).push(m);
+    Some(m)
 }
 
 /// Nome da classe pelo RTTI: o que não for do próprio Premiere e do tipo esperado não é tocado.
 unsafe fn classe(vt: usize, prefixo: &str) -> Option<String> {
-    let (b, n) = modulo();
+    let (b, n) = modulo(vt)?;
     let dentro = |p: usize, t: usize| p >= b && p + t <= b + n && p % 4 == 0;
     if vt % 8 != 0 || !dentro(vt.checked_sub(8)?, 16) { return None; }
     let col = *((vt - 8) as *const usize);
@@ -318,8 +446,7 @@ unsafe extern "system" fn pega(este: *mut c_void, saida: *mut *mut Keyframe, tem
     if matches!(pedido, Pedido::Nada) || saida.is_null() || (*saida).is_null() || *saida as usize % 8 != 0 { return r; }
     let k = &mut **saida;
     let Some(classe) = classe(k.vt, ".?AV?$Keyframe@") else {
-        let (b, n) = modulo();
-        *RECUSA.lock().unwrap_or_else(|e| e.into_inner()) = format!("vt {:x} base {b:x} tam {n:x} tempo {} modo {} alcas {:?}", k.vt, k.tempo, k.modo, k.alcas);
+        *RECUSA.lock().unwrap_or_else(|e| e.into_inner()) = format!("vt {:x} modulo {:x?} tempo {} modo {} alcas {:?}", k.vt, modulo(k.vt), k.tempo, k.modo, k.alcas);
         return r;
     };
     let a = k.alcas;
@@ -337,23 +464,21 @@ unsafe fn ligar() -> Result<(), String> {
         let mut m = std::ptr::null_mut();
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, pega as *const () as _, &mut m);
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let mut e = Exe::abrir(&exe).ok_or("executável ilegível")?;
-        let selo = format!("{:08x}", e.data);
+        // As DLLs se atualizam junto, mas cada uma tem a sua data.
+        let datas: Option<Vec<String>> = ["ScriptLayerPPro.dll", "Backend.dll"].iter().map(|d| Exe::abrir(&parte(&exe, d)).map(|e| format!("{:08x}", e.data))).collect();
+        let selo = datas.ok_or("executável ilegível")?.join("-");
         let chave = "Software\\ThresholdMods\\Alcas";
-        let guardado = ler(chave, &selo).and_then(|v| {
-            let n: Vec<usize> = v.split(' ').filter_map(|x| usize::from_str_radix(x, 16).ok()).collect();
-            (n.len() == 3).then(|| Pontos { pega: n[0], aplica: n[1], raiz: n[2] })
-        });
-        let p = match guardado {
+        let p = match ler(chave, &selo).and_then(|v| Pontos::lido(&v)) {
             Some(p) => p,
-            None => { let p = e.achar().ok_or("esta versão do Premiere não é reconhecida")?; gravar(chave, &selo, &format!("{:x} {:x} {:x}", p.pega, p.aplica, p.raiz)); p }
+            None => { let p = achar(&exe).ok_or("esta versão do Premiere não é reconhecida")?; gravar(chave, &selo, &p.escrito()); p }
         };
-        let (b, n) = modulo();
-        if [p.pega, p.aplica, p.raiz].iter().any(|r| *r == 0 || *r >= n) { return Err("endereço fora do Premiere".to_string()); }
+        let onde = |p: &Ponto| p.aqui().ok_or("endereço fora do Premiere".to_string());
+        LISTA.store(p.lista, Ordering::Release);
+        let (pg, ap, rz) = (onde(&p.pega)?, onde(&p.aplica)?, onde(&p.raiz)?);
         crate::com_motor(|m| {
-            let trio = [(p.pega, pega as *const () as usize, &ORIGINAL), (p.aplica, aplica as *const () as usize, &APLICA), (p.raiz, raiz as *const () as usize, &RAIZ_ORIGINAL)];
-            for (rva, novo, guarda) in trio {
-                match m.preparar(DONO, b + rva, novo) { Ok(o) => guarda.store(o, Ordering::Release), Err(e) => { m.soltar(DONO); return Err(e); } }
+            let trio = [(pg, pega as *const () as usize, &ORIGINAL), (ap, aplica as *const () as usize, &APLICA), (rz, raiz as *const () as usize, &RAIZ_ORIGINAL)];
+            for (alvo, novo, guarda) in trio {
+                match m.preparar(DONO, alvo, novo) { Ok(o) => guarda.store(o, Ordering::Release), Err(e) => { m.soltar(DONO); return Err(e); } }
             }
             if m.aplicar() { Ok(()) } else { m.soltar(DONO); Err("não deu para ligar") }
         }).map_err(|e| e.to_string())
@@ -416,7 +541,7 @@ fn atender(t: &str) -> String {
         Some("juntar") => { recomecar(); trava(&CARONA).segurar = true; "{}".into() }
         Some("levar") => { let mut c = trava(&CARONA); c.segurar = false; c.levar = !c.acoes.is_empty(); format!("{}", c.acoes.len()) }
         Some("pronto") => format!("{}", recomecar()),
-        Some("estado") => format!("{{\"chamadas\":{},\"semKeyframe\":{},\"recusa\":\"{}\",\"original\":\"{:x}\",\"base\":\"{:x}\"}}", CHAMADAS.load(Ordering::Relaxed), SEM_KEYFRAME.load(Ordering::Relaxed), RECUSA.lock().unwrap_or_else(|e| e.into_inner()), ORIGINAL.load(Ordering::Relaxed), unsafe { modulo().0 }),
+        Some("estado") => format!("{{\"chamadas\":{},\"semKeyframe\":{},\"recusa\":\"{}\",\"original\":\"{:x}\"}}", CHAMADAS.load(Ordering::Relaxed), SEM_KEYFRAME.load(Ordering::Relaxed), RECUSA.lock().unwrap_or_else(|e| e.into_inner()), ORIGINAL.load(Ordering::Relaxed)),
         _ => erro("pedido desconhecido"),
     }
 }
@@ -427,15 +552,17 @@ fn atender(t: &str) -> String {
 pub unsafe extern "C" fn thVirtual(nome: *const c_char, desvio: u32, indice: u32) -> *mut c_void {
     std::panic::catch_unwind(|| {
         let nome = CStr::from_ptr(nome).to_str().ok()?;
-        let mut e = Exe::abrir(&std::env::current_exe().ok()?)?;
+        // Classe@Parte@@ mora em Parte.dll, quando existe.
+        let casa = nome.strip_suffix("@@").and_then(|n| n.rsplit('@').next()).unwrap_or("");
+        let p = parte(&std::env::current_exe().ok()?, &format!("{casa}.dll"));
+        let mut e = Exe::abrir(&p)?;
         let chave = format!("Software\\ThresholdMods\\Alcas\\{:08x}", e.data);
         let item = format!("{nome}+{desvio}.{indice}");
         let rva = match ler(&chave, &item).and_then(|v| usize::from_str_radix(&v, 16).ok()) {
             Some(r) => r,
-            None => { let r = e.virtual_de(0x1_4000_0000, nome, desvio, indice as usize)?; gravar(&chave, &item, &format!("{r:x}")); r }
+            None => { let r = e.virtual_de(nome, Some(desvio), 0, indice as usize)?; gravar(&chave, &item, &format!("{r:x}")); r }
         };
-        let (b, n) = modulo();
-        (rva != 0 && rva < n).then(|| (b + rva) as *mut c_void)
+        Ponto::novo(&p, rva)?.aqui().map(|a| a as *mut c_void)
     }).ok().flatten().unwrap_or(std::ptr::null_mut())
 }
 

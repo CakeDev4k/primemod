@@ -79,8 +79,65 @@ static void* g_tabela[8] = {nullptr, nullptr, nullptr, (void*)alturaFalsa};
 struct EfeitoFalso { alignas(8) char b[0x100]{}; EfeitoFalso(const char* n, int topo, int alt, int rolou = 0) { *(void**)b = g_tabela; strcpy(b + 0x50, n); *(size_t*)(b + 0x60) = strlen(n); *(size_t*)(b + 0x68) = 15; *(int*)(b + 0x70) = topo; *(int*)(b + 0x80) = alt - 1; *(int*)(b + 0x9c) = rolou; } };
 static size_t desenhoFalso(void*, void*, void*, void*) { return 7; }
 
+// A função `indice` da tabela da classe, como o motor acha, só que na DLL já carregada.
+static HMODULE g_modulos[2];
+static void* acharNaDll(const char* classe, unsigned desvio, unsigned indice) {
+    HMODULE m = strstr(classe, "@HSL@@") ? g_modulos[0] : g_modulos[1];
+    char* b = (char*)m; auto* nt = (IMAGE_NT_HEADERS*)(b + ((IMAGE_DOS_HEADER*)b)->e_lfanew); auto* s = IMAGE_FIRST_SECTION(nt);
+    std::string nome = std::string(".?AV") + classe; nome.push_back(0);
+    auto varre = [&](auto f) -> char* { for (int i = 0; i < nt->FileHeader.NumberOfSections; i++) if (!(s[i].Characteristics & IMAGE_SCN_MEM_EXECUTE)) { char *p = b + s[i].VirtualAddress, *q = p + std::min(s[i].Misc.VirtualSize, s[i].SizeOfRawData) - 24; for (; p < q; p += 8) if (f(p)) return p; } return nullptr; };
+    char* tipo = varre([&](char* p) { return !memcmp(p, nome.data(), std::min<size_t>(nome.size(), 24)) && !strcmp(p, nome.c_str()); });
+    if (!tipo) return nullptr;
+    const DWORD rva = (DWORD)(tipo - 16 - b); char* col = nullptr;
+    for (int par : {0, 4}) if (!col) if (char* p = varre([&](char* p) { auto* d = (DWORD*)(p + par); return d[0] == 1 && d[1] == desvio && d[3] == rva && d[5] == (DWORD)((char*)d - b); })) col = p + par;
+    char* tab = col ? varre([&](char* p) { return *(char**)p == col; }) : nullptr;
+    return tab ? ((void**)tab)[1 + indice] : nullptr;
+}
+// As posições lidas em cada Premiere de DLLs instalado, do 2024 em diante. Versão nova na máquina entra sozinha.
+static void conferirVersoes() {
+    WIN32_FIND_DATAW a;
+    const std::wstring raiz = L"C:\\Program Files\\Adobe\\";
+    HANDLE h = FindFirstFileW((raiz + L"Adobe Premiere Pro 20*").c_str(), &a);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        const std::wstring d = raiz + a.cFileName + L"\\";
+        const int ano = _wtoi(std::wstring(a.cFileName).substr(19).c_str());
+        if (ano < 2024 || GetFileAttributesW((d + L"HSL.dll").c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+        HMODULE m[3]; int i = 0;
+        // Só mapeadas: nada delas roda.
+        for (const wchar_t* n : {L"HSL.dll", L"HandlerEffectControls.dll", L"UIFramework.dll"}) { m[i] = LoadLibraryExW((d + n).c_str(), nullptr, DONT_RESOLVE_DLL_REFERENCES); CONFERE(m[i]); i++; }
+        g_modulos[0] = m[0]; g_modulos[1] = m[1];
+        const bool ok = lerForma(acharNaDll);
+        const Forma f = g_forma; g_forma = {};
+        printf("Premiere %d: efeitos %x filhos %x topo %x vale %x rolou %x caixa %x altura %d desenha %d\n", ano, f.efeitos, f.filhos, f.topo, f.naoVale, f.rolou, f.caixa, f.altura, f.desenha);
+        CONFERE(ok && f.altura >= 0 && f.lugar && f.lugarCaixa);
+        // Lidos à mão no 24.0.0.
+        if (ano == 2024) CONFERE(f.efeitos == 0x90 && f.filhos == 0x40 && f.topo == 0x78 && f.naoVale == 0xa5 && f.rolou == 0xbc && f.caixa == 0x530 && f.altura == 4 && f.desenha == 28);
+        for (auto x : m) if (x) FreeLibrary(x);
+    } while (FindNextFileW(h, &a));
+    FindClose(h);
+    // O nome em letras largas, curto e comprido.
+    alignas(8) char e[0x100]{}; g_forma.topo = 0x78; std::string n; wchar_t* s = (wchar_t*)(e + 0x58);
+    wcscpy(s, L"Motion "); *(size_t*)(e + 0x68) = 7; *(size_t*)(e + 0x70) = 7; CONFERE(nomeDe(e, n) && n == "Motion");
+    wchar_t c[] = L"Transformação "; *(wchar_t**)(e + 0x58) = c; *(size_t*)(e + 0x68) = wcslen(c); *(size_t*)(e + 0x70) = 15; CONFERE(nomeDe(e, n) && n == "Transformação");
+    // A lista inteira na forma do 24.0.0: um Transform com o obturador, lido como no Premiere novo.
+    {
+        struct Item { alignas(8) char b[0x600]{}; Item(const wchar_t* n, int topo, int alt) { static void* tab[8]; tab[4] = (void*)+[](void* e) { return *(int*)((char*)e + 0x100); }; *(void**)b = tab; wcscpy((wchar_t*)(b + 0x58), n); *(size_t*)(b + 0x68) = wcslen(n); *(size_t*)(b + 0x70) = 7; *(int*)(b + 0x78) = topo; *(int*)(b + 0x100) = alt; *(int*)(b + 0xbc) = 30; } };
+        static Item ef(L"Motion", 10, 90); static char* q[24]; static void* caixa[16] = {caixa};
+        for (int i = 0; i < 12; i++) q[i * 2] = (new Item(L"", 100 + i * 21, 21))->b;
+        *(void**)(q[18] + 0x530) = caixa; *(char***)(ef.b + 0x40) = q; *(char***)(ef.b + 0x48) = q + 24; ef.b[0xad] = 1; q[20][0xa5] = 1;
+        static void* es[] = {ef.b, nullptr}; static void* lista[64]; lista[0x90 / 8] = es; lista[0x98 / 8] = es + 2;
+        g_forma = {0x90, 0x40, 0x78, 0xa5, 0xbc, 0x530, 4, 28, nullptr, [](const void*, int* r) -> void* { r[0] = 150; return r; }};
+        Lista l; CONFERE(lerLista(lista, l) && l.es.size() == 1 && l.es[0].nome == "Motion" && l.es[0].topo == 10 && l.es[0].alt == 90 && l.rolou == 30);
+        CONFERE(l.es[0].coluna == 150 && l.es[0].livres[0].topo == 289 && l.es[0].livres[0].alt == 21 && l.es[0].livres[1].alt == 0);
+        g_forma.altura = -1; Lista v; CONFERE(!lerLista(lista, v));  // forma que não se conhece: não lê nada
+    }
+    g_forma = {}; g_largas = false;
+}
+
 int main(int, char** v) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    conferirVersoes();
     RegDeleteKeyW(HKEY_CURRENT_USER, TH_CHAVE);
     static const ThApi api = {
         [](size_t, void*, void*, void**) { return 1; }, [](size_t) { return 1; },

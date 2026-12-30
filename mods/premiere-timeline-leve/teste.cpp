@@ -187,7 +187,7 @@ int main() {
     };
     const auto conferir = [&](const char* nome, bool ok) { printf("%s %s\n", ok ? "ok   " : "FALHA", nome); g_falhas += !ok; };
     RegDeleteTreeW(HKEY_CURRENT_USER, g_chave);
-    conferir("versao: aceita so 27.0.1", VersaoAceita(27, 0, 1) && !VersaoAceita(27, 0, 0) && !VersaoAceita(27, 1, 1) && !VersaoAceita(26, 5, 3));
+    conferir("versao: do 2024 em diante", VersaoAceita(24) && VersaoAceita(27) && VersaoAceita(30) && !VersaoAceita(23) && !VersaoAceita(0));
     conferir("versao errada nao liga", !PodeLigar(false) && !wcscmp(estado(), L"versao"));
     g_prazo = 150;
     conferir("versao certa liga depois", PodeLigar(true) && !wcscmp(estado(), L"carregando"));

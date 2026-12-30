@@ -2,14 +2,14 @@
 // Só em projeto "teste-parent…". Abre a janela pelo menu, escolhe por mensagem, e compara clipe e imagem.
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { abrir, dormir, fs, path } from './ponte.mjs';
+import { abrir, dormir, exportado, fs, path } from './ponte.mjs';
 const [pasta, modo, trilha, quais, abre] = process.argv.slice(2), P = abrir(), ps = fileURLToPath(new URL('./aninhar.ps1', import.meta.url));
 const janela = (...a) => { const r = JSON.parse(execFileSync(process.env.LOCALAPPDATA + '/Microsoft/WindowsApps/pwsh.exe', ['-NoProfile', '-File', ps, ...a.map(String)], { encoding: 'utf8', windowsHide: true })); if (r.erro) throw new Error(r.erro); return r; };
 let ruins = 0; const diz = (ok, t, x) => { if (!ok) ruins++; console.log(ok ? 'OK    ' : 'FALHOU', t, x === undefined ? '' : JSON.stringify(x)); };
 const I = quais.split(',').map(Number), t = Number(trilha);
 const foto = (c) => P.js(`var s=app.project.activeSequence,c=${c},i,j,k,p,solto=${solto},de=solto?Number(c.inPoint.ticks):0,r=[c.start.ticks,solto?"":c.end.ticks,solto?"":c.inPoint.ticks,solto?"":c.outPoint.ticks,c.getSpeed()],ks;for(i=0;i<c.components.numItems;i++){if(solto&&c.components[i].matchName==="AE.ADBE Capsule"||${I.length > 1}&&!/Motion|Opacity/.test(c.components[i].matchName))continue;r.push(c.components[i].matchName);for(j=0;j<c.components[i].properties.numItems;j++){p=c.components[i].properties[j];try{if(p.isTimeVarying()){ks=p.getKeys();for(k=0;k<ks.length;k++)r.push(Math.round((Number(ks[k].ticks)-de)/254016000)+"="+p.getValueAtKey(ks[k]));for(k=0;k<9;k++){var x=new Time();x.ticks=String(Math.round(Number(c.inPoint.ticks)+(Number(c.outPoint.ticks)-Number(c.inPoint.ticks))*k/9));r.push(String(p.getValueAtTime(x)));}}else r.push(String(p.getValue()));}catch(e){r.push("?");}}}return {r:r,nome:c.name,item:c.projectItem.name,seq:c.projectItem.isSequence(),id:c.nodeId};`);
 const clipe = `s.videoTracks[${t}].clips[${I[0]}]`;
-const quadro = async (n) => { const f = path.join(pasta, n + '.png').replace(/\\/g, '/'); try { fs.unlinkSync(f); } catch { /* primeira vez */ } await P.js(`var s=app.project.activeSequence,z=new Time();z.seconds=${meio};s.setPlayerPosition(z.ticks);var q=qe.project.getActiveSequence();q.exportFramePNG(q.CTI.timecode,${JSON.stringify(f.slice(0, -4).replace(/\//g, '\\'))});return 1;`); for (let i = 0; i < 60 && !fs.existsSync(f); i++) await dormir(250); await dormir(500); return f; };
+const quadro = async (n) => { const f = path.join(pasta, n + '.png.png').replace(/\\/g, '/'); try { fs.unlinkSync(f); } catch { /* primeira vez */ } await P.js(`var s=app.project.activeSequence,z=new Time();z.seconds=${meio};s.setPlayerPosition(z.ticks);var q=qe.project.getActiveSequence();q.exportFramePNG(q.CTI.timecode,${JSON.stringify(f.slice(0, -4).replace(/\//g, '\\'))});return 1;`); return exportado(f, 100); };
 const geral = () => P.js(`var q=app.project.sequences,i,l=[];for(i=0;i<q.numSequences;i++)l.push([q[i].sequenceID,q[i].name,q[i].frameSizeHorizontal+"x"+q[i].frameSizeVertical]);return {l:l,ativa:app.project.activeSequence.name,un:qe.project.undoStackIndex()};`);
 // O item do menu só vale com a timeline em foco, e o script não dá foco: quem dá é Window > Timelines.
 const seq = JSON.stringify((await geral()).ativa);

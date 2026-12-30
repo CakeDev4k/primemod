@@ -345,19 +345,12 @@ static DWORD g_prazo = 20000;
 static const wchar_t* g_nomeUnico = L"Local\\ThresholdMods-premiere-timeline-leve";
 static HANDLE g_fim = nullptr, g_vigia = nullptr, g_unico = nullptr;
 
-// Só versões em que o mod foi medido e conferido.
-constexpr DWORD kVersoes[][3] = {{27, 0, 1}};
-
 static void Anotar(const wchar_t* nome, const wchar_t* valor) {
     RegSetKeyValueW(HKEY_CURRENT_USER, g_chave, nome, REG_SZ, valor, (DWORD)((wcslen(valor) + 1) * sizeof(wchar_t)));
 }
 
-static bool VersaoAceita(DWORD a, DWORD b, DWORD c) {
-    for (const auto& v : kVersoes) {
-        if (v[0] == a && v[1] == b && v[2] == c) return true;
-    }
-    return false;
-}
+// Só usa funções do Windows, iguais em toda versão. Antes do 2024 nunca foi conferido.
+static bool VersaoAceita(DWORD maior) { return maior >= 24; }
 
 static bool VersaoDoPrograma(DWORD (&v)[3]) {
     wchar_t exe[1024];
@@ -434,7 +427,7 @@ BOOL Wh_ModInit() {
     wchar_t texto[48];
     swprintf(texto, 48, L"%lu.%lu.%lu", v[0], v[1], v[2]);
     Anotar(L"Premiere", texto);
-    if (!PodeLigar(leu && VersaoAceita(v[0], v[1], v[2]))) {
+    if (!PodeLigar(leu && VersaoAceita(v[0]))) {
         return FALSE;
     }
     g_mapa = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, sizeof(Painel),

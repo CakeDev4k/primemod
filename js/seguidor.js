@@ -313,7 +313,7 @@
     }
 
     return { recado, viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar, atualizar,
-      versaoVelha() { fechou = true; falta = 'O Parenting precisa do Premiere 2027'; }, fechar() { fechou = true; } };
+      versaoVelha() { fechou = true; falta = 'O Parenting precisa do Premiere 25.6 ou mais novo'; }, fechar() { fechou = true; } };
   }
 
   const api = { criar };

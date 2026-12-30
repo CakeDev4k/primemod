@@ -1,7 +1,7 @@
 // Duplicar nest no Premiere de verdade: node duplicar-nest.mjs <pasta das imagens> <pasta para as fotos>
 // Só em projeto "teste-parent…". Pede como o menu pede (um arquivo) e quem atende é o agente.
 import { execFileSync } from 'node:child_process';
-import { abrir, dormir, fs, path } from './ponte.mjs';
+import { abrir, dormir, exportado, fs, path } from './ponte.mjs';
 const [midia, sai] = process.argv.slice(2).map((d) => path.resolve(d).replace(/\\/g, '/')), P = abrir(); fs.mkdirSync(sai, { recursive: true });
 let ruins = 0; const diz = (ok, t, x) => { if (!ok) ruins++; console.log(ok ? 'OK    ' : 'FALHOU', t, x === undefined ? '' : typeof x === 'string' ? x : JSON.stringify(x)); };
 const pid = execFileSync('powershell', ['-NoProfile', '-Command', "(Get-Process 'Adobe Premiere Pro').Id"], { encoding: 'utf8' }).trim(); if (!/^\d+$/.test(pid)) throw new Error('um Premiere só, por favor');
@@ -13,7 +13,7 @@ function tk(s){var z=new Time();z.seconds=s;return z;}
 function rt(c){var r=[c.start.ticks,c.end.ticks,c.inPoint.ticks,c.outPoint.ticks,c.getSpeed()],i,j,k,n,p;for(i=0;i<c.components.numItems;i++){r.push(c.components[i].matchName);for(j=0;j<c.components[i].properties.numItems;j++){p=c.components[i].properties[j];try{if(p.isTimeVarying()){k=p.getKeys();for(n=0;n<k.length;n++)r.push(k[n].ticks+"="+p.getValueAtKey(k[n]));}else r.push(String(p.getValue()));}catch(e){r.push("?");}}}return r.join("|");}
 function org(c){return String(c.projectItem.name)+"#"+c.projectItem.nodeId;}`;
 const js = (c) => P.js(ES + c), M = 'N' + String(Date.now()).slice(-6), dentro = M + ' fundo', nest = M + ' olho', casa = M + ' short';
-const foto = async (nome, s) => { const f = `${sai}/${nome}.png.png`; fs.rmSync(f, { force: true }); await P.js(`var s=app.project.activeSequence,z=new Time();z.seconds=${s};s.setPlayerPosition(z.ticks);var q=qe.project.getActiveSequence();q.exportFramePNG(q.CTI.timecode,${JSON.stringify(f.slice(0, -4).replace(/\//g, '\\'))});return 1;`); for (let i = 0, a = -1; i < 60; i++) { await dormir(150); const n = fs.existsSync(f) ? fs.statSync(f).size : 0; if (n && n === a) break; a = n; } return f; };
+const foto = async (nome, s) => { const f = `${sai}/${nome}.png.png`; fs.rmSync(f, { force: true }); await P.js(`var s=app.project.activeSequence,z=new Time();z.seconds=${s};s.setPlayerPosition(z.ticks);var q=qe.project.getActiveSequence();q.exportFramePNG(q.CTI.timecode,${JSON.stringify(f.slice(0, -4).replace(/\//g, '\\'))});return 1;`); return exportado(f); };
 const muda = (a, b) => Number(execFileSync('python', ['-I', '-c', "import sys\nfrom PIL import Image,ImageChops\na,b=[Image.open(f).convert('RGBA') for f in sys.argv[1:]]\nprint(sum(1 for p in ImageChops.difference(a,b).get_flattened_data() if max(p)>16))", a, b], { encoding: 'utf8' }));
 
 // fundo (nest de dentro) → olho (animado, com áudio) → short, com o mesmo nest cortado em dois lugares.

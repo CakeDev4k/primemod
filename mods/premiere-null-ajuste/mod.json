@@ -6,7 +6,7 @@
   "icone": "ferramentas",
   "grupo": "edicao",
   "ordem": 65,
-  "premiere": { "de": "27.0", "ate": "27.0" },
+  "premiere": { "de": "24.0" },
   "bibliotecas": ["user32"],
   "agente": ["agente.js"],
   "opcoes": []

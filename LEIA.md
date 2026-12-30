@@ -5,7 +5,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 
 | Parte | Onde roda | Versões |
 |---|---|---|
-| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; os outros do 2024 em diante; Duplicar provado no 27.0.1 e no 24.0. No 24.0 a Timeline leve age, mas a conferência dela não foi feita, e as cores novas do Tema não foram vistas na tela |
+| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; os outros do 2024 em diante; Duplicar provado no 27.0.1 e no 24.0. No 24.0 a Timeline leve age, mas a conferência dela não foi feita. Tema visto no 24.0: timeline, réguas, Effect Controls e monitor, ligando e desligando |
 | Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada. No 24.0 só o S de solo foi provado (`testes/bancada/solo.mjs`) |
 | Gestos do mouse | DLL dentro do Premiere; troca a mensagem do mouse por uma que o Premiere já entende | provado no 27.0.1 e no 24.0 com mensagens simuladas (`testes/bancada/gestos.mjs`): zoom, arrasto nos dois sentidos, clique e monitor; o dono testou com o mouse de verdade e aprovou |
 | Timeline suave | DLL mostra uma foto da timeline por cima dela, e o Windows a move enquanto o Premiere redesenha; não lê nem muda o projeto | provado no 27.0.1 com roda simulada e no uso da pessoa: rolagem e zoom, até com 4.000 clipes. Zoom e rolagem misturados, e o zoom com cada curva, só na janela de teste (`../timeline-suave`). No 24.0 só se viu que ela reconhece a timeline |
@@ -141,11 +141,14 @@ Alvo: do 2024 (24.0) em diante. Até o 26.2 o Premiere é um programa pequeno co
   funções que têm nome. Por isso o 2025 e o 26.0 a 26.2 devem funcionar, mas nenhum foi testado: não estão nesta máquina.
 - O 24 tem o visual antigo: as colunas da timeline e a régua ficam em outro lugar (`kLugares` no Arrastar, `kMedidas` nos Gestos e na
   Timeline suave, escolhidas pela imagem), o rodapé do Effect Controls é mais baixo (`g_baixinho` no Curvas) e os azuis e a pintura de
-  retângulos são outros (Tema: `kInterfaceBlues`, `InstallOldRectFill`). Ele também guarda desenhos prontos, que o Tema
-  joga fora quando a paleta muda (`DropOldNodeBitmap`).
+  retângulos são outros (Tema: `kInterfaceBlues`, `InstallOldRectFill`).
+- O 24 desenha os painéis com GDI+, não Direct2D (`GdiPlusFillRect_Hook` e vizinhos), e pega parte dos cinzas noutra lista de cores
+  (`ManagerColor_Hook`). A régua é uma imagem feita uma vez só: quando a paleta muda, `NotifyOldRulers` manda o aviso do próprio
+  Premiere de que o tema mudou. Depois do primeiro aviso, com o Tema desligado, a régua fica em `#232323`, e antes estava em `#1A1A1A`.
 - Quando o tema do Premiere muda, ele compara a cor que calculou com a que lê. Com o Tema ligado nunca batia, e o 24.0 caiu por
   repetição sem fim. `ChangeColor_Hook` entrega a cor original nessa hora; onde a função não tem nome (26.3 em diante),
-  `WantsRealColors` faz isso antes de a pilha acabar. Provado só fora do Premiere.
+  `WantsRealColors` faz isso antes de a pilha acabar. No 24.0 os mesmos avisos já não derrubam; a proteção do 26.3 em diante só foi
+  provada fora do Premiere.
 - Com dois Premieres abertos a Ponte só fala com o último, e desligar um mod desliga nos dois. `TH_PREMIERE=24` diz às provas de janela qual olhar.
 - Curvas e Tema vão até o 27.0 porque dependem de dentro do Premiere. Numa versão mais nova, confira e aumente o `ate`.
 - Dentro do Premiere: `node testar-premiere.mjs`. Antes do 25.6 ele pula as provas do Parenting. A prova `versao` diz quais mods entraram.

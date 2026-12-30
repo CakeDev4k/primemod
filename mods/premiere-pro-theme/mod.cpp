@@ -664,6 +664,10 @@ constexpr COLORREF kInterfaceBlues[] = {
     RGB(0x34, 0x8F, 0xF4), RGB(0x37, 0x8E, 0xF0), RGB(0x4B, 0x9C, 0xF5),
     RGB(0x54, 0xA3, 0xF6), RGB(0x5A, 0xA9, 0xFA), RGB(0x72, 0xB7, 0xF9),
     RGB(0x8F, 0xCA, 0xFC),
+
+    // Premiere 24's own, painted by the panels themselves: links, the
+    // playhead and the active icons, then the targeted-track buttons
+    RGB(0x2D, 0x8C, 0xEB), RGB(0x07, 0x56, 0x87),
 };
 
 constexpr size_t kInterfaceBlueCount = ARRAYSIZE(kInterfaceBlues);
@@ -1953,13 +1957,57 @@ static size_t RecomputeColorTable(bool restoreOriginals) {
 using GenericColorFn = const DvaColorRGBA* (*)(uintptr_t, uintptr_t, uintptr_t,
                                                uintptr_t);
 
+/*
+    When the theme changes, AppearanceCustomizer::ChangeColor works a color
+    out, reads the theme's back, writes its own if they differ and has
+    everyone told — itself included. Read through these hooks the two never
+    agree, so it tells everyone again without end, until the stack runs out
+    and Premiere falls. It is given the theme's real colors instead.
+
+    Only a version that ships dvaui.dll names that function. Where the toolkit
+    is linked into the executable the same class is there and cannot be hooked,
+    so a stack about to run out gets the real colors too: the two agree, and
+    the recursion unwinds.
+*/
+using ChangeColor_t = bool (*)(void*, uintptr_t, uintptr_t, float);
+
+ChangeColor_t ChangeColor_Original = nullptr;
+thread_local int g_comparingColors = 0;
+constexpr uintptr_t kStackKeptBack = 256 * 1024;
+
+static bool ChangeColor_Hook(void* self, uintptr_t color, uintptr_t slider,
+                             float value) {
+    g_comparingColors++;
+    bool changed = ChangeColor_Original(self, color, slider, value);
+    g_comparingColors--;
+
+    return changed;
+}
+
+static bool WantsRealColors() {
+    if (g_comparingColors) {
+        return true;
+    }
+
+    ULONG_PTR low = 0;
+    ULONG_PTR high = 0;
+    GetCurrentThreadStackLimits(&low, &high);
+
+    auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
+
+    // A thread with a small stack of its own is never in that recursion.
+    return high - low > 2 * kStackKeptBack && here - low < kStackKeptBack;
+}
+
 template <size_t I>
 struct ColorHook {
     static inline GenericColorFn original = nullptr;
 
     static const DvaColorRGBA* Hook(uintptr_t a, uintptr_t b, uintptr_t c,
                                     uintptr_t d) {
-        return ConvertColorRef(original(a, b, c, d));
+        const DvaColorRGBA* color = original(a, b, c, d);
+
+        return WantsRealColors() ? color : ConvertColorRef(color);
     }
 };
 
@@ -2365,6 +2413,38 @@ void SurfaceFillRect_Hook(void* self, const DvaColorRGBA* color, const void* rec
     SurfaceFillRect_Original(self, color, rect);
 }
 
+// The GDI+ side of Premiere 24, brushes, pens and fills alike.
+NewBrush_t GdiPlusNewBrush_Original = nullptr;
+NewPen_t GdiPlusNewPen_Original = nullptr;
+
+void* GdiPlusNewBrush_Hook(void* self, const DvaColorRGBA* color) {
+    DvaColorRGBA converted{};
+
+    return GdiPlusNewBrush_Original(
+        self, ConvertForPaint(color, &converted) ? &converted : color);
+}
+
+void* GdiPlusNewPen_Hook(void* self, const DvaColorRGBA* color, float width) {
+    DvaColorRGBA converted{};
+
+    return GdiPlusNewPen_Original(
+        self, ConvertForPaint(color, &converted) ? &converted : color, width);
+}
+
+// The same fill on the GDI+ surface, which only Premiere 24's panels draw on.
+SurfaceFillRect_t GdiPlusFillRect_Original = nullptr;
+
+void GdiPlusFillRect_Hook(void* self, const DvaColorRGBA* color, const void* rect) {
+    DvaColorRGBA converted{};
+
+    if (ConvertForPaint(color, &converted)) {
+        GdiPlusFillRect_Original(self, &converted, rect);
+        return;
+    }
+
+    GdiPlusFillRect_Original(self, color, rect);
+}
+
 void* NewPen_Hook(void* self, const DvaColorRGBA* color, float width) {
     DvaColorRGBA converted{};
 
@@ -2485,6 +2565,46 @@ using UifFrameRectParam_t = void (*)(void*, const void*, const void*);
 UifFillRectParam_t UifFillRectParam_Original = nullptr;
 UifFrameRectParam_t UifFrameRectParam_Original = nullptr;
 
+/*
+    Premiere 24 keeps a second list of interface colors, UIF::ColorManager,
+    asked by name and answered in ParamColor. The timeline's ruler and Effect
+    Controls' header take their gray from it, and the ruler writes it straight
+    into an image of its own, which no fill hook sees. So it is converted as it
+    is handed out. Later versions ask the theme for those and are left as they
+    were. Pure black stays: a name can stand for the monitors' surround.
+
+    GetColorRGBA is built on this one, so both answers follow.
+*/
+using ManagerColor_t = unsigned char* (*)(unsigned char*, const void*);
+
+ManagerColor_t ManagerColor_Original = nullptr;
+
+unsigned char* ManagerColor_Hook(unsigned char* out, const void* name) {
+    unsigned char* color = ManagerColor_Original(out, name);
+
+    if (!GdiPlusFillRect_Original || !color || !(color[0] | color[1] | color[2])) {
+        return color;
+    }
+
+    const Settings& s = CurrentSettings();
+    DvaColorRGBA in{color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1.0f};
+    DvaColorRGBA converted{};
+
+    if (!s.dvauiHook || !ConvertDvaColorWith(s, in, &converted)) {
+        return color;
+    }
+
+    color[0] = static_cast<unsigned char>(converted.r * 255.0f + 0.5f);
+    color[1] = static_cast<unsigned char>(converted.g * 255.0f + 0.5f);
+    color[2] = static_cast<unsigned char>(converted.b * 255.0f + 0.5f);
+
+    // As it will come back from eight bits, so a fill does not convert it again.
+    RememberProduced(
+        {color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1.0f});
+
+    return color;
+}
+
 void UifFillRectParam_Hook(void* self, const void* rect, const void* color,
                            unsigned char flags) {
     ContentScope scope(__builtin_frame_address(0));
@@ -2497,6 +2617,15 @@ void UifFrameRectParam_Hook(void* self, const void* rect, const void* color) {
 }
 
 static void InstallUifHooks(HMODULE uif, HookCount& count) {
+    // Not counted: only Premiere 24 needs it.
+    InstallHook(uif,
+                {"?GetColor@ColorManager@UIF@@SA?AV?$ParamColor@E@ASL@@"
+                 "AEBVImmutableString@utility@dvacore@@@Z",
+                 reinterpret_cast<void*>(ManagerColor_Hook),
+                 reinterpret_cast<void**>(&ManagerColor_Original),
+                 L"UIF::ColorManager::GetColor"},
+                nullptr);
+
     const HookSpec specs[] = {
         {"?FillRect@DC@UIF@@QEAAXAEBV?$RectT@H@geom@dvacore@@"
          "AEBVColorRGBA@drawbot@dvaui@@@Z",
@@ -2796,6 +2925,14 @@ void NodeDraw_Hook(const void* node, void* drawbot, bool flag, const void* color
 }
 
 static void InstallNodeDrawHooks(HMODULE dvaui) {
+    InstallHook(dvaui,
+                {"?ChangeColor@AppearanceCustomizer@appearancecustomizer@sharedui@"
+                 "dvaui@@AEAA_N_K0M@Z",
+                 reinterpret_cast<void*>(&ChangeColor_Hook),
+                 reinterpret_cast<void**>(&ChangeColor_Original),
+                 L"AppearanceCustomizer::ChangeColor"},
+                nullptr);
+
     const HookSpec specs[] = {
         {"?UI_DrawSelf@UI_Node@ui@dvaui@@AEBAXPEAVDrawbot@drawbot@3@_NPEBV"
          "ColorRGBA@53@@Z",
@@ -4310,6 +4447,58 @@ static HMODULE SearchForColorModule() {
 }
 
 /*
+    Premiere 24's dvaui has no utils::DrawFillRect: the panels call the surface
+    directly, with the rectangle fill at the sixth slot. And there are two
+    surfaces: most panels, the timeline and Effect Controls among them, are
+    drawn with GDI+, whose class has the same name outside the d2d namespace.
+*/
+constexpr VtableLayout kOldSurfaceLayouts[kMostLayouts] = {{44, 5}};
+constexpr char kGdiPlusSurfaceClass[] = ".?AVOSSurfaceInterface@drawbot@dvaui@@";
+constexpr VtableLayout kGdiPlusSurfaceLayouts[kMostLayouts] = {{47, 5}};
+constexpr char kGdiPlusSupplierClass[] = ".?AVOSSupplier@drawbot@dvaui@@";
+constexpr VtableLayout kGdiPlusBrushLayouts[kMostLayouts] = {{27, 8}};
+constexpr VtableLayout kGdiPlusPenLayouts[kMostLayouts] = {{27, 7}};
+
+// Only found in the version that needs them; see NotifyOldRulers.
+using ThemeGet_t = void* (*)();
+using ThemeNotify_t = void (*)(const void*);
+
+ThemeGet_t g_themeGet = nullptr;
+ThemeNotify_t g_themeNotify = nullptr;
+
+static void InstallOldRectFill(HMODULE dvaui) {
+    if (GetProcAddress(dvaui, "?DrawFillRect@utils@dvaui@@YAXPEAVDrawbot@drawbot@"
+                              "2@AEBV?$RectT@M@geom@dvacore@@AEBVColorRGBA@42@@Z")) {
+        return;
+    }
+
+    InstallHookFromVtable(dvaui, kSurfaceClass, kOldSurfaceLayouts, nullptr,
+                          L"OSSurfaceInterface::PaintRect",
+                          reinterpret_cast<void*>(SurfaceFillRect_Hook),
+                          reinterpret_cast<void**>(&SurfaceFillRect_Original),
+                          nullptr);
+    InstallHookFromVtable(dvaui, kGdiPlusSurfaceClass, kGdiPlusSurfaceLayouts,
+                          nullptr, L"GDI+ OSSurfaceInterface::PaintRect",
+                          reinterpret_cast<void*>(GdiPlusFillRect_Hook),
+                          reinterpret_cast<void**>(&GdiPlusFillRect_Original),
+                          nullptr);
+    g_themeGet = reinterpret_cast<ThemeGet_t>(
+        GetProcAddress(dvaui, "?Get@Theme@ui@dvaui@@SAAEAV123@XZ"));
+    g_themeNotify = reinterpret_cast<ThemeNotify_t>(
+        GetProcAddress(dvaui, "?NotifyThemeChanged@Theme@ui@dvaui@@QEBAXXZ"));
+    InstallHookFromVtable(dvaui, kGdiPlusSupplierClass, kGdiPlusBrushLayouts,
+                          nullptr, L"GDI+ OSSupplier::NewBrush",
+                          reinterpret_cast<void*>(GdiPlusNewBrush_Hook),
+                          reinterpret_cast<void**>(&GdiPlusNewBrush_Original),
+                          nullptr);
+    InstallHookFromVtable(dvaui, kGdiPlusSupplierClass, kGdiPlusPenLayouts,
+                          nullptr, L"GDI+ OSSupplier::NewPen",
+                          reinterpret_cast<void*>(GdiPlusNewPen_Hook),
+                          reinterpret_cast<void**>(&GdiPlusNewPen_Original),
+                          nullptr);
+}
+
+/*
     `justLoaded` is the module the loader hook has just mapped, which costs
     three lookups to ask and covers a renamed toolkit that arrives late.
     `maySearchProcess` is for the callers that can afford to walk every module
@@ -4351,6 +4540,7 @@ static bool HookLoadedModules(HMODULE justLoaded = nullptr,
         InstallBrushHooks(dvaui, count);
         InstallContentHooksImpl(dvaui, std::make_index_sequence<kContentDrawCount>{});
         InstallNodeDrawHooks(dvaui);
+        InstallOldRectFill(dvaui);
 
         registered = true;
 
@@ -5782,7 +5972,70 @@ static BOOL CALLBACK RedrawTopLevel(HWND hwnd, LPARAM) {
     return TRUE;
 }
 
+/*
+    Premiere 24's rulers are images made once and copied from then on: no
+    repaint, and not even a zoom, asks for their colors again. What does is the
+    notice the toolkit sends when its own theme changes, so that is sent.
+
+    It has to run on the thread that draws, and on unload before this image
+    goes. A window procedure hook answers both: it runs while the message is
+    being delivered, and once removed it cannot run later.
+*/
+const UINT kNotifyMessage = RegisterWindowMessageW(L"ThresholdThemeNotify");
+constexpr UINT kNotifyTimeoutMs = 2000;
+
+static LRESULT CALLBACK NotifyOnDrawingThread(int code, WPARAM wParam, LPARAM lParam) {
+    auto sent = reinterpret_cast<const CWPSTRUCT*>(lParam);
+
+    if (code == HC_ACTION && sent->message == kNotifyMessage) {
+        g_themeNotify(g_themeGet());
+    }
+
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+static BOOL CALLBACK FindMainWindow(HWND hwnd, LPARAM found) {
+    if (!IsOwnWindow(hwnd) || !IsWindowVisible(hwnd) || !GetMenu(hwnd)) {
+        return TRUE;
+    }
+
+    *reinterpret_cast<HWND*>(found) = hwnd;
+    return FALSE;
+}
+
+static void NotifyOldRulers() {
+    HWND main = nullptr;
+
+    if (!g_themeGet || !g_themeNotify) {
+        return;
+    }
+
+    EnumWindows(FindMainWindow, reinterpret_cast<LPARAM>(&main));
+
+    if (!main) {
+        return;
+    }
+
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&NotifyOnDrawingThread), &self);
+
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, NotifyOnDrawingThread, self,
+                                   GetWindowThreadProcessId(main, nullptr));
+
+    if (!hook) {
+        return;
+    }
+
+    DWORD_PTR ignored = 0;
+    SendMessageTimeoutW(main, kNotifyMessage, 0, 0, SMTO_ABORTIFHUNG, kNotifyTimeoutMs,
+                        &ignored);
+    UnhookWindowsHookEx(hook);
+}
+
 static void RedrawProcessWindows() {
+    NotifyOldRulers();
     EnumWindows(RedrawTopLevel, 0);
 }
 

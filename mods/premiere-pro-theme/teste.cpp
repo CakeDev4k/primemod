@@ -3703,6 +3703,223 @@ static void CheckNamedSlotsIn(HMODULE image) {
     }
 }
 
+/*
+    Premiere 24's surface: PaintRect has no exported name there, but its
+    reference twin has one, in the same slot of a table of the same length.
+*/
+static unsigned char g_managerColor[3];
+
+static void TestManagerColors() {
+    SetFakeInt(L"dvauiHook", 1);
+    g_fakePalette = L"amethyst";
+    LoadSettings();
+
+    ManagerColor_Original = [](unsigned char* out, const void*) {
+        memcpy(out, g_managerColor, 3);
+        return out;
+    };
+    auto changes = [](unsigned char r, unsigned char g, unsigned char b) {
+        unsigned char out[4] = {1, 2, 3, 0x77};
+        g_managerColor[0] = r;
+        g_managerColor[1] = g;
+        g_managerColor[2] = b;
+        CHECK(ManagerColor_Hook(out, nullptr) == out);
+        CHECK(out[3] == 0x77);  // a ParamColor is three bytes, no more
+        return memcmp(out, g_managerColor, 3) != 0;
+    };
+
+    // Later versions are left as they were.
+    GdiPlusFillRect_Original = nullptr;
+    CHECK(!changes(0x1A, 0x1A, 0x1A));
+
+    GdiPlusFillRect_Original = [](void*, const DvaColorRGBA*, const void*) {};
+    CHECK(changes(0x1A, 0x1A, 0x1A));
+    CHECK(changes(0x07, 0x56, 0x87));
+    CHECK(!changes(0x00, 0x00, 0x00));
+    CHECK(!changes(0xE3, 0x84, 0xE3));
+    CHECK(!changes(0xE0, 0xE0, 0xE0));
+
+    GdiPlusFillRect_Original = nullptr;
+    ManagerColor_Original = nullptr;
+}
+
+/*
+    Premiere's own loop, as disassembled from 2024: work a color out, compare
+    with the theme's, write it, tell everyone, start over. With the theme on
+    it never ended and took Premiere down on a theme change.
+*/
+static DvaColorRGBA g_themeColor;
+static ChangeColor_t g_changeColor = nullptr;
+static int g_themeDepth = 0;
+static int g_deepestTheme = 0;
+
+static bool FakeChangeColor(void*, uintptr_t, uintptr_t, float) {
+    DvaColorRGBA wanted = Gray(0x1D);
+    const DvaColorRGBA* now = ColorHook<0>::Hook(0, 0, 0, 0);
+
+    if (memcmp(now, &wanted, sizeof(wanted)) == 0) {
+        return false;
+    }
+
+    g_themeColor = wanted;
+    return true;
+}
+
+__attribute__((noinline)) static void FakeThemeChanged() {
+    volatile char frame[2048];
+    frame[0] = 0;
+
+    g_deepestTheme = std::max(g_deepestTheme, ++g_themeDepth);
+
+    // Stops short of the crash itself, so a failure is a line and not a fall.
+    if (g_themeDepth < 20000 && g_changeColor(nullptr, 0, 0, 0)) {
+        FakeThemeChanged();
+    }
+
+    g_themeDepth--;
+    frame[1] = frame[0];
+}
+
+static void TestThemeChangeEnds() {
+    SetFakeInt(L"dvauiHook", 1);
+    g_fakePalette = L"onyx";
+    LoadSettings();
+    CHECK(AllocateSlots());
+
+    GenericColorFn before = ColorHook<0>::original;
+    ColorHook<0>::original = [](uintptr_t, uintptr_t, uintptr_t, uintptr_t)
+        -> const DvaColorRGBA* { return &g_themeColor; };
+    ChangeColor_Original = FakeChangeColor;
+
+    // It would never end: what is read back is not what was written.
+    g_themeColor = Gray(0x1D);
+    CHECK(ColorHook<0>::Hook(0, 0, 0, 0) != &g_themeColor);
+
+    g_themeColor = Gray(0x26);
+    g_deepestTheme = 0;
+    g_changeColor = ChangeColor_Hook;
+    FakeThemeChanged();
+    CHECK(g_deepestTheme == 2);
+
+    // Where ChangeColor cannot be hooked, the end of the stack stops it.
+    g_themeColor = Gray(0x26);
+    g_deepestTheme = 0;
+    g_changeColor = FakeChangeColor;
+    FakeThemeChanged();
+    CHECK(g_deepestTheme > 2 && g_deepestTheme < 20000);
+
+    // And everything else still gets the palette.
+    CHECK(ColorHook<0>::Hook(0, 0, 0, 0) != &g_themeColor);
+
+    ChangeColor_Original = nullptr;
+    ColorHook<0>::original = before;
+}
+
+static DWORD g_notifiedOn = 0;
+static int g_notices = 0;
+
+static DWORD WINAPI WindowThread(void* ready) {
+    HMENU menu = CreateMenu();
+    AppendMenuW(menu, MF_STRING, 1, L"x");
+    HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"",
+                                WS_OVERLAPPED | WS_VISIBLE, -4000, -4000, 90, 90,
+                                nullptr, menu, nullptr, nullptr);
+    SetEvent(ready);
+
+    MSG m;
+    while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+        DispatchMessageW(&m);
+    }
+
+    DestroyWindow(hwnd);
+    return 0;
+}
+
+// The notice runs on the thread that draws, before the call returns, once.
+static void TestOldRulersNotice() {
+    HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    DWORD id = 0;
+    HANDLE thread = CreateThread(nullptr, 0, WindowThread, ready, 0, &id);
+    WaitForSingleObject(ready, 5000);
+
+    // A version that does not need it is not told anything.
+    NotifyOldRulers();
+    CHECK(g_notices == 0);
+
+    g_themeGet = []() -> void* { return &g_notices; };
+    g_themeNotify = [](const void* theme) {
+        CHECK(theme == &g_notices);
+        g_notifiedOn = GetCurrentThreadId();
+        g_notices++;
+    };
+    NotifyOldRulers();
+    CHECK(g_notices == 1);
+    CHECK(g_notifiedOn == id);
+
+    g_themeGet = nullptr;
+    g_themeNotify = nullptr;
+    PostThreadMessageW(id, WM_QUIT, 0, 0);
+    WaitForSingleObject(thread, 5000);
+    CloseHandle(thread);
+    CloseHandle(ready);
+}
+
+static void TestOldRectFill() {
+    const wchar_t* path =
+        L"C:\\Program Files\\Adobe\\Adobe Premiere Pro 2024\\dvaui.dll";
+    HMODULE image = LoadImageForReading(path);
+
+    if (!image) {
+        std::printf("old rect fill: skipped, nothing to map at %ls\n", path);
+        return;
+    }
+
+    CHECK(FindVtableByName(image, kSurfaceClass, kOldSurfaceLayouts, nullptr) !=
+          nullptr);
+    CheckSlotIsNamed(image, ".?AVBasicSurfaceReferenceInterface@drawbot@dvaui@@",
+                     kOldSurfaceLayouts,
+                     "?PaintRect@BasicSurfaceReferenceInterface@drawbot@dvaui@@"
+                     "UEAAXAEBVColorRGBA@23@AEBV?$RectT@M@geom@dvacore@@@Z");
+
+    CHECK(FindVtableByName(image, kGdiPlusSurfaceClass, kGdiPlusSurfaceLayouts,
+                           nullptr) != nullptr);
+
+    size_t found = 0;
+    CHECK(FindVtableByName(image, kGdiPlusSupplierClass, kGdiPlusBrushLayouts,
+                           &found) != nullptr);
+    CHECK(found == 27);
+    // Same interface, same order, and the Direct2D one has its names.
+    CheckSlotIsNamed(image, kSupplierClass, kGdiPlusBrushLayouts,
+                     "?NewBrush@OSSupplier@d2d@drawbot@dvaui@@UEBAPEAUBrushInterface@"
+                     "34@AEBVColorRGBA@34@@Z");
+    CheckSlotIsNamed(image, kSupplierClass, kGdiPlusPenLayouts,
+                     "?NewPen@OSSupplier@d2d@drawbot@dvaui@@UEBAPEAUPenInterface@34@"
+                     "AEBVColorRGBA@34@M@Z");
+
+    // All four hooked there, and left alone where DrawFillRect covers it.
+    int before = g_hookCalls;
+    g_foundVtableCount = 0;
+    InstallOldRectFill(image);
+    CHECK(g_hookCalls == before + 4);
+
+    CHECK(g_themeGet && g_themeNotify);
+    g_themeGet = nullptr;
+    g_themeNotify = nullptr;
+
+    HMODULE newer = LoadImageForReading(
+        L"C:\\Program Files\\Adobe\\Adobe Premiere Pro 2026\\dvaui.dll");
+
+    if (newer) {
+        g_foundVtableCount = 0;
+        InstallOldRectFill(newer);
+        CHECK(g_hookCalls == before + 4);
+        FreeLibrary(newer);
+    }
+
+    g_foundVtableCount = 0;
+    FreeLibrary(image);
+}
+
 static void TestLayoutsInModule() {
     /*
         After Effects ships the toolkit as a module of its own, with its
@@ -4085,6 +4302,10 @@ int main() {
     TestColorModuleSearch();
     TestVtableLayouts();
     TestLayoutsInModule();
+    TestManagerColors();
+    TestOldRulersNotice();
+    TestThemeChangeEnds();
+    TestOldRectFill();
     TestStaticToolkit();
     TestMeasuredReach();
     TestBodyFingerprints();

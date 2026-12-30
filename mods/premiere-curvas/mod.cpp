@@ -326,6 +326,7 @@ struct { bool ha = false, ok = false; std::string filho, pai; std::wstring nome,
 RECT g_rGraf{}, g_rTempo{}, g_rNota{}, g_rArea{}, g_rFaixa{}, g_rTrilho{};  // curva, régua, área clicável, curvas prontas e a rolagem delas
 // Janela da vista: tempo em segundos, valor em fração da faixa de cada propriedade.
 double g_t0 = 0, g_t1 = 1, g_n0 = 0, g_n1 = 1;
+bool g_baixinho = false;          // o rodapé do Effect Controls até o 24: mais baixo, com os botões rentes à borda
 bool g_cima = false;              // botão de abrir e fechar no alto, em vez do rodapé
 ULONGLONG g_moveu = 0, g_perguntou = 0;  // a agulha andou; pergunta sem resposta ainda
 bool g_perguntando = false;
@@ -909,7 +910,7 @@ void pintarBotao() {
     std::vector<D2D1_POINT_2F> p;
     double bx[] = {0, .7, .3, 1}, by[] = {0, 0, 1, 1};
     float a = (float)c.right;
-    for (int i = 0; i <= 20; i++) p.push_back({(float)(5 + (a - 10) * cub(bx, i / 20.)), (float)(a - 6 - (a - 12) * cub(by, i / 20.))});
+    for (int i = 0; i <= 20; i++) p.push_back({(float)(5 + (a - 10) * cub(bx, i / 20.)), (float)(c.bottom - (c.bottom < a ? 5 : 6) - (a - 12) * cub(by, i / 20.))});
     t.trilha(p, cor(g_aberto ? g_destaque : RGB(125, 125, 125)), 1.6f);
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
 }
@@ -941,47 +942,117 @@ double brilho(COLORREF c);
 std::wstring classeDe(const wchar_t* base);
 HINSTANCE eu();
 void mandar(const std::string& l);
+// O programa ou uma DLL da pasta dele: até o 26.2 o Premiere é feito de centenas de DLLs.
 bool doPremiere(const void* p) {
-    static const auto base = (uintptr_t)GetModuleHandleW(nullptr);
-    static const size_t tam = ((IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew))->OptionalHeader.SizeOfImage;
-    return (uintptr_t)p - base < tam;
+    static std::mutex m;
+    static std::vector<std::pair<uintptr_t, size_t>> sim;
+    std::lock_guard g(m);
+    for (auto& [b, n] : sim) if ((uintptr_t)p - b < n) return true;
+    HMODULE h = nullptr;
+    wchar_t a[1024], e[1024];
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)p, &h)) return false;
+    DWORD na = GetModuleFileNameW(h, a, 1024), ne = GetModuleFileNameW(nullptr, e, 1024);
+    if (!na || !ne || na >= 1024 || ne >= 1024) return false;
+    size_t pasta = std::wstring(e).rfind(L'\\') + 1;
+    if (_wcsnicmp(a, e, pasta) || std::wstring(a).rfind(L'\\') + 1 != pasta) return false;
+    sim.push_back({(uintptr_t)h, ((IMAGE_NT_HEADERS*)((char*)h + ((IMAGE_DOS_HEADER*)h)->e_lfanew))->OptionalHeader.SizeOfImage});
+    return true;
+}
+// Onde cada coisa fica nos objetos da lista. Os números daqui são os do Premiere de um arquivo só (26.3 em diante).
+struct Forma {
+    int efeitos = 0x90, filhos = 0x38, topo = 0x70, naoVale = 0x85, rolou = 0x9c, caixa = 0x4f0, altura = 3, desenha = 29;
+    void* (*lugar)(const void*, int*) = nullptr;         // o tamanho de um sub-painel, quando o Premiere tem função para isso
+    void* (*lugarCaixa)(const void*, int*) = nullptr;    // o mesmo, para a caixinha
+} g_forma;
+using Achar = void* (*)(const char*, unsigned, unsigned);
+// No Premiere feito de DLLs as funções que tocam cada campo têm nome: o lugar do campo é lido
+// na instrução delas, e assim vale também para a versão que não se tem aqui para medir.
+bool lerForma(Achar achar) {
+    HMODULE efeitos = GetModuleHandleW(L"HandlerEffectControls.dll"), lista = GetModuleHandleW(L"HSL.dll"), janelas = GetModuleHandleW(L"UIFramework.dll");
+    if (!efeitos && !lista) return true;
+    if (!efeitos || !lista || !janelas) return false;
+    auto campo = [](HMODULE m, const char* nome, std::initializer_list<int> abre, int bytes) {
+        auto* p = (const unsigned char*)GetProcAddress(m, nome);
+        // A instrução pode vir depois de outras: procura só no começo da função.
+        for (int i = 0; p && i < 64; i++) {
+            if (!std::equal(abre.begin(), abre.end(), p + i, [](int a, unsigned char b) { return a == b; })) continue;
+            int v = 0;
+            memcpy(&v, p + i + abre.size(), bytes);
+            return v > 0 && v < 0x2000 ? v : 0;
+        }
+        return 0;
+    };
+    Forma f;
+    f.efeitos = campo(efeitos, "?GetEffectItems@EffectControlsListView@HandlerEffectControls@@QEBAAEBVEffectItemList@HSL@@XZ", {0x48, 0x8d, 0x81}, 4) - 8;
+    f.filhos = campo(lista, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@std@@@Z", {0x48, 0x83, 0xc1}, 1);
+    f.topo = campo(lista, "?Top@EffectItem@HSL@@UEBAHXZ", {0x8b, 0x41}, 1);
+    f.naoVale = campo(lista, "?IsSetAside@EffectItem@HSL@@QEBA_NXZ", {0x0f, 0xb6, 0x81}, 4);
+    f.rolou = campo(lista, "?SetViewTopAndBottom@EffectItem@HSL@@UEAAXHH@Z", {0x89, 0x91}, 4);
+    f.caixa = campo(lista, "?GetControlValue@CheckboxParameter@HSL@@QEBA_NXZ", {0x48, 0x8b, 0x89}, 4);
+    f.lugar = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?GetBounds@SubView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
+    f.lugarCaixa = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?GetBounds@ControlView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
+    auto indice = [&](const char* classe, int base, std::initializer_list<int> onde, HMODULE m, const char* nome) {
+        void* f = (void*)GetProcAddress(m, nome);
+        for (int i : onde) if (f && achar(classe, base, i) == f) return i;
+        return -1;
+    };
+    f.altura = indice("EffectItem@HSL@@", 0, {4, 3, 5, 2}, lista, "?Height@EffectItem@HSL@@UEBAIXZ");
+    f.desenha = indice("EffectControlsListView@HandlerEffectControls@@", 8, {28, 29, 27, 30}, efeitos, "?PaintSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEAVDC@UIF@@@Z");
+    if (f.desenha < 0 || !f.lugar) return false;
+    // Sem um dos outros, a lista não é lida: o gráfico vale, e só a trava do Parent fica de fora.
+    if (f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || !f.caixa || f.altura < 0 || !f.lugarCaixa) f.altura = -1;
+    g_forma = f;
+    return true;
+}
+// O nome do efeito, que fica logo antes do topo. É largo no Premiere feito de DLLs, e UTF-8 depois.
+std::atomic<bool> g_largas{false};
+bool nomeDe(char* f, std::string& nome) {
+    char* s = f + g_forma.topo - 0x20;
+    size_t n = *(size_t*)(s + 0x10), cabe = *(size_t*)(s + 0x18);
+    if (cabe == 7) g_largas = true;  // 7 letras dentro do próprio objeto só cabem assim se cada uma tem dois bytes
+    const int letra = g_largas ? 2 : 1;
+    const char* t = cabe * letra < 16 ? s : *(char**)s;
+    if (n > cabe || n > 400 || !legivel(t, (n + 1) * letra)) return false;
+    nome = g_largas ? estreito(std::wstring((const wchar_t*)t, n)) : std::string(t, n);
+    while (!nome.empty() && nome.back() == ' ') nome.pop_back();
+    return true;
 }
 // Os efeitos na lista do Premiere, durante o desenho dela. Se algo não tiver a cara
 // esperada (outra versão), fica sem trava, e nada mais muda.
 bool lerLista(void* este, Lista& l) {
-    char* v = (char*)este + 0x90;
+    const Forma& fo = g_forma;
+    if (fo.altura < 0) return false;
+    char* v = (char*)este + fo.efeitos;
     if (!legivel(v, 16)) return false;
     char *a = *(char**)v, *b = *(char**)(v + 8);
     if (a == b) return true;
     if (b < a || (b - a) % 16 || b - a > 16 * 500 || !legivel(a, b - a)) return false;
     for (; a < b; a += 16) {
         char* f = *(char**)a;
-        if (!legivel(f, 0xa8)) return false;
-        size_t n = *(size_t*)(f + 0x60), cabe = *(size_t*)(f + 0x68);
-        const char* t = cabe < 16 ? f + 0x50 : *(char**)(f + 0x50);
+        if (!legivel(f, fo.rolou + 12)) return false;
         void** vt = *(void***)f;
-        if (n > cabe || n > 400 || !legivel(cabe < 16 ? f + 0x50 : t, n + 1) || !doPremiere(vt) || !doPremiere(vt[3])) return false;
-        std::string nome(t, n);
-        while (!nome.empty() && nome.back() == ' ') nome.pop_back();
-        l.rolou = *(int*)(f + 0x9c);
-        l.es.push_back({nome, *(int*)(f + 0x70), ((int (*)(void*))vt[3])(f), {}, 0});
+        std::string nome;
+        if (!doPremiere(vt) || !doPremiere(vt[fo.altura]) || !nomeDe(f, nome)) return false;
+        l.rolou = *(int*)(f + fo.rolou);
+        l.es.push_back({nome, *(int*)(f + fo.topo), ((int (*)(void*))vt[fo.altura])(f), {}, 0});
         // Os parâmetros, na ordem do efeito. No Transform são 12: o 9 é a caixinha "Use
         // Composition's Shutter Angle" e o 10 é o Shutter Angle.
-        char *pa = *(char**)(f + 0x38), *pb = *(char**)(f + 0x40);
+        char *pa = *(char**)(f + fo.filhos), *pb = *(char**)(f + fo.filhos + 8);
         // No Motion, o 3 é a caixinha "Uniform Scale" e o 5 é a âncora.
         const bool motion = !g_movimento.empty() && nome == g_movimento && pb - pa >= 16 * 6 && pb - pa <= 16 * 24;
-        if (!f[0x8d] || (!motion && pb - pa != 16 * 12) || !legivel(pa, pb - pa)) continue;
+        if (!f[fo.naoVale + 8] || (!motion && pb - pa != 16 * 12) || !legivel(pa, pb - pa)) continue;
         // A coluna dos valores é onde está a caixinha.
-        char *q9 = *(char**)(pa + 16 * (motion ? 3 : 9)), *cx = legivel(q9 + 0x4f0, 8) ? *(char**)(q9 + 0x4f0) : nullptr;
-        char* lugar = cx && legivel(cx + 0x48, 8) ? *(char**)(cx + 0x48) : nullptr;
-        float col = lugar && legivel(lugar + 0x524, 4) ? *(float*)(lugar + 0x524) : 0;
+        char *q9 = *(char**)(pa + 16 * (motion ? 3 : 9)), *cx = legivel(q9 + fo.caixa, 8) ? *(char**)(q9 + fo.caixa) : nullptr;
+        float col = 0;
+        if (fo.lugarCaixa) { int x[4] = {}; if (legivel(cx, 0x40) && doPremiere(*(void**)cx)) { fo.lugarCaixa(cx, x); col = (float)x[0]; } }
+        else if (char* lugar = legivel(cx, 0x50) ? *(char**)(cx + 0x48) : nullptr; legivel(lugar + 0x524, 4)) col = *(float*)(lugar + 0x524);
         if (!(col >= 80 && col <= 2000)) continue;
         l.es.back().coluna = (int)col;
         auto linha = [&](int i) -> Faixinha {
             char* q = *(char**)(pa + 16 * i);
-            if (!legivel(q, 0xa8) || q[0x85]) return {};
+            if (!legivel(q, fo.rolou + 12) || q[fo.naoVale]) return {};
             void** qt = *(void***)q;
-            return doPremiere(qt) && doPremiere(qt[3]) ? Faixinha{*(int*)(q + 0x70), ((int (*)(void*))qt[3])(q)} : Faixinha{};
+            return doPremiere(qt) && doPremiere(qt[fo.altura]) ? Faixinha{*(int*)(q + fo.topo), ((int (*)(void*))qt[fo.altura])(q)} : Faixinha{};
         };
         if (motion) l.es.back().ancora = linha(5);
         else for (int i = 0; i < 2; i++) l.es.back().livres[i] = linha(9 + i);
@@ -2756,14 +2827,14 @@ void posicionar() {
     RECT g = {g_area.left, topo, g_area.right, g_area.bottom};
     // Inteiro: tudo menos o rodapé, onde fica o botão que fecha. A beirada livre faz o
     // Premiere continuar se desenhando, e é o desenho dele que avisa quando algo mudou.
-    if (g_inteiro) g = {2, 0, cli.right, std::max(g_area.bottom, cli.bottom - 36)};
+    if (g_inteiro) g = {2, 0, cli.right, std::max(g_area.bottom, cli.bottom - (g_baixinho ? 20 : 36))};
     if (g_inteiro && g_aberto && g_vale) SetTimer(g_ctl, kRelogioSolto, 1500, nullptr); else KillTimer(g_ctl, kRelogioSolto);
     SetWindowPos(g_graf.h, HWND_TOP, g.left, g.top, g.right - g.left, g.bottom - g.top, f | (g_aberto && g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     // No rodapé do Premiere, à esquerda dos botões dele, ou no canto de cima da barra. O
     // lugar é o mesmo com o gráfico aberto ou fechado.
-    POINT b = g_cima ? POINT{std::max(0L, g.right - 30), g.top + 4} : POINT{std::max(cli.right - 138, std::min(110L, cli.right - lado)), std::max(0L, cli.bottom - 31)};
+    POINT b = g_cima ? POINT{std::max(0L, g.right - 30), g.top + 4} : POINT{std::max(cli.right - (g_baixinho ? 120 : 138), std::min(110L, cli.right - lado)), std::max(0L, cli.bottom - (g_baixinho ? 20 : 31))};
     if (g_aberto && g_vale) SetTimer(g_ctl, kRelogioAgulha, 33, nullptr); else KillTimer(g_ctl, kRelogioAgulha);
-    SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+    SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, g_baixinho && !g_cima ? 20 : lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     porFaixa();
     repintar();
     if (g_aberto) pedir();
@@ -2775,12 +2846,18 @@ bool legivel(const void* p, size_t n) {
     return (uintptr_t)p + n <= (uintptr_t)m.BaseAddress + m.RegionSize;
 }
 
-// Posição e tamanho do sub-painel, na janela dele. O desvio é o do 2026 e do 2027.
+// Posição e tamanho do sub-painel, na janela dele. Sem função para isso, o desvio é o do Premiere de um arquivo só.
 bool lugarDe(void* sub, const RECT& cli, RECT& r) {
-    void** q = (void**)((char*)sub + 0x40);
-    if (!legivel(q, 8) || !legivel((char*)*q + 0x524, 16)) return false;
     float f[4];
-    memcpy(f, (char*)*q + 0x524, 16);
+    if (g_forma.lugar) {
+        int x[4] = {};
+        g_forma.lugar(sub, x);
+        for (int i = 0; i < 4; i++) f[i] = (float)x[i];
+    } else {
+        void** q = (void**)((char*)sub + 0x40);
+        if (!legivel(q, 8) || !legivel((char*)*q + 0x524, 16)) return false;
+        memcpy(f, (char*)*q + 0x524, 16);
+    }
     for (float v : f) if (!std::isfinite(v) || v < 0 || v > 20000 || std::fabs(v - std::round(v)) > .51f) return false;
     if (f[2] < 60 || f[3] < 60 || f[0] + f[2] > cli.right + 2 || f[1] + f[3] > cli.bottom + 2) return false;
     r = {(LONG)f[0], (LONG)f[1], (LONG)(f[0] + f[2]), (LONG)(f[1] + f[3])};
@@ -3246,15 +3323,26 @@ HDC WINAPI BeginPaint_Hook(HWND h, PAINTSTRUCT* p) {
 
 }  // namespace
 
+// O 2025 trocou o visual do Premiere.
+int versaoMaior() {
+    wchar_t exe[1024];
+    DWORD n = GetModuleFileNameW(nullptr, exe, 1024), t = n && n < 1024 ? GetFileVersionInfoSizeW(exe, nullptr) : 0;
+    std::vector<char> b(t);
+    VS_FIXEDFILEINFO* v = nullptr;
+    UINT u = 0;
+    return t && GetFileVersionInfoW(exe, 0, t, b.data()) && VerQueryValueW(b.data(), L"\\", (void**)&v, &u) && v ? HIWORD(v->dwFileVersionMS) : 99;
+}
+
 BOOL Wh_ModInit() {
     HMODULE motor = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void*)g_thApi->ganchar, &motor);
-    auto achar = (void* (*)(const char*, unsigned, unsigned))(void*)GetProcAddress(motor, "thVirtual");
-    void* f = achar ? achar("EffectControlsKeyframeView@HandlerEffectControls@@", 8, 29) : nullptr;
+    auto achar = (Achar)(void*)GetProcAddress(motor, "thVirtual");
+    void* f = achar && lerForma(achar) ? achar("EffectControlsKeyframeView@HandlerEffectControls@@", 8, g_forma.desenha) : nullptr;
     if (!f) return FALSE;
+    g_baixinho = versaoMaior() < 25;
     // Sem a lista, só a trava do Parent fica de fora.
     // A tranca primeiro: sem ela não pode haver faixa dizendo que está preso.
-    void* lst = achar("EffectControlsListView@HandlerEffectControls@@", 8, 29);
+    void* lst = achar("EffectControlsListView@HandlerEffectControls@@", 8, g_forma.desenha);
     if (!lst || !Wh_SetFunctionHook((void*)DispatchMessageW, (void*)EntregaW_Hook, (void**)&EntregaW_Original) || !Wh_SetFunctionHook((void*)DispatchMessageA, (void*)EntregaA_Hook, (void**)&EntregaA_Original) || !Wh_SetFunctionHook(lst, (void*)Lista_Hook, (void**)&Lista_Original)) Wh_Log(L"sem a trava do Transform do Parent");
     g_temSaida = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_parar = CreateEventW(nullptr, TRUE, FALSE, nullptr);

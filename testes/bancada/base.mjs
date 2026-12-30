@@ -3,8 +3,12 @@ import { abrir, pede, dormir, require } from './ponte.mjs';
 export const Parenting = require('../../js/parenting.js'), V = require('../../js/vinculo.js');
 export const P = abrir();
 
+// Antes do 25.6 o Premiere não aceita o gravador: não há vínculo para limpar.
+export const semGravador = async () => { const [a, b] = String(await P.js('return String(app.version);')).split('.').map(Number); return a < 25 || (a === 25 && b < 6); };
+
 // Apaga tudo de V2 para cima e põe pai (V2) e filhos (V3…), todos com `seg` segundos.
 export async function montar(filhos, seg) {
+  if (await semGravador()) return cena(filhos, seg);
   const { seq } = await P.host('parEstado'), { dados } = await pede('ler', { seq });
   if (dados) await pede('gravar', { seq, antes: dados, dados: '', itens: [], nome: 'bancada: limpar' });
   return cena(filhos, seg);

@@ -41,7 +41,7 @@ test('avisos por mod', () => {
   assert.equal(um('versao').aviso, 'Não funciona no Premiere 27.1.0. Testado até o 27.0');
   assert.match(um('arquivo').aviso, /incompleto/);
   const CUR = 'premiere-curvas', t = M.montar({ Motor: { Premiere: '27.1.2' }, ['Config\\' + CUR]: { Ligado: '1' }, [CUR]: { Motor: 'testar', Pid: '7' } }, '27.1', '7').find((m) => m.id === CUR);
-  assert.deepEqual([t.aviso, t.acao, t.mesmo], ['Ainda não testado no Premiere 27.1.2. Testado no 27.0', 'mesmo', '27.1.2']);
+  assert.deepEqual([t.aviso, t.acao, t.mesmo], ['Ainda não testado no Premiere 27.1.2. Testado do 24.0 até o 27.0', 'mesmo', '27.1.2']);
   assert.match(M.montar({ ['Config\\' + CUR]: { Ligado: '1' }, [CUR]: { Motor: 'seguro', Motivo: 'queda', Pid: '7' } }, '', '7').find((m) => m.id === CUR).aviso, /caiu dentro/);
   assert.equal(um('seguro', '8').aviso, '', 'estado de outro Premiere não vale');
   assert.equal(M.montar({}, '', '')[1].ligado, false);
