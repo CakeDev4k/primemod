@@ -23,6 +23,7 @@ confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e n�
 - `botao-atualizar.mjs <foto.png> <x> <y>`: aperta o botão do gráfico com pedaços soltos de verdade
 - `tirar-parent.ps1 -acao abrir|foto|tirar|fechar`: a janela Remove Attributes
 - `reabrir.mjs`, `agente.mjs`, `historico.mjs`, `esparso.mjs`: provas avulsas
+- `gestos.mjs`, `gestos.ps1`: Gestos do mouse, com o mod ligado e a timeline na tela; mede zoom e arrasto pelo tempo da agulha
 
 O agente aberto usa os mesmos arquivos de pedido: às vezes um cobre o outro e aparece um pico
 de uns 600 ms em `uxp ler` ou `uxp gravar`. É da bancada, não do produto.

@@ -16,6 +16,7 @@ export const PROVAS = (sai) => ({
   perda: ['perda.mjs', path.join(sai, 'perda')],
   ferramentas: ['ferramentas.mjs', path.join(sai, 'ferramentas')],
   'duplicar-nest': ['duplicar-nest.mjs', path.join(B, 'midia'), path.join(sai, 'nest')],
+  gestos: ['gestos.mjs'],
 });
 
 export function rodar(exe, args, prazo) {

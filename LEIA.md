@@ -7,6 +7,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 |---|---|---|
 | Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar testado no 27.0, em outra só com "Usar assim mesmo" |
 | Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada |
+| Gestos do mouse | DLL dentro do Premiere; troca a mensagem do mouse por uma que o Premiere já entende | provado no 27.0.1 com mensagens simuladas (`testes/bancada/gestos.mjs`): zoom, arrasto nos dois sentidos, clique e monitor; o dono testou com o mouse de verdade e aprovou |
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
 | Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar) |
@@ -96,6 +97,10 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
 - Arrastar nas faixas: cadeado, faixa alvo, sync, olho, M e S. O primeiro clique é do Premiere; as outras faixas
   ficam iguais à primeira. Não passa do vídeo para o áudio na coluna do olho/M, e não mexe na fonte (V1/A1 da
   esquerda) nem no microfone. Supõe os botões na ordem de fábrica. Um desfazer por faixa, se o Premiere contar.
+- Gestos do mouse: não edita nada, só traduz (roda ↔ Alt + roda na timeline; roda na régua do monitor; clique na régua).
+  Acha a timeline pela imagem: ícone de sync e riscos da régua. A timeline anda em passos de uns 30 pontos (5% do painel), que é o passo do
+  Premiere. O clique só leva a agulha com a seta da Seleção, e o Encaixar (Snap) pode puxá-la para um corte. Com o gráfico do
+  mod Curvas aberto, Shift + roda ali é do gráfico. Não ligue junto com o Timeline Tweaks: os dois tratam os mesmos gestos.
 - Memória leve: não diminui o que o Premiere reserva (8 a 9 GB), só quem ocupa a RAM. O After escondido foi de ~1.400 a 22 MB;
   depois de uma limpeza de fora, o Premiere volta em ~1 s. O ganho em tempo de quadro é pequeno (5 a 10% logo após a limpeza).
   Só mexe em `CEPHtmlEngine` e `AfterFX` sem janela que nasceram deste Premiere, e só com a RAM acima de 60%.
