@@ -1,0 +1,40 @@
+// node --test testes/painel.test.mjs     O interruptor da página de um mod mostra sempre o que foi gravado.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const ID = 'mod-a';
+class El {
+  constructor(tag, classe, texto) { this.tag = tag; this.className = classe || ''; this.t = texto || ''; this.filhos = []; this.at = {}; this.style = {}; this.scrollTop = 0; }
+  append(...x) { this.filhos.push(...x); }
+  setAttribute(k, v) { this.at[k] = v; }
+  set textContent(v) { this.t = v; this.filhos = []; }
+  get textContent() { return this.t; }
+  *todos() { yield this; for (const f of this.filhos) if (f instanceof El) yield* f.todos(); }
+}
+async function painel() {
+  const reg = { Ligado: '1' }, relogios = [], ids = {}, $ = (s) => (ids[s] ||= new El('div')), el = (...a) => new El(...a);
+  const Mods = { PAINEIS: [], CATALOGO: [{ id: ID, nome: 'A', resumo: '', grupo: 'edicao', opcoes: [] }], montar: () => [{ id: ID, nome: 'A', resumo: '', grupo: 'edicao', ligado: reg.Ligado === '1', valores: {}, aviso: '', nota: '' }] };
+  const Sistema = { ler: async () => ({}), primeiraVez: async () => false, carregar: async () => 0, acordar() {}, pid: () => '7', quedas: () => [], verQuedas: async () => [], gravar: async (m) => { Object.assign(reg, m['Config\\' + ID]); return true; } };
+  const c = { console, Mods, Sistema, Base: { el, $, dica: el, recado() {}, cep: {} }, Icones: { icone: () => el('svg'), GRUPOS: [['edicao', 'Edição', 'x']], doMod: () => ({ grupo: 'edicao' }) }, Cor: { fechar() {} }, Explica: { MODS: {}, CENAS: {} },
+    addEventListener() {}, clearTimeout() {}, setTimeout: (f) => relogios.push(f), document: { body: el('body') } };
+  c.window = c;
+  vm.runInNewContext(fs.readFileSync(new URL('../js/painel.js', import.meta.url), 'utf8'), c);
+  // Deixa correr as leituras que o painel faz sozinho depois de cada mudança.
+  const assentar = async () => { for (let i = 0; i < 12; i++) { await new Promise(setImmediate); for (const f of relogios.splice(0)) f(); } };
+  const achar = (f) => [...$('#corpo').todos()].find(f), chave = () => achar((e) => e.at.role === 'switch');
+  await assentar();
+  return { reg, assentar, chave, abrir: () => achar((e) => e.className.includes('abre') && e.onclick).onclick() };
+}
+
+for (const pagina of [false, true]) test((pagina ? 'na página do mod' : 'na lista') + ', cada clique muda a tela e o que está gravado', async () => {
+  const p = await painel();
+  if (pagina) { p.abrir(); await p.assentar(); }
+  for (const quer of ['0', '1', '0', '1']) {
+    p.chave().onclick();
+    await p.assentar();
+    assert.equal(p.reg.Ligado, quer, 'gravado');
+    assert.equal(p.chave().at['aria-checked'], String(quer === '1'), 'na tela');
+  }
+});

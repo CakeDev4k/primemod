@@ -123,6 +123,9 @@ h2 small { font-size: 11px; font-weight: 400; }
 .capa .nota { margin-top: 4px; color: var(--muted); }
 .quadra .linha { min-height: 40px; padding: 4px 12px; }
 .quadra .linha:last-child { border-bottom: 0; }
+.linha.embaixo { flex-wrap: wrap; padding: 9px 12px; }
+.linha.embaixo > .cresce { flex-basis: 100%; }
+.linha.embaixo > .grupo { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin: 7px 0 0; }
 main > h3 { margin: 18px 2px 7px; font-size: 12px; color: var(--soft); }
 .paletas { margin-top: 0; }
 .menor .svg, .texto .svg { width: 14px; height: 14px; margin-right: 7px; }
@@ -132,3 +135,37 @@ button.menor, button.texto { display: inline-flex; align-items: center; justify-
 .capa + .capa { margin-top: 10px; }
 .capa > b, .capa > small { display: block; }
 .capa > .aviso, .capa > .menor { margin-top: 10px; }
+/* Animações que explicam */
+#balao svg, .palco svg { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; font-family: Inter, "Segoe UI", system-ui, sans-serif; }
+#balao svg { border-radius: 5px; }
+#balao.com-cena { width: 252px; max-width: calc(100vw - 12px); padding: 6px; }
+#balao.com-cena span { display: block; padding: 7px 4px 2px; }
+/* Vai de borda a borda do cartão, para ser parte dele e não um quadro solto. */
+.explica { margin: 12px -12px -12px; border-top: 1px solid var(--line); border-radius: 0 0 9px 9px; overflow: hidden; }
+.palco { position: relative; background: #000; }
+.palco > i { position: absolute; left: 0; bottom: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; }
+.palco svg { cursor: pointer; }
+.controles { display: flex; align-items: center; flex: none; }
+.tocar { display: grid; place-items: center; width: 26px; height: 26px; margin-right: 6px; border-radius: 7px; background: rgba(255, 255, 255, .07); color: var(--soft); }
+.tocar:hover { background: rgba(255, 255, 255, .16); color: var(--text); }
+.tocar svg { display: block; width: 12px; height: 12px; fill: currentColor; }
+.fala { padding: 10px 12px 11px; }
+.dito { display: flex; align-items: center; }
+.capa .legenda { flex: 1; min-width: 0; min-height: 34px; margin: 0 10px 0 0; display: flex; align-items: center; color: var(--text); }
+.lados { display: flex; flex: none; padding: 2px; border-radius: 7px; background: rgba(255, 255, 255, .07); }
+.lados button { padding: 3px 9px; border-radius: 5px; color: var(--muted); font-size: 11.5px; }
+.lados [aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: var(--text); }
+summary { margin-top: 6px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
+summary:hover { color: var(--text); }
+.fala ol { margin: 5px 0 0 17px; color: var(--soft); }
+.fala li { padding: 1px 0 1px 2px; }
+.fala li::marker { color: var(--muted); }
+@media (min-width: 620px) {
+  .explica { display: flex; }
+  .palco { flex: 1.7; min-width: 0; align-self: center; }
+  .fala { flex: 1; min-width: 0; padding: 14px; border-left: 1px solid var(--line); }
+  .dito { display: block; }
+  .controles { margin-top: 9px; }
+  .capa .legenda { margin: 0; font-size: 13px; font-weight: 600; align-items: flex-start; }
+  summary { margin-top: 12px; }
+}

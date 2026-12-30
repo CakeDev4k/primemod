@@ -14,7 +14,7 @@ const liga = (o) => ({ tipo: 'liga', chave: 'x', nome: 'X', padrao: 'true', ...o
 const de = (o, fonte) => erros('meu-mod', base(o), ['mod.cpp', 'agente.js'], fonte).join('\n');
 
 test('os mods do projeto estão certos, na ordem do painel', () => {
-  assert.deepEqual(ler().map((m) => m.nome), ['Tema', 'Curvas', 'Timeline leve', 'Memória leve', 'Arrastar nas faixas', 'Gestos do mouse', 'Tocar sem parar', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest']);
+  assert.deepEqual(ler().map((m) => m.nome), ['Tema', 'Curvas', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Gestos do mouse', 'Tocar sem parar', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest']);
 });
 
 test('uma pasta nova aparece sozinha; o modelo, não', () => {
@@ -24,7 +24,7 @@ test('uma pasta nova aparece sozinha; o modelo, não', () => {
   fs.writeFileSync(path.join(t, 'premiere-novo.dll'), 'abc');
   gravar(t, t);
   const ficha = () => fs.readFileSync(path.join(t, 'premiere-novo.ficha'), 'utf8'), era = ficha();
-  assert.equal(era, 'versao=0.1.0\nde=27.0\nate=27.0\nsha256=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n');
+  assert.equal(era, 'versao=0.1.0\nde=24.0\nate=27.0\nsha256=ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n');
   fs.writeFileSync(path.join(t, 'premiere-novo.dll'), 'outra'); gravar(t, t, 'premiere-outro'); assert.equal(ficha(), era, 'só quem foi compilado ganha ficha nova');
   const w = {};
   new Function('window', fs.readFileSync(path.join(t, 'catalogo.js'), 'utf8'))(w);

@@ -29,6 +29,7 @@ static std::string tudo();
 struct Linha { char tipo; int y; bool on[5]; };  // tipo: C, V ou A; y é o centro
 static std::vector<Linha> g_l;
 static int g_demora = 0, g_mic = 0, g_fonte = 0, g_apertos = 0, g_hover = -1, g_hoverC = 0, g_ap = -1, g_apC = 0;
+static bool g_comNome = true;
 static bool g_realce = true, g_surda = false;
 static COLORREF g_base = 0x0F0F0F;
 static void icone(int x, int y, const unsigned* v, DWORD realce, bool escuro = false) {
@@ -39,6 +40,8 @@ static void icone(int x, int y, const unsigned* v, DWORD realce, bool escuro = f
         SetPixel(g_tela, x + i, y - 8 + j, RGB(c >> 16 & 255, c >> 8 & 255, c & 255));
     }
 }
+static int g_antigo = 0;  // o visual do 24, com as colunas mais afastadas
+static int col0(int c) { return kLugares[g_antigo][c] - 12; }
 static void pintar() {
     RECT r = {0, 0, 210, 700}; HBRUSH b = CreateSolidBrush(g_base); HDC d = g_tela;
     // Desenha a 100% e amplia: serve para as outras escalas do Windows.
@@ -46,13 +49,13 @@ static void pintar() {
     g_tela = m; FillRect(m, &r, b); DeleteObject(b);
     for (int i = 0; i < (int)g_l.size(); i++) {
         auto& l = g_l[i]; auto h = [&](int c) { return g_realce && g_hover == i && g_hoverC == c ? 0x2E2E2Eu : 0u; };
-        icone(36, l.y, l.on[0] ? kFechado : kAberto, h(0)); icone(60, l.y, l.on[1] ? kAlvoSim : kAlvoNao, h(1)); icone(84, l.y, l.on[2] ? kSyncSim : kSyncNao, h(2));
+        icone(col0(0), l.y, l.on[0] ? kFechado : kAberto, h(0)); icone(col0(1), l.y, l.on[1] ? kAlvoSim : kAlvoNao, h(1)); icone(col0(2), l.y, l.on[2] ? kSyncSim : kSyncNao, h(2));
         if (l.tipo == 'A') {
-            icone(108, l.y, l.on[3] ? kMSim : kMNao, h(3)); icone(156, l.y, kMic, 0);
-            icone(132, l.y, kSNao, l.on[4] ? 0xE6C83Cu : h(4), l.on[4]);
+            icone(col0(3), l.y, l.on[3] ? kMSim : kMNao, h(3)); icone(col0(4) + 24 + 3 * g_antigo, l.y, kMic, 0);
+            icone(col0(4), l.y, kSNao, l.on[4] ? 0xE6C83Cu : h(4), l.on[4]);
         } else {
-            icone(108, l.y, l.on[3] ? kOlhoNao : l.on[0] ? kOlhoFraco : kOlhoSim, h(3));
-            SetTextColor(m, RGB(200, 200, 200)); SetBkMode(m, TRANSPARENT); TextOutW(m, 135, l.y - 8, L"Subtitle", 8);
+            icone(col0(3), l.y, l.on[3] ? kOlhoNao : l.on[0] ? kOlhoFraco : kOlhoSim, h(3));
+            if (g_comNome) SetTextColor(m, RGB(200, 200, 200)), SetBkMode(m, TRANSPARENT), TextOutW(m, col0(3) + 27, l.y - 8, L"Subtitle", 8);
         }
     }
     g_tela = d; SetStretchBltMode(d, HALFTONE); SetBrushOrgEx(d, 0, 0, nullptr);
@@ -62,10 +65,11 @@ static void pintar() {
 static bool acha(LPARAM p, int& l, int& c) {
     float x = GET_X_LPARAM(p) / g_esc, y = GET_Y_LPARAM(p) / g_esc; l = -1;
     c = x < 12 ? -9 : x < 36 ? -1 : (int)(x - 36) / 24;
+    if (g_antigo) { c = x < 42 ? -1 : 5; for (int k = 0; k < 5; k++) if (std::abs(x - kLugares[1][k]) <= 12) c = k; }
     for (int i = 0; i < (int)g_l.size(); i++) if (std::abs(g_l[i].y - y) <= 8) l = i;
     return l >= 0;
 }
-static bool g_noAperto = false;
+static bool g_noAperto = false; static int g_pintou = 0;
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM p) {
     int l, c;
     if (m >= WM_MOUSEFIRST && m <= WM_MOUSELAST && w >> 16) { printf("FALHOU: a marca chegou ao Premiere\n"); g_erros++; }
@@ -83,10 +87,14 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM p) {
         }
         g_ap = -1; return 0;
     case WM_TIMER: KillTimer(h, 1); pintar(); return 0;
+    case WM_PAINT: g_pintou++; break;
     }
     return DefWindowProcW(h, m, w, p);
 }
 static HWND g_jan = nullptr;
+static void agenteDiz(int ativo, int num, int vivas = 0, int seq = 5) { HANDLE a = CreateFileW((dados() + L"\\solo-video-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, 0, nullptr); char b[32]; DWORD n; WriteFile(a, b, sprintf(b, "%d %d %d %d", ativo, num, vivas, seq), &n, nullptr); CloseHandle(a); }
+// O pedido que a DLL deixou; apaga depois de ler.
+static std::string pedido() { std::wstring d = dados() + L"\\pedidos\\"; WIN32_FIND_DATAW x; HANDLE h = FindFirstFileW((d + L"solo-video-*").c_str(), &x); if (h == INVALID_HANDLE_VALUE) return ""; FindClose(h); HANDLE a = CreateFileW((d + x.cFileName).c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr); char b[32]{}; DWORD n; ReadFile(a, b, 31, &n, nullptr); CloseHandle(a); DeleteFileW((d + x.cFileName).c_str()); return b; }
 static void bombear(int ms) { ULONGLONG f = GetTickCount64() + ms; MSG m; do { while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m); Sleep(1); } while (GetTickCount64() < f); }
 static void real(UINT m, float x, float y) {
     g_falsoMouse = {(LONG)(x * g_esc), (LONG)(y * g_esc)}; g_falsoBotao = m != WM_LBUTTONUP;
@@ -112,6 +120,9 @@ static void nova() {
 // Sem argumento: tudo. Com uma escala (1, 1.25…): só ela. O .ps1 roda as escalas lado a lado.
 int main(int n, char** v) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    static ThApi api{}; api.inteiro = [](size_t, const wchar_t*) { return 1; }; Th_Conectar(&api, 0);
+    wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); std::wstring casa = std::wstring(tmp) + L"mods-solo-" + std::to_wstring(GetCurrentProcessId()); CreateDirectoryW(casa.c_str(), nullptr); SetEnvironmentVariableW(L"LOCALAPPDATA", casa.c_str()); CreateDirectoryW(dados().c_str(), nullptr);
+    { WNDCLASSW s{}; s.hInstance = eu(); std::wstring k = classe(L"ThSolo"); s.lpfnWndProc = procS; s.lpszClassName = k.c_str(); RegisterClassW(&s); }
     WNDCLASSW c{}; c.lpfnWndProc = proc; c.lpszClassName = L"FaixasFalsas"; RegisterClassW(&c);
     g_jan = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, c.lpszClassName, L"DroverLord - TabPanel Window", WS_POPUP, -4000, 0, 515, 1400, nullptr, nullptr, nullptr, nullptr);
     ShowWindow(g_jan, SW_SHOWNOACTIVATE);
@@ -119,6 +130,13 @@ int main(int n, char** v) {
     g_tela = CreateCompatibleDC(nullptr); SelectObject(g_tela, CreateDIBSection(g_tela, &bi, 0, &px, nullptr, 0));
     g_gancho = SetWindowsHookExW(WH_GETMESSAGE, mensagens, nullptr, GetCurrentThreadId());
     auto Y = [](int i) { return (float)g_l[i].y; };
+    // O visual antigo se descobre pela imagem, e o novo volta sozinho.
+    g_antigo = 1; nova(); g_l[3].on[0] = g_l[12].on[3] = g_l[13].on[4] = true; g_l[4].on[2] = false; pintar();
+    { Foto f; fotografar(g_jan, f); auto fs = faixas(f); CONFERE(fs.size() == g_l.size() && kX == kLugares[1]);
+      for (size_t i = 0; i < std::min(fs.size(), g_l.size()); i++) for (int c = 0; c < 5; c++) { int s = estado(f, fs[i].y, c); if (s >= 0) CONFERE((s & 1) == (int)g_l[i].on[c]); else CONFERE(c == 4 && g_l[i].tipo != 'A'); } }
+    kX = kLugares[0]; nova(); puxa(54, Y(1), Y(5)); CONFERE(col(0) == "0111110000000000000");  // já no primeiro clique
+    nova(); puxa(164, Y(12), Y(15)); CONFERE(col(4) == "0000000000001111000" && g_mic == 0);
+    g_antigo = 0; nova(); { Foto f; fotografar(g_jan, f); CONFERE(faixas(f).size() == g_l.size() && kX == kLugares[0]); }
     const float so = n > 1 ? (float)atof(v[1]) : 0;
     for (float esc : {1.f, 1.25f, 1.5f, 1.75f, 2.f}) for (int demora : {0, 120}) {
         if (so && so != esc) continue;
@@ -148,6 +166,55 @@ int main(int n, char** v) {
         nova(); puxa(168, Y(12), Y(15)); CONFERE(g_apertos == 1 && g_mic == 0 && g.fase == kNada);
         nova(); puxa(24, Y(5), Y(9)); CONFERE(g_apertos == 1 && g_fonte == 0);
         nova(); puxa(190, Y(5), Y(9)); CONFERE(g_apertos == 1 && g_cliques == 0);
+        // Solo de vídeo: só nas faixas de vídeo com o lugar livre.
+        g_ps.clear(); g_ps.emplace_back(); g_ps[0].h = g_jan; g_soloAtivo = false; g_lote = {}; g_num = g_seq = 0; g_pediu = 0;
+        nova(); arrumar(g_ps[0]); CONFERE(g_ps[0].linhas && g_ps[0].bs.empty());
+        g_comNome = false; for (int i = 0; i < 3; i++) g_l.erase(g_l.begin()); pintar(); arrumar(g_ps[0]);
+        CONFERE(g_ps[0].bs.size() == 8);
+        if (g_ps[0].bs.size() == 8) {
+            auto aperta = [](int i) { HWND h = g_ps[0].bs[i].h; SendMessageW(h, WM_LBUTTONDOWN, 0, MAKELPARAM(5, 5)); SendMessageW(h, WM_LBUTTONUP, 0, MAKELPARAM(5, 5)); };
+            auto ouve = [] { bombear(5); ouvirAgente(); seguir(); };
+            auto acesos = [] { std::string s; for (auto& b : g_ps[0].bs) s += b.aceso ? '1' : '0'; return s; };
+            auto olhos = [] { return col(3).substr(0, 8); };
+            // Espera só o que o clique pede: a tela muda e o pedido sai, sem o agente responder nada.
+            auto assenta = [] { for (int i = 0; i < 100 && g_lote.h; i++) bombear(10); return pedido(); };
+            RECT r; GetClientRect(g_ps[0].bs[2].h, &r); CONFERE(r.right == (int)(24 * esc + .5f)); POINT o{}; ClientToScreen(g_ps[0].bs[2].h, &o); RECT jr; GetWindowRect(g_jan, &jr); CONFERE(std::abs(o.y - jr.top + r.bottom / 2.f - Y(2) * esc) < 1.2f * esc + .5f);  // um ponto da leitura e meio do arredondamento
+            g_falsoBotao = false; agenteDiz(0, 0); g_cliques = 0; g_l[1].on[3] = true; pintar();
+            // O S acende dentro do próprio clique, e os olhos mudam sem esperar ninguém.
+            aperta(2); CONFERE(acesos() == "00100000"); bombear(1); CONFERE(olhos() == "11011111" && g_cliques == 6);
+            CONFERE(assenta() == "1 liga 01000000 11011111");
+            // Somar outra, tirar uma, e tirar a última: volta como estava, com a V que já era escondida.
+            aperta(5); CONFERE(acesos() == "00100100"); CONFERE(assenta() == "2 muda 11011111 11011011" && olhos() == "11011011");
+            agenteDiz(1, 2, 2); ouve(); CONFERE(g_soloAtivo && g_vivas == 2);
+            aperta(2); CONFERE(assenta() == "3 muda 11011011 11111011" && olhos() == "11111011");
+            aperta(5); CONFERE(acesos() == "00000000"); CONFERE(assenta() == "4 sai 11111011 01000000" && olhos() == "01000000");
+            // Vários cliques sem respirar: conta o que foi pedido, e não a tela atrasada.
+            agenteDiz(0, 4); ouve(); aperta(0); aperta(3); aperta(0); CONFERE(acesos() == "00010000"); CONFERE(assenta() == "7 liga 01000000 11101111" && olhos() == "11101111");
+            aperta(3); aperta(3); CONFERE(assenta() == "9 muda 11101111 11101111" && olhos() == "11101111" && acesos() == "00010000");
+            // O agente atrasado repete o de antes: não apaga o que a pessoa acabou de acender.
+            agenteDiz(0, 4); ouve(); CONFERE(g_soloAtivo); agenteDiz(1, 9, 1); ouve();
+            // Outra faixa acesa fora da tela: tirar a última daqui não encerra o solo.
+            agenteDiz(1, 9, 2); ouve(); aperta(3); CONFERE(g_soloAtivo && assenta() == "10 muda 11101111 11111111");
+            agenteDiz(0, 10); ouve(); for (int i = 0; i < 8; i++) g_l[i].on[3] = false; pintar();
+            // Painel recarregado no meio do solo: sem lembrança aqui, quem devolve é o agente.
+            for (int i = 0; i < 8; i++) g_l[i].on[3] = i != 4; pintar(); agenteDiz(1, 10, 1); ouve(); CONFERE(acesos() == "00001000"); g_cliques = 0;
+            aperta(4); CONFERE(assenta() == "11 sai 11110111 11110111" && g_cliques == 0 && acesos() == "00000000");
+            agenteDiz(0, 11); for (int i = 0; i < 8; i++) g_l[i].on[3] = false; pintar(); ouve();
+            // Olho que não obedece: não insiste (outro clique poderia desfazer), avisa o agente e segue.
+            g_surda = true; aperta(6); bombear(900); CONFERE(!g_lote.h && pedido() == "12 liga 00000000 11111101"); g_surda = false; g_soloAtivo = false; agenteDiz(0, 12); ouve();
+            // A divisória arrastada: a cada movimento os S já estão no lugar, sem esperar o relógio.
+            { float pior = 0; for (int k = 0; k < 20; k++) { for (auto& l : g_l) l.y += k < 10 ? 5 : -5; pintar(); PostMessageW(g_jan, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM((int)(300 * esc), 300)); MSG m; for (int n = 0; n < 6 && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE); n++) DispatchMessageW(&m);
+                if (g_ps[0].bs.size() != 8) { pior = 999; break; } for (int i = 0; i < 8; i++) { POINT q{}; ClientToScreen(g_ps[0].bs[i].h, &q); GetClientRect(g_ps[0].bs[i].h, &r); pior = std::max(pior, std::abs(q.y - jr.top + r.bottom / 2.f - Y(i) * esc) / esc); } }
+              if (pior >= 2.2f) printf("  pior distancia %.1f\n", pior); CONFERE(pior < 2.2f); }
+            // Um programa que espia o redesenho antes de atender, como o Premiere: ele tem de acontecer, e logo.
+            { bombear(30); g_pintou = 0; InvalidateRect(g_jan, nullptr, FALSE); MSG m; int voltas = 0;
+              for (; voltas < 200 && !g_pintou; voltas++) { PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE); if (PeekMessageW(&m, nullptr, 0, WM_PAINT - 1, PM_REMOVE) || PeekMessageW(&m, nullptr, WM_PAINT + 1, 0xFFFF, PM_REMOVE) || PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m); }
+              CONFERE(g_pintou && voltas < 40); }
+            // Solta e fica parado: o relógio rápido se desliga.
+            bombear(500); CONFERE(!g_rapido);
+            g_comSolo = false; g_ps[0].cru.clear(); arrumar(g_ps[0]); CONFERE(g_ps[0].bs.empty()); g_comSolo = true;
+        }
+        largar(); g_comNome = true; g_soloAtivo = false;
         if (g_erros > antes) printf("  (escala %.2f, demora %d)\n", esc, demora);
     }
     g_esc = 1; g_demora = 0;
@@ -170,6 +237,8 @@ int main(int n, char** v) {
     nova(); Foto ff; LARGE_INTEGER a, b, q; QueryPerformanceFrequency(&q); DWORD g0 = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS); QueryPerformanceCounter(&a);
     for (int i = 0; i < 200; i++) { fotografar(g_jan, ff); faixas(ff); } QueryPerformanceCounter(&b);
     CONFERE(GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS) <= g0); printf("leitura %.2f ms\n", (b.QuadPart - a.QuadPart) * 1000. / q.QuadPart / 200);
+    // Timeline parada, como durante a reprodução: a imagem igual quase não custa.
+    { std::vector<DWORD> cru; bool igual = false; fotografar(g_jan, ff, &cru, &igual); QueryPerformanceCounter(&a); for (int i = 0; i < 200; i++) { igual = false; fotografar(g_jan, ff, &cru, &igual); CONFERE(igual); } QueryPerformanceCounter(&b); printf("parada %.2f ms\n", (b.QuadPart - a.QuadPart) * 1000. / q.QuadPart / 200); }
     // Entra sozinho quando a janela principal aparece, funciona, e sai no meio de um arrasto.
     UnhookWindowsHookEx(g_gancho); g_gancho = nullptr; CONFERE(Wh_ModInit()); bombear(100); CONFERE(!g_gancho);
     { HMENU mm = CreateMenu(); for (int i = 0; i < 6; i++) AppendMenuW(mm, MF_STRING, 1 + i, L"x");

@@ -97,9 +97,9 @@
     if (qs.length) { const r = botao('texto', 'limpar', 'Limpar lista'); r.onclick = () => { if (!Sistema.esquecerQuedas()) recado('Não consegui limpar', 'ruim'); desenhar(); }; c.append(r); }
   }
 
-  let rolagem = 0;
+  let rolagem = 0, explica = {};
   // Ao voltar, a lista reaparece onde estava.
-  function ir(id) { const c = $('#corpo'); if (id && !tela) rolagem = c.scrollTop; tela = id; Cor.fechar(); desenhar(); c.scrollTop = id ? 0 : rolagem; }
+  function ir(id) { const c = $('#corpo'); if (id && !tela) rolagem = c.scrollTop; tela = id; explica = {}; Cor.fechar(); desenhar(); c.scrollTop = id ? 0 : rolagem; }
 
   // Grava depois de um instante parado: arrastar um controle muda muitas vezes por segundo.
   const pendentes = {};
@@ -126,6 +126,9 @@
     if (m.nota) capa.append(el('p', 'nota', m.nota));
     if (m.aviso) capa.append(aviso(m));
     c.append(capa);
+    // Fica a mesma ao redesenhar a tela: mudar uma opção não corta a animação.
+    if (explica.id !== id) explica = { id, e: Explica.MODS[id] && Explica.palco(Explica.MODS[id], m.nome), parent: id === 'premiere-curvas' && Explica.palco(Explica.MODS.parenting, 'Parenting') };
+    if (explica.e) capa.append(explica.e);
     // As linhas seguidas ficam no mesmo quadro; um título ou a paleta começa outro.
     let q = null;
     const linha = (l) => { if (!q) c.append(q = el('div', 'quadra')); q.append(l); };
@@ -136,10 +139,11 @@
       if (o.tipo === 'paleta') { q = null; c.append(el('h3', '', o.nome)); paleta(c, id, o); continue; }
       const l = el('div', 'linha'), v = m.valores[o.chave], nome = el('span', 'cresce', o.nome);
       l.append(nome);
-      if (o.dica) nome.append(dica(o.dica));
+      if (o.dica) nome.append(dica(o.dica, Explica.CENAS[id + '/' + o.chave]));
       if (o.tipo === 'liga') l.append(interruptor(o.nome, v === 'true', (x) => mudar(id, { [o.chave]: String(x) }, true)));
       if (o.tipo === 'escolha') {
         const g = el('div', 'grupo');
+        if (o.valores.length > 2) l.classList.add('embaixo');  // muitos nomes não cabem ao lado
         for (const [val, n] of o.valores) { const b = el('button', val === v ? 'ativo' : '', n); b.onclick = () => { mudar(id, { [o.chave]: val }, true); desenhar(); }; g.append(b); }
         l.append(g);
       }
@@ -157,6 +161,8 @@
     const r = botao('texto', 'desfazer', 'Voltar ao padrão');
     r.onclick = () => { const p = {}; for (const o of cat.opcoes) if (o.chave) p[o.chave] = o.padrao; mudar(id, p, true); desenhar(); };
     if (cat.opcoes.length) c.append(r);
+    // O Parent mora no gráfico das Curvas e não tem tela própria.
+    if (explica.parent) { const s = el('section', 'capa'); s.append(el('b', '', 'Parent'), el('small', '', 'Dentro do gráfico de Curvas'), explica.parent); c.append(s); }
     c.scrollTop = onde;
   }
 
@@ -218,8 +224,11 @@
   }
 
   async function alternar(m, v) {
-    m.ligado = v; m.aviso = '';
+    // Cada leitura troca os objetos da lista, e a página do mod não se redesenha: o m do botão pode ser um antigo.
+    const marcar = () => { const x = mod(m.id) || m; x.ligado = v; x.aviso = ''; };
+    marcar();
     if (!(await Sistema.gravar({ ['Config\\' + m.id]: { Ligado: v ? '1' : '0' } }))) return recado('Não consegui salvar', 'ruim');
+    marcar();  // uma leitura pode ter entrado no meio
     desenhar();
     if (v) await entrar();
     await acompanhar();

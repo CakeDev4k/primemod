@@ -5,16 +5,17 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 
 | Parte | Onde roda | Versões |
 |---|---|---|
-| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; Timeline leve só 27.0.1; Duplicar testado no 27.0, em outra só com "Usar assim mesmo" |
-| Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada |
-| Gestos do mouse | DLL dentro do Premiere; troca a mensagem do mouse por uma que o Premiere já entende | provado no 27.0.1 com mensagens simuladas (`testes/bancada/gestos.mjs`): zoom, arrasto nos dois sentidos, clique e monitor; o dono testou com o mouse de verdade e aprovou |
-| Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z) |
+| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; os outros do 2024 em diante; Duplicar provado no 27.0.1 e no 24.0. No 24.0 a Timeline leve age, mas a conferência dela não foi feita, e as cores novas do Tema não foram vistas na tela |
+| Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada. No 24.0 só o S de solo foi provado (`testes/bancada/solo.mjs`) |
+| Gestos do mouse | DLL dentro do Premiere; troca a mensagem do mouse por uma que o Premiere já entende | provado no 27.0.1 e no 24.0 com mensagens simuladas (`testes/bancada/gestos.mjs`): zoom, arrasto nos dois sentidos, clique e monitor; o dono testou com o mouse de verdade e aprovou |
+| Timeline suave | DLL mostra uma foto da timeline por cima dela, e o Windows a move enquanto o Premiere redesenha; não lê nem muda o projeto | provado no 27.0.1 com roda simulada e no uso da pessoa: rolagem e zoom, até com 4.000 clipes. Zoom e rolagem misturados, e o zoom com cada curva, só na janela de teste (`../timeline-suave`). No 24.0 só se viu que ela reconhece a timeline |
+| Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z); no 24.0, um clipe, deixando e movendo os efeitos |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
-| Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar) |
-| Tocar sem parar | DLL vê se tocava quando o botão desceu; script toca de novo se o clique parou | provado no 27.0.1: clipe, vazio, régua, arrasto e cliques seguidos |
+| Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar); no 24.0, pausar e religar. O null precisa do Parenting, então do 25.6 |
+| Tocar sem parar | DLL vê se tocava quando o botão desceu; script toca de novo se o clique parou | provado no 27.0.1: clipe, vazio, régua, arrasto e cliques seguidos; no 24.0, cliques e arrasto na régua |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
-| Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | provado no 27.0.1; no 2026 só os endereços foram achados |
-| Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | só 2027; provado no 27.0.1 (ligar, cortes, precisão, camada de ajuste, Ctrl+Z) |
+| Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | do 24.0 ao 27.0; provado no 27.0.1. No 24.0 foi visto entrar, com o botão no lugar. No 24.0 e no 26.5 os endereços e os campos foram conferidos sem abrir o Premiere |
+| Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | do 25.6 em diante, onde o Premiere aceita o gravador; provado só no 27.0.1 (ligar, cortes, precisão, camada de ajuste, Ctrl+Z) |
 
 ## Como funciona
 
@@ -89,7 +90,7 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
   keyframes (`N`), deixa o próprio Premiere trocar o tipo dos selecionados, vê quais mudaram, desfaz e aplica.
 - Curvas: cor e liga/desliga só aceitam reta ou parada (o Premiere ignora a alça).
   Em Posição, a curva não passa do ponto. Precisam sobrar dois keyframes.
-- Linha Parent: precisa do Premiere 2027 e do gravador. O laço acha a timeline pelo menu
+- Linha Parent: precisa do Premiere 25.6 ou mais novo e do gravador. O laço acha a timeline pelo menu
   Window > Timelines, em inglês; em outro idioma vale a lista. O Transform do vínculo não aparece no gráfico.
 - Parenting: vincular leva dois Ctrl+Z (o efeito entra antes dos keyframes). Cada atualização é um a mais.
 - Parenting recusa velocidade alterada, escala separada, pixel não quadrado e movimento acima de 5.400 quadros.
@@ -97,6 +98,12 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
 - Arrastar nas faixas: cadeado, faixa alvo, sync, olho, M e S. O primeiro clique é do Premiere; as outras faixas
   ficam iguais à primeira. Não passa do vídeo para o áudio na coluna do olho/M, e não mexe na fonte (V1/A1 da
   esquerda) nem no microfone. Supõe os botões na ordem de fábrica. Um desfazer por faixa, se o Premiere contar.
+- Solo de vídeo (opção do Arrastar nas faixas): o S só aparece onde o lugar dele está livre, então faixa com o nome à mostra
+  e legenda ficam sem. Ele mexe no olho de verdade: com o solo ligado, a exportação sai só com as faixas à vista. Os olhos de
+  antes ficam em `%LOCALAPPDATA%\ThresholdMods\solo-video.json` até o solo sair. A DLL aperta os olhos à vista no
+  próprio clique, e o agente cuida depois das faixas fora da tela. Medido no 27.0.1: o S acende em
+  5 a 60 ms, os olhos mudam em 50 a 240 ms, e no arrasto da divisória o S atrasa no máximo um quadro. Faixas fora da tela e
+  soma de vários S só foram provadas fora do Premiere.
 - Gestos do mouse: não edita nada, só traduz (roda ↔ Alt + roda na timeline; roda na régua do monitor; clique na régua).
   Acha a timeline pela imagem: ícone de sync e riscos da régua. A timeline anda em passos de uns 30 pontos (5% do painel), que é o passo do
   Premiere. O clique só leva a agulha com a seta da Seleção, e o Encaixar (Snap) pode puxá-la para um corte. Com o gráfico do
@@ -122,6 +129,26 @@ Cada mod é uma pasta em `mods`, com código, descrição, opções, versões ac
 no Windhawk como estão. O gráfico de Curvas e o Parenting ainda têm partes na base (`js/`, `jsx/host.jsx`, `uxp/`), porque um usa
 o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Ponte Claude, que é à parte:
 `node testar-premiere.mjs` roda as provas principais de uma vez. `node trocar.mjs <id>` troca um mod com o Premiere aberto.
+
+## Versões do Premiere
+
+Alvo: do 2024 (24.0) em diante. Até o 26.2 o Premiere é um programa pequeno com centenas de DLLs; do 26.3 em diante é um arquivo só.
+
+- `testes/versoes.test.mjs` confere **todo Premiere instalado**, do 2024 em diante, sem abrir nenhum: se cada mod aceita a versão, os
+  textos dos menus em todos os idiomas, o desenho dos botões da timeline, a janela dos painéis, as funções de script e as cores do Tema.
+  `nativo/tests/alcas.rs` confere os endereços do motor, e o teste do Curvas, os campos da lista de efeitos. Instalou outra versão? Rode de novo.
+- No Premiere de DLLs, o motor (`parte`, `achar`) procura cada coisa na DLL dela, e o Curvas (`lerForma`) lê o lugar dos campos nas
+  funções que têm nome. Por isso o 2025 e o 26.0 a 26.2 devem funcionar, mas nenhum foi testado: não estão nesta máquina.
+- O 24 tem o visual antigo: as colunas da timeline e a régua ficam em outro lugar (`kLugares` no Arrastar, `kMedidas` nos Gestos e na
+  Timeline suave, escolhidas pela imagem), o rodapé do Effect Controls é mais baixo (`g_baixinho` no Curvas) e os azuis e a pintura de
+  retângulos são outros (Tema: `kInterfaceBlues`, `InstallOldRectFill`). Ele também guarda desenhos prontos, que o Tema
+  joga fora quando a paleta muda (`DropOldNodeBitmap`).
+- Quando o tema do Premiere muda, ele compara a cor que calculou com a que lê. Com o Tema ligado nunca batia, e o 24.0 caiu por
+  repetição sem fim. `ChangeColor_Hook` entrega a cor original nessa hora; onde a função não tem nome (26.3 em diante),
+  `WantsRealColors` faz isso antes de a pilha acabar. Provado só fora do Premiere.
+- Com dois Premieres abertos a Ponte só fala com o último, e desligar um mod desliga nos dois. `TH_PREMIERE=24` diz às provas de janela qual olhar.
+- Curvas e Tema vão até o 27.0 porque dependem de dentro do Premiere. Numa versão mais nova, confira e aumente o `ate`.
+- Dentro do Premiere: `node testar-premiere.mjs`. Antes do 25.6 ele pula as provas do Parenting. A prova `versao` diz quais mods entraram.
 
 ## Preparar uma versão
 
@@ -161,7 +188,7 @@ Já foram um painel, que saiu a pedido do dono. Agora moram onde a pessoa já es
   Ctrl+Z só, pelo mesmo caminho das alças (`nativo/src/alcas.rs`). Recusa âncora animada e clipe que é pai de outro.
 - **Null de controle**: botão direito nos clipes escolhidos (mod Null e camadas de ajuste) ou "Novo null de controle" na lista Parent do gráfico.
   `PrimeMod/null.png`, transparente, fica ao lado do projeto. Entra numa faixa livre acima e vira o pai deles pelo Parenting, então pede
-  Premiere 2027, o gravador e o projeto salvo.
+  Premiere 25.6 ou mais novo, o gravador e o projeto salvo.
 - **Pausar camadas de ajuste**: no mesmo botão direito. Desliga as escolhidas (ou todas) que têm efeito; "Religar (n)" só aparece quando
   há pausadas, e religa só as que ele desligou (`pausas.json`, em `ThresholdMods`). **Não entra no Ctrl+Z** do Premiere. Efeito
   posto direto no clipe não é pausado: o script não consegue desligar um efeito sozinho.
@@ -180,6 +207,14 @@ enquanto toca, e ao soltar o botão deixa o pedido `seguir-tocando`; o agente co
 - Quem quer selecionar clipes sem a agulha pular desliga "Clique move a agulha" nos Gestos; aí o vídeo nem chega a parar.
 - Clicar no relógio não religa: é para digitar um tempo.
 - Provado também que não dá play sozinho: parado, cliques rápidos parado, parou e clicou, espaço e clicou.
+
+## Animações que explicam
+
+- `js/demo/`: cópia de `src/demo.js` e `src/img` do `primemod-app`. Mudou lá, copie para cá; `testes/explica.test.mjs` reprova se ficarem diferentes.
+- `js/explica.js`: uma cena por opção com dica (no balão do `?`), a dos Gestos e a do Null. Opção nova com dica precisa de cena.
+- Na tela do mod, a cena toca sozinha, em volta, e espera quando sai de vista ou o painel perde o foco (clicar na timeline). No balão, só com ele aberto. 30 quadros por segundo no máximo.
+- Ver todas: `testes/previa-explica.html?p=0.75&lado=1&de=16`.
+- Antes de publicar: a origem e a licença dos fundos em `js/demo/img` não foram conferidas (ver o LEIA do app).
 
 ## Curva que não entorta (30/12)
 

@@ -2,7 +2,7 @@
 
 Só para quem mexe no projeto: os testes comuns, em `testes/`, não precisam de nada disto.
 
-Precisa do Premiere 2027 aberto, da Ponte Claude (à parte; a variável `PONTE_CLAUDE` aponta para o `servidor.mjs`
+Precisa de um Premiere só aberto, do 2024 em diante, da Ponte Claude (à parte; a variável `PONTE_CLAUDE` aponta para o `servidor.mjs`
 dela), do gravador instalado e, para comparar imagens, de Python com Pillow. Toda chamada
 confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e não mexe em nada.
 
@@ -22,8 +22,12 @@ confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e n�
   as faixas, fecha o buraco e confere vínculos, imagem e Ctrl+Z
 - `botao-atualizar.mjs <foto.png> <x> <y>`: aperta o botão do gráfico com pedaços soltos de verdade
 - `tirar-parent.ps1 -acao abrir|foto|tirar|fechar`: a janela Remove Attributes
-- `reabrir.mjs`, `agente.mjs`, `historico.mjs`, `esparso.mjs`: provas avulsas
 - `gestos.mjs`, `gestos.ps1`: Gestos do mouse, com o mod ligado e a timeline na tela; mede zoom e arrasto pelo tempo da agulha
+- `solo.mjs`, `solo.ps1`: o S das faixas de vídeo; isola, soma, tira e confere os olhos por script
+- `versao.mjs`: o que muda de um Premiere para outro; quais mods entraram, alças, Ctrl+Z e o gráfico
+- `reabrir.mjs`, `agente.mjs`, `historico.mjs`, `esparso.mjs`: provas avulsas
 
 O agente aberto usa os mesmos arquivos de pedido: às vezes um cobre o outro e aparece um pico
 de uns 600 ms em `uxp ler` ou `uxp gravar`. É da bancada, não do produto.
+
+Com mais de um Premiere aberto, `TH_PREMIERE=24` escolhe em qual as provas de janela (`gestos`, `solo`, `aninhar`) mexem.

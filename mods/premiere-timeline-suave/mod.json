@@ -1,0 +1,15 @@
+{
+  "nome": "Timeline suave",
+  "resumo": "A rolagem e o zoom da timeline deslizam em vez de pular",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "onda",
+  "grupo": "desempenho",
+  "ordem": 35,
+  "premiere": { "de": "24.0" },
+  "bibliotecas": ["gdi32", "user32", "d3d11", "dxgi", "dcomp"],
+  "opcoes": [
+    { "tipo": "escolha", "chave": "curva", "nome": "Movimento", "padrao": "leve", "valores": [["leve", "Leve"], ["media", "Ease in e out"], ["forte", "Ease in e out forte"], ["saida", "Só ease out"]], "dica": "Como a timeline parte e para, na rolagem e no zoom" },
+    { "tipo": "faixa", "chave": "duracao", "nome": "Duração", "padrao": "100", "min": 50, "max": 300, "un": "%", "dica": "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease" }
+  ]
+}

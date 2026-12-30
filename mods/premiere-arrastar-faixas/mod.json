@@ -1,12 +1,15 @@
 {
   "nome": "Arrastar nas faixas",
-  "resumo": "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando",
+  "resumo": "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo",
   "autor": "Threshold Editor",
-  "versao": "0.1.0",
+  "versao": "0.2.1",
   "icone": "faixas",
   "grupo": "edicao",
   "ordem": 50,
-  "premiere": { "de": "27.0", "ate": "27.0" },
-  "bibliotecas": ["gdi32"],
-  "opcoes": []
+  "premiere": { "de": "24.0" },
+  "bibliotecas": ["gdi32", "user32"],
+  "agente": ["agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "solo", "nome": "Solo nas faixas de vídeo", "padrao": "true", "dica": "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam" }
+  ]
 }

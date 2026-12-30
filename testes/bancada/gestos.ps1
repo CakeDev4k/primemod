@@ -14,7 +14,7 @@ public static class Gt{public delegate bool D(IntPtr h,IntPtr l);public struct R
 [DllImport("user32.dll")]public static extern bool PrintWindow(IntPtr h,IntPtr d,uint f);
 public static IntPtr Janela,T,M,E;static string Nome(IntPtr h){var s=new StringBuilder(600);InternalGetWindowText(h,s,600);return s.ToString();}
 public static string Titulo(int id){SetProcessDpiAwarenessContext(new IntPtr(-4));var o="";EnumWindows((h,l)=>{int p;GetWindowThreadProcessId(h,out p);if(p==id&&GetMenuItemCount(GetMenu(h))>4){o=Nome(h);Janela=h;return false;}return true;},IntPtr.Zero);return o;}
-public static List<IntPtr> Paineis(){var o=new List<IntPtr>();EnumChildWindows(Janela,(h,l)=>{R r;if(IsWindowVisible(h)&&Nome(h)=="DroverLord - TabPanel Window"&&GetWindowRect(h,out r)&&r.X-r.L>250&&r.B-r.T>200)o.Add(h);return true;},IntPtr.Zero);return o;}
+public static List<IntPtr> Paineis(){var o=new List<IntPtr>();EnumChildWindows(Janela,(h,l)=>{R r;if(IsWindowVisible(h)&&Nome(h)=="DroverLord - TabPanel Window"&&GetWindowRect(h,out r)&&r.X-r.L>250&&r.B-r.T>120)o.Add(h);return true;},IntPtr.Zero);return o;}
 public static bool Imagem(IntPtr p){var b=false;EnumChildWindows(p,(h,l)=>{R r;if(Nome(h)=="SubWindow"&&GetWindowRect(h,out r)&&r.X-r.L>=100&&r.B-r.T>=80)b=true;return true;},IntPtr.Zero);return b;}
 public static bool Tem(IntPtr p,string t){var b=false;EnumChildWindows(p,(h,l)=>{if(Nome(h).Contains(t))b=true;var s=new StringBuilder(99);GetClassName(h,s,99);if(s.ToString().StartsWith(t))b=true;return true;},IntPtr.Zero);return b;}
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder s,int n);

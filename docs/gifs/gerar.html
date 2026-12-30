@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>GIFs</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1040px;height:366px;padding:16px;display:flex;gap:16px;background:#08080a;color:#f3f3f3;font:600 17px/1.25 Inter,"Segoe UI",sans-serif;overflow:hidden}
+section{width:496px;height:334px;border-radius:14px;overflow:hidden;background:#141417;border:2px solid #232327}
+section.vez{border-color:#55555c}
+section.com.vez{border-color:#dc2626}
+section:not(.vez){opacity:.38}
+section:not(.vez) .cena{filter:grayscale(1)}
+header{height:53px;padding:0 14px;display:flex;align-items:center;gap:11px}
+b{flex:none;padding:4px 12px;border-radius:99px;background:#34343a;font-size:14px;font-weight:700}
+.com.vez b{background:#dc2626}
+.cena{display:block;width:492px;height:277px}
+</style>
+<section class="sem"><header><b>Antes</b><span></span></header><svg class="cena"></svg></section>
+<section class="com"><header><b>Depois</b><span></span></header><svg class="cena"></svg></section>
+<script src="../../js/demo/demo.js"></script>
+<script src="../../js/explica.js"></script>
+<script>
+const lados = [...document.querySelectorAll('section')], svgs = lados.map((s) => s.querySelector('svg'));
+let cena, dura;
+// A cena de um lado parada enquanto a outra toca: primeiro o antes, depois o depois.
+window.abrir = async (origem, id, sem, com) => {
+  const c = Explica[origem][id]; cena = { ...c, lados: c.caixa ? c.lados : null }; dura = c.dura;
+  lados.forEach((s, i) => { s.querySelector('span').textContent = [sem || c.sem, com || c.com][i]; });
+  svgs.forEach((s) => { s.setAttribute('viewBox', c.caixa || '0 0 320 180'); s.innerHTML = (c.imagens || '') + '<g></g>'; });
+  await document.fonts.ready;
+  const fotos = [...document.querySelectorAll('image')].map((x) => x.getAttribute('href'));
+  await Promise.all([...new Set(fotos)].map((h) => { const i = new Image(); i.src = h; return i.decode(); }));
+  return .3 + dura[0] + .5 + dura[1] + 1;
+};
+// Os dois lados estão na mesma página: sem nomes próprios, um usaria os recortes do outro.
+const nomear = (s, p) => s.replace(/\bid="(?!img-)/g, `id="${p}`).replace(/url\(#/g, `url(#${p}`).replace(/href="#(?!img-)/g, `href="#${p}`);
+window.pintar = (t) => {
+  const a = Math.min(dura[0] - .02, Math.max(0, t - .3)), vez = t < .3 + dura[0] + .5 ? 0 : 1, b = vez ? Math.min(dura[1] - .02, t - .8 - dura[0]) : 0;
+  [a, b].forEach((x, i) => { svgs[i].lastElementChild.innerHTML = nomear(Explica.quadro(cena, x, !!i), 'l' + i + '-'); lados[i].classList.toggle('vez', vez === i); });
+  return new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(() => f(1))));
+};
+</script>

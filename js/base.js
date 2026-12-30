@@ -9,17 +9,23 @@
     if (texto !== undefined && texto !== '') e.textContent = texto;
     return e;
   }
-  function dica(texto) {
+  // cena: uma animação de Explica.CENAS, tocada só enquanto o balão está aberto.
+  function dica(texto, cena) {
+    let toca = null;
     const b = el('button', 'dica', '?');
     b.setAttribute('aria-label', texto);
     const mostrar = () => {
       const d = document.getElementById('balao') || document.body.appendChild(Object.assign(el('div'), { id: 'balao' }));
-      d.textContent = texto; d.hidden = false;
+      if (d.dono === b && !d.hidden) return;  // passar o mouse e clicar não recomeçam a animação
+      d.dono = b;
+      d.textContent = ''; d.className = cena ? 'com-cena' : '';
+      if (cena) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); d.append(s); toca = Explica.tocar(s, cena); }
+      d.append(el('span', '', texto)); d.hidden = false;
       const r = b.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight;
       d.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px';
-      d.style.top = (r.top - h - 6 > 4 ? r.top - h - 6 : r.bottom + 6) + 'px';
+      d.style.top = (r.top - h - 6 > 4 ? r.top - h - 6 : Math.max(4, Math.min(innerHeight - h - 4, r.bottom + 6))) + 'px';
     };
-    const sumir = () => { const d = document.getElementById('balao'); if (d) d.hidden = true; };
+    const sumir = () => { if (toca) toca.para(); toca = null; const d = document.getElementById('balao'); if (d && d.dono === b) d.hidden = true; };
     b.onmouseenter = b.onfocus = b.onclick = mostrar;
     b.onmouseleave = b.onblur = sumir;
     return b;
