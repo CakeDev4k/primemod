@@ -22,6 +22,7 @@ export const GIFS = {
   'quadro-a-quadro': ['CENAS', G + 'quadro', 'A roda no monitor não anda o vídeo', 'Um quadro por giro da roda'],
   'tocar-sem-parar': ['MODS', P + 'tocar-sempre'], 'curvas': ['MODS', P + 'curvas'], 'parenting': ['MODS', 'parenting'],
   'aninhar': ['MODS', P + 'aninhar'], 'puppet': ['MODS', P + 'puppet'], 'null-e-ajuste': ['MODS', P + 'null-ajuste'], 'duplicar': ['MODS', P + 'duplicar-sequencia'], 'tema': ['MODS', P + 'pro-theme'],
+  'icones-nas-faixas': ['MODS', P + 'icones-faixas'],
 };
 
 const navegador = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));

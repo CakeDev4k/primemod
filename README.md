@@ -116,6 +116,16 @@ Uma cópia de verdade: mudar a cópia não mexe no original.
 
 ### Aparência e memória
 
+#### Ícones nas faixas
+
+Cada faixa da timeline ganha um ícone do que tem dentro. No vídeo: vídeo, imagem, texto, camada de ajuste, nest e legenda. No áudio: voz, música, efeito sonoro e som em geral.
+
+- No áudio, o tipo sai do nome da faixa, da pasta ou do arquivo, e da duração. Na dúvida, o ícone é o de som em geral.
+- Clique no ícone para escolher outro. A escolha fica guardada para aquela sequência, só no seu PC.
+- Faixa vazia fica sem ícone. Com duas timelines lado a lado, os ícones somem.
+
+<p align="center"><img src="docs/gifs/icones-nas-faixas.gif" width="100%" alt="Antes: só V1, V2, A1. Depois: um ícone diz o que tem em cada faixa"></p>
+
 #### Tema
 
 Uma paleta pronta, ou a sua, no Premiere inteiro.

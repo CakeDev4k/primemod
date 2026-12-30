@@ -224,11 +224,34 @@
     return fundo + trilhas(40, x * 2.4, null) + rato(142, 104, lim((t - .5) / .2), t > .4 && t < .8) + nota(com ? 'Mais lento, dá para ver o ease' : 'Mais rápido, quase imediato', 1, 174);
   }
 
+  // Ícones nas faixas: os mesmos desenhos da DLL (desenhos.h), na grade de 16.
+  const FIGURA = {
+    v: ['#5aa9ff', (c) => ret(1.2, 4, 9.2, 8, c, 1.6) + `<path d="M11.400 7.200L14.800 4.800V11.200L11.400 8.800Z" fill="${c}"/>`],
+    i: ['#c79bf2', (c) => ret(1.8, 2.8, 12.4, 10.4, 'none', 1.6, `stroke="${c}" stroke-width="1.300"`) + bola(5.3, 6.2, 1.2, c) + linha('M2.600 12L6.600 8.800L8.600 10.400L10.800 8L13.600 10.800', c, 1.3)],
+    t: ['#ff85b3', (c) => linha('M3.200 5.200V3.400H12.800V5.200M8 3.400V12.800M6.200 12.800H9.800', c, 1.6)],
+    z: ['#4cc9dc', (c) => ret(1.8, 2.4, 12.4, 8.4, 'none', 2.6, `stroke="${c}" stroke-width="1.300"`) + `<path d="M4 10.800H8L4.400 14.200Z" fill="${c}"/>` + linha('M5.400 5.800V7.400M8 4.800V8.400M10.600 5.800V7.400', c, 1.3)],
+    u: ['#ae93f7', (c) => bola(4.6, 12, 2.1, c) + bola(11.4, 10.6, 2.1, c) + linha('M6.100 12V4.200L12.900 2.800V10.600', c, 1.4)],
+    e: ['#ff9a55', (c) => `<path d="M9.800 1.200L3.200 9.200H7.200L6.200 14.800L12.800 6.600H8.800Z" fill="${c}"/>`],
+    o: ['#9fb4c0', (c) => linha('M2.600 6.800V9.200M5.300 4.400V11.600M8 2.600V13.400M10.700 5V11M13.400 6.800V9.200', c, 1.5)],
+  };
+  const FILAS = [['V3', 't', [[96, 70, 'Título']], COR.titulo], ['V2', 'i', [[146, 70, 'coroa.png'], [230, 62, 'logo.png']], COR.imagem], ['V1', 'v', [[96, 110, 'neon.mp4'], [208, 104, 'ondas.mp4']], COR.video], ['A1', 'z', [[96, 216, '']], COR.som], ['A2', 'u', [[96, 216, '']], COR.som], ['A3', 'e', [[120, 16, ''], [190, 12, ''], [262, 18, '']], COR.som]];
+  function icones(t, com, colorido = true, escolhe = true) {
+    const abre = escolhe && com ? vai(t, 2.7, 2.85) * (1 - vai(t, 3.9, 4)) : 0, trocou = !escolhe || t > 3.9;
+    let s = fundo;
+    FILAS.forEach(([nome, tipo, cs, cor], i) => {
+      const y = 6 + i * 24 + (i > 2 ? 4 : 0), f = FIGURA[tipo === 'z' && !trocou ? 'o' : tipo], k = com ? vai(t, .4 + i * .16, .6 + i * .16) : 0;
+      s += ret(6, y, 82, 22, PR.painel) + txt(nome, 16, y + 15, 11.5, tx, 600) + cs.map(([x, w, c]) => clipe(x, y, w, 22, cor, c)).join('');
+      if (com) s += g(pequeno(f[1](colorido ? f[0] : '#9a9a9a'), 60, y + 2, 1.15), k);
+    });
+    if (com && escolhe) s += g(menu(74, 62, 120, ['Automático', 'Voz', 'Música', 'Efeito sonoro'], 1, t > 3.2 ? 1 : -1), abre) + (t > 2 && t < 4.2 ? mouse(...passeio(t, [[2, 250, 168], [2.6, 70, 91], [2.9, 70, 91], [3.3, 110, 95]]), t, [2.65, 3.8]) : '');
+    return s + (escolhe ? nota(!com ? 'Qual é a da música?' : t < 2.4 ? 'O ícone diz o que tem em cada uma' : t < 3.9 ? 'Errou? Clique e escolha' : 'Fica guardado', com ? 1 : some(t, .4, 9), 170) : '');
+  }
   const LIGA = ['Desligado', 'Ligado'], SV = 'premiere-timeline-suave/', T = 'premiere-pro-theme/', G = 'premiere-gestos-mouse/', U = 'premiere-curvas/', S = 'premiere-duplicar-sequencia/', M = 'premiere-memoria-leve/', V = 'premiere-timeline-leve/';
   const uma = (f, dura) => ({ f, dura: [dura] }), duas = (f, a, b, lados = LIGA) => ({ f, dura: [a, b], lados });
   // Opção sem cena continua só com o texto: "Preenchimentos diretos" e "Partes antigas" do Tema mudam pedaços que variam.
   const CENAS = {
     [U + 'destaque']: uma(destaque, 4.8), [U + 'inteiro']: duas(inteiro, 2.4, 3), [U + 'botao']: duas(lugar, 3, 3, ['Embaixo', 'Em cima']), [U + 'retas']: duas(retas, 4.4, 4.4), [U + 'travar']: duas(travar, 3.2, 4.6), [U + 'ancora']: uma(ancora, 4.8),
+    'premiere-icones-faixas/cor': duas((t, com) => icones(t, true, com, false), 3, 3),
     'premiere-arrastar-faixas/solo': duas(solo, 3.4, 4.4),
     [S + 'abrir']: duas(abrir, 3, 3.2), [S + 'dentro']: duas(dentro, 4.2, 4.2),
     [G + 'zoom']: duas(zoom, 2.8, 4.8), [G + 'meio']: duas(meioBotao, 2.8, 3), [G + 'clique']: duas(clique, 2.6, 2.8), [G + 'quadro']: duas(porQuadro, 2.6, 3),
@@ -267,6 +290,8 @@
   }
   MODS['premiere-puppet'] = { f: puppet, dura: [2, 6], lados: ['Sem', 'Com'], sem: 'A imagem é dura: só anda inteira', com: 'Pinos na imagem, e cada parte se mexe sozinha',
     passos: ['Escolha um clipe e aperte o alfinete, embaixo das Ferramentas do Premiere', 'No monitor, clique nas partes da imagem: cada clique põe um pino', 'Puxe um pino e a imagem dobra. Os outros seguram o resto no lugar', 'Alt + clique tira um pino. Esc desliga a ferramenta'] };
+  MODS['premiere-icones-faixas'] = { f: icones, dura: [2, 5.4], lados: ['Sem', 'Com'], sem: 'V1, V2, A1, A2: o nome não diz o que tem dentro', com: 'Um ícone em cada faixa: texto, imagem, vídeo, voz, música, efeito',
+    passos: ['O ícone fica no cabeçalho da faixa, depois dos botões do Premiere', 'No áudio, quem diz o tipo é o nome da faixa, da pasta ou do arquivo, e a duração', 'Se ele errar, clique no ícone e escolha. Automático volta ao que era'] };
   MODS['premiere-null-ajuste'] = { f: (t, com) => (!com ? nulo(Math.min(t, .3)) : t < 5.4 ? nulo(t) : pausa(t - 5.4)), dura: [1.2, 10.6], lados: ['Sem', 'Com'], sem: 'Cada clipe é movido sozinho', com: 'Um null move todos, e as camadas de ajuste pausam',
     passos: ['Selecione os clipes e clique com o botão direito', 'Criar null de controle: mova o null e todos vão junto', 'Pausar camadas de ajuste: a prévia fica leve. Religue antes de exportar'] };
 

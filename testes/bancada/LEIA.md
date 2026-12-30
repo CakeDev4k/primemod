@@ -23,6 +23,7 @@ confere que o projeto ativo se chama `teste-parent…`; em outro ela recusa e n�
 - `botao-atualizar.mjs <foto.png> <x> <y>`: aperta o botão do gráfico com pedaços soltos de verdade
 - `tirar-parent.ps1 -acao abrir|foto|tirar|fechar`: a janela Remove Attributes
 - `gestos.mjs`, `gestos.ps1`: Gestos do mouse, com o mod ligado e a timeline na tela; mede zoom e arrasto pelo tempo da agulha
+- `icones.mjs`, `clipe.ps1`: Ícones nas faixas. O tipo de cada faixa, o ícone na altura dela, a escolha pelo menu e uma faixa criada no meio.
 - `puppet.mjs`, `puppet.ps1`: o Puppet do botão à exportação, em uns 30 s e sem mexer no mouse: criar, puxar, tirar, Ctrl+Z,
   tempo por quadro e o vídeo exportado comparado ao monitor. Precisa do efeito instalado, do `ffmpeg` e do arquivo
   `%LOCALAPPDATA%\ThresholdMods\puppet-registrar` (vazio) antes de o Premiere abrir

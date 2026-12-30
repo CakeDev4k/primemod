@@ -1,0 +1,18 @@
+{
+  "nome": "Ícones nas faixas",
+  "resumo": "Cada faixa mostra um ícone do que tem dentro: vídeo, imagem, texto, ajuste, voz, música, efeito sonoro. Clique nele para trocar",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "faixas",
+  "grupo": "aparencia",
+  "ordem": 14,
+  "premiere": { "de": "24.0" },
+  "bibliotecas": ["gdi32", "user32"],
+  "agente": ["tipos.js", "agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "video", "nome": "Nas faixas de vídeo", "padrao": "true" },
+    { "tipo": "liga", "chave": "audio", "nome": "Nas faixas de áudio", "padrao": "true" },
+    { "tipo": "liga", "chave": "legenda", "nome": "Nas faixas de legenda", "padrao": "true" },
+    { "tipo": "liga", "chave": "cor", "nome": "Uma cor para cada tipo", "padrao": "true", "dica": "Desligado, os ícones ficam cinza, como os outros botões da faixa" }
+  ]
+}
