@@ -1,0 +1,17 @@
+{
+  "nome": "Selos do Parent",
+  "resumo": "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "familia",
+  "grupo": "aparencia",
+  "ordem": 15,
+  "premiere": { "de": "25.6", "firme": true },
+  "bibliotecas": ["gdi32", "user32", "gdiplus", "ole32"],
+  "agente": ["agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "nome", "nome": "Nome do pai no selo", "padrao": "true", "dica": "Em clipe estreito, fica só o ícone" },
+    { "tipo": "liga", "chave": "pai", "nome": "Selo também no pai", "padrao": "true", "dica": "Mostra quantos filhos o clipe tem" },
+    { "tipo": "liga", "chave": "familia", "nome": "Uma cor para cada pai", "padrao": "true", "dica": "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais" }
+  ]
+}

@@ -69,7 +69,7 @@ static void provar(Maquina& M, const char* nome, int w, int h) {
     for (int yy = 0; yy < h; ++yy) for (int xx = 0; xx < w * 4; ++xx) { const float v = in.p[size_t(yy) * w * 4 + xx]; uint8_t* t = &a[(yy * passo) * bpp + xx * (bpp / 4)]; if (meia) { uint16_t k = paraMeia(v); memcpy(t, &k, 2); } else memcpy(t, &v, 4); }
     Mem mi = M.nova(ni), mo = M.nova(no); M.sobe(mi, a.data(), ni);
     PupArgs g = pupgpu::argumentos(w, h, int(passo), meia != 0); g.dstPitch = fw;
-    bool ok = pupgpu::lerSilhueta(M.pl, g, mi.p, sg) && pupgpu::desenhar(M.pl, g, d, mi.p, mo.p);
+    bool ok = pupgpu::carregar(M.pl) && pupgpu::lerSilhueta(M.pl, g, mi.p, sg) && pupgpu::desenhar(M.pl, g, d, mi.p, mo.p);
     M.desce(mo, b.data(), no);
     int difs = 0; for (size_t i = 0; i < sc.tem.size(); ++i) difs += sc.tem[i] != sg.tem[i];
     float pior = 0; int fora = 0;

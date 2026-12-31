@@ -1,0 +1,13 @@
+{
+  "nome": "Desfazer nest",
+  "resumo": "No botão direito de um nest: os clipes de dentro voltam para a timeline, com a animação e os efeitos do nest",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "desfazer-nest",
+  "grupo": "edicao",
+  "ordem": 71,
+  "premiere": { "de": "14.9", "ate": "27.0" },
+  "bibliotecas": ["user32"],
+  "agente": ["desfazer.js", "agente.js"],
+  "opcoes": []
+}

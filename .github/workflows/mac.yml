@@ -1,0 +1,96 @@
+# O pacote do Mac num macOS de verdade: monta, confere, e roda os testes que não precisam do Premiere. Nada aqui prova o Premiere de Mac.
+# Só quando alguém pede, ou no ramo de teste: a máquina de Mac custa dez vezes a de Linux.
+name: Mac
+on:
+  push:
+    branches: [ci/mac-testes]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Montar e testar no Mac
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Montar o pacote
+        run: pwsh -NoProfile -File montar-mac.ps1 -Saida "$RUNNER_TEMP/mac" -Efeitos "$PWD/efeito-mac"
+      - name: Conferir o pacote
+        run: |
+          p="$RUNNER_TEMP/mac/com.threshold.modspremiere"
+          xmllint --noout "$p/CSXS/manifest.xml"; unzip -tq "$RUNNER_TEMP/mac/PrimeMod-painel-mac.zip"; unzip -tq "$p/gravador.ccx"
+          for z in "$RUNNER_TEMP"/mac/efeitos/*.zip; do
+            [ -f "$z" ] || { echo 'sem os efeitos'; break; }
+            d=$(mktemp -d); ditto -x -k "$z" "$d"; e=$(ls -d "$d"/*.plugin); n=$(basename "$e" .plugin)
+            codesign --verify --deep --strict "$e"; lipo "$e/Contents/MacOS/$n" -verify_arch arm64 x86_64; [ -x "$e/Contents/MacOS/$n" ]; plutil -lint "$e/Contents/Info.plist"; echo "$n: assinado, arm64 e x86_64"
+          done
+      - name: Testes
+        # Ficam de fora dois que conferem o caminho do Windows; os do Mac são os de mac.test.mjs.
+        run: |
+          node --test --test-skip-pattern='se falam por arquivos de verdade|sem gravador a linha fica apagada' testes/mac.test.mjs testes/ferramentas.test.mjs testes/parenting.test.mjs testes/seguidor.test.mjs testes/pulso.test.mjs testes/idioma.test.mjs testes/catalogo.test.mjs \
+            mods/premiere-{alinhar/alinhar,aninhar/aninhar,cor-automatica/cor,desfazer-nest/desfazer-nest,duplicar-sequencia/duplicar-nest,expressoes/expressoes,puppet/puppet,raio-x/raiox,texto-animado/texto}.test.mjs
+      - name: Fotos do painel com as letras do Mac
+        if: always()
+        run: |
+          mkdir -p bin/mods "$RUNNER_TEMP/mac-fotos"; node catalogo.mjs bin/mods >/dev/null; python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 & sleep 2
+          node testes/mac-tela.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' http://127.0.0.1:8080 "$RUNNER_TEMP/mac-fotos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-no-mac
+          path: ${{ runner.temp }}/mac-fotos
+          retention-days: 30
+      # O motor de JavaScript do Premiere 2020. Só existe para Intel: roda pelo Rosetta.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: always()
+        with:
+          node-version: 12.3.1
+          architecture: x64
+      - name: Os mesmos botões no Node 12
+        if: always()
+        run: |
+          p="$RUNNER_TEMP/mac/com.threshold.modspremiere"; node --version
+          find "$p" -name '*.js' -print0 | xargs -0 -n1 node --check
+          node testes/mac-casos.js "$p"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PrimeMod-mac
+          path: ${{ runner.temp }}/mac
+          retention-days: 30
+
+  tela:
+    name: O painel no Chromium 74, o do Premiere 2020
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Chromium 74, do depósito do próprio projeto
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/c.zip" https://commondatastorage.googleapis.com/chromium-browser-snapshots/Linux_x64/637110/chrome-linux.zip
+          sha256sum "$RUNNER_TEMP/c.zip"; unzip -q "$RUNNER_TEMP/c.zip" -d "$RUNNER_TEMP"; "$RUNNER_TEMP/chrome-linux/chrome" --version
+      - name: Abrir, apertar botões e fotografar
+        run: |
+          mkdir -p bin/mods fotos; node catalogo.mjs bin/mods >/dev/null; python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 & sleep 2
+          node testes/mac-tela.mjs "$RUNNER_TEMP/chrome-linux/chrome" http://127.0.0.1:8080 fotos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-do-painel
+          path: fotos
+          retention-days: 30

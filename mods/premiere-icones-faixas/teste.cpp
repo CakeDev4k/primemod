@@ -6,6 +6,10 @@
 static HMENU g_menuVisto = nullptr; static int g_responde = 0;
 static BOOL falsoMenu(HMENU m) { g_menuVisto = m; return g_responde; }
 #define TrackPopupMenu(m, ...) falsoMenu(m)
+static int g_postos = 0, g_fotos = 0, g_tintas = 0;  // quantas vezes o mod mexeu num botão, olhou a tela e pintou um ícone (a timeline de mentira também conta em g_tintas)
+#define SetDIBitsToDevice(...) (g_tintas++, SetDIBitsToDevice(__VA_ARGS__))
+#define SetWindowPos(...) (g_postos++, SetWindowPos(__VA_ARGS__))
+#define BitBlt(...) (g_fotos++, BitBlt(__VA_ARGS__))
 #include "mod.cpp"
 using std::min; using std::max;
 #include <gdiplus.h>
@@ -34,6 +38,32 @@ static std::string nomes(const std::vector<Fileira>& v) {
     return s;
 }
 static achar::Linha lugar(int w, int h) { achar::Linha l; l.esq = 205; l.dir = w - 32; l.regua = 58; l.fundo = h - 28; l.tam = {w, h}; return l; }
+// O visual antigo, em cinco rolagens fotografadas no 14.9: outra coluna, outra letra.
+static void antigo(const wchar_t* pasta) {
+    const achar::Foto todas = abrirFoto(pasta, L"fotos-2020.png");
+    CONFERE(todas.w == 1180 && todas.h == 278);
+    if (g_erros) return;
+    achar::g_medida = 1;
+    achar::Linha l; l.esq = 236; l.dir = 846; l.regua = 42; l.fundo = 250; l.tam = {878, 278};
+    constexpr const char* kVai[5] = {"V4 V3 V2 V1 A1 A2 A3 A4", "V11 V10 V9 V8 A8 A9 A10 A11", "V18 V17 V16 V15 A12 A13 A14", "V23 V22 V21 V20 A13 A14", "V24 V23 V22 V21 A13 A14"};
+    for (int i = 0; i < 5; i++) {
+        const achar::Foto f = cortar(todas, {i * 236, 0, (i + 1) * 236, 278});
+        const std::string s = nomes(fileiras(cortar(f, cabecalho(l)), l, 24));
+        // As da ponta podem aparecer cortadas; o que se diz saber tem de estar certo e na ordem.
+        if (s.find(kVai[i]) == std::string::npos) { printf("  2020, foto %d: %s\n", i, s.c_str()); g_erros++; }
+        // O mesmo pela coluna que o Minimapa e os Selos fotografam.
+        const RECT c = letras::coluna(l);
+        const letras::Faixas k = letras::faixas(cortar(f, c), l, c.left);
+        CONFERE(k.ok && k.vDe > 0 && k.aDe > 0);
+        for (auto& x : fileiras(cortar(f, cabecalho(l)), l, 24)) CONFERE(x.n != kLegenda);
+    }
+    // A faixa de legenda do 24.0, com a V3 cortada logo embaixo.
+    const achar::Foto lg = abrirFoto(pasta, L"foto-legenda-24.png");
+    l.regua = 43; l.fundo = 214; l.tam = {1127, 242};
+    const std::string s = nomes(fileiras(cortar(lg, cabecalho(l)), l, 3));
+    if (s.rfind("C ", 0) != 0 || s.find("V2 V1 A1 A2 A3") == std::string::npos) { printf("  legenda do 24.0: %s\n", s.c_str()); g_erros++; }
+    achar::g_medida = 0;
+}
 static void leitura(const achar::Foto& tl, const wchar_t* pasta) {
     const achar::Linha l = lugar(tl.w, tl.h);
     const achar::Foto c = cortar(tl, cabecalho(l));
@@ -46,6 +76,15 @@ static void leitura(const achar::Foto& tl, const wchar_t* pasta) {
     const achar::Foto lg = abrirFoto(pasta, L"foto-legenda.png");
     { const std::string s = nomes(fileiras(cortar(lg, cabecalho(l)), l, 5)); if (s != "C V2 V1 A1 A2 A3") printf("  leu %s\n", s.c_str()); CONFERE(s == "C V2 V1 A1 A2 A3"); }
     { int cs = 0; for (auto& x : fileiras(c, l, 3)) cs += x.n == kLegenda; CONFERE(!cs); }
+    {   // O nome da faixa de legenda encosta na última coluna da foto (26.5): o ícone cabe inteiro. Só a linha entre as faixas corta.
+        achar::Foto k; k.w = 60; k.h = 60; k.px.assign(60 * 60, 0x0f0f0f);
+        for (int x = 0; x < 60; x++) if (x < 20 || x > 30) k.px[10 * 60 + x] = k.px[50 * 60 + x] = 0x1a1a1a;
+        for (int y = 26; y < 35; y++) for (int x = 36; x < 60; x++) if (y == 30 || (x * 7 + y * 3) % 5 < 2) k.px[y * 60 + x] = 0xb0b0b0;
+        Vaga v = vaga(k, 30, 16, 2); CONFERE(v.topo == 22 && v.fim == 38 && v.fundo == 0x0f0f0f);
+        v = vaga(k, 15, 16, 2); CONFERE(v.topo == 11 && v.fim == 23);
+        v = vaga(k, 46, 16, 2); CONFERE(v.topo == 38 && v.fim == 50);
+        v = vaga(k, 24, 16, 18); CONFERE(v.topo == 20);
+    }
     // Uma timeline alta rolada em dez lugares: 27 faixas de vídeo e 3 de áudio. O que se diz saber tem de estar certo.
     const achar::Foto fotos = abrirFoto(pasta, L"fotos-faixas.png");
     constexpr int kVai[10][2] = {{1, 10}, {6, 15}, {11, 20}, {16, 25}, {13, 22}, {18, 27}, {3, 12}, {1, 10}, {2, 11}, {7, 16}};
@@ -92,6 +131,8 @@ static void figuras(const wchar_t* sai) {
 }
 static const achar::Foto* g_mostra = nullptr;
 static int g_rola = 0;
+static DWORD g_relogio = 0;  // a cor do relógio da timeline (x 17 a 93, y 9 a 18), que muda a cada quadro tocando
+static RECT g_area{};  // o que a pintura diz ter pintado
 static LRESULT CALLBACK procTl(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_PAINT) {
         PAINTSTRUCT p; HDC d = BeginPaint(h, &p);
@@ -99,7 +140,9 @@ static LRESULT CALLBACK procTl(HWND h, UINT m, WPARAM w, LPARAM l) {
         BITMAPINFO bi{}; bi.bmiHeader = {sizeof(BITMAPINFOHEADER), g_mostra->w, -g_mostra->h, 1, 32, BI_RGB};
         std::vector<DWORD> q = g_mostra->px;
         for (int y = 60; y < 172; y++) for (int x = 0; x < g_mostra->w; x++) q[(size_t)y * g_mostra->w + x] = y + g_rola < 172 ? g_mostra->em(x, y + g_rola) : g_mostra->em(2, 100);
+        if (g_relogio) for (int y = 9; y < 19; y++) for (int x = 17; x < 94; x++) q[(size_t)y * g_mostra->w + x] = g_relogio;
         SetDIBitsToDevice(d, 0, 0, g_mostra->w, g_mostra->h, 0, 0, 0, g_mostra->h, q.data(), &bi, DIB_RGB_COLORS);
+        if (g_area.right) p.rcPaint = g_area;
         EndPaint_Hook(h, &p); return 0;
     }
     return DefWindowProcW(h, m, w, l);
@@ -136,6 +179,13 @@ static void botoes(const achar::Foto& tl) {
         g_rola = 0; pinta(); CONFERE(vistos() == "atvzUe" && std::abs(altura(1) - 110) <= 2);
         // Imagem igual: nada se mexe.
         const HWND era = g_bs[1].h; pinta(); CONFERE(g_bs.size() == 6 && g_bs[1].h == era);
+        // Tocando, só o relógio muda: nada se refaz. Uma pintura longe das faixas nem se olha. E, com o relógio andando, a rolagem continua valendo.
+        g_relogio = 0x1000; pinta(); g_postos = 0; for (int i = 1; i < 20; i++) { g_relogio = 0x1000 + i * 0x0a0b0c; pinta(); } if (g_postos) printf("  tocando: %d botoes postos\n", g_postos); CONFERE(!g_postos);
+        // A janela que pinta por cima dos filhos ganha os ícones de volta; a que os poupa não os faz pintar outra vez.
+        for (LONG poupa : {0L, (LONG)WS_CLIPCHILDREN}) { SetWindowLongW(h, GWL_STYLE, (GetWindowLongW(h, GWL_STYLE) & ~WS_CLIPCHILDREN) | poupa); for (auto& b : g_bs) UpdateWindow(b.h); g_tintas = -1; pinta(); for (auto& b : g_bs) UpdateWindow(b.h); if (g_tintas != (poupa ? 0 : 6)) printf("  poupa %ld: %d icones pintados\n", poupa, g_tintas); CONFERE(g_tintas == (poupa ? 0 : 6)); }
+        for (RECT q : {RECT{260, 0, 270, 300}, RECT{17, 9, 93, 18}}) { g_area = q; g_fotos = 0; pinta(); CONFERE(!g_fotos); } g_area = {17, 9, 270, 300}; g_fotos = 0; pinta(); CONFERE(g_fotos == 1); g_area = {};
+        { LARGE_INTEGER f, a, z; double ms = 0; QueryPerformanceFrequency(&f); for (int i = 0; i < 50; i++) { HDC d = GetDC(h); const RECT q{60, 9, 94, 18}; HBRUSH b = CreateSolidBrush(RGB(i * 5, 90, 200)); FillRect(d, &q, b); DeleteObject(b); ReleaseDC(h, d); GdiFlush(); QueryPerformanceCounter(&a); arrumar(); QueryPerformanceCounter(&z); ms += (z.QuadPart - a.QuadPart) * 1000. / f.QuadPart; } printf("tocando: %.3f ms por quadro\n", ms / 50); }
+        g_relogio = 0x334455; g_rola = 7; pinta(); CONFERE(g_postos && std::abs(altura((int)g_bs.size() - 5) - 103) <= 2); g_relogio = 0; g_rola = 0; pinta(); CONFERE(vistos() == "atvzUe");
         // O menu: o automático marcado, ou a escolha; e o pedido diz a faixa certa.
         pedido(); g_responde = 4;
         SendMessageW(g_bs[1].h, WM_LBUTTONUP, 0, 0); const std::string p1 = pedido(); CONFERE(p1 == "4 V2 t");
@@ -167,6 +217,7 @@ static void botoes(const achar::Foto& tl) {
     esconder(); CONFERE(!FindWindowExW(h, nullptr, c.c_str(), nullptr)); DestroyWindow(h);
 }
 int wmain(int, wchar_t** argumentos) {
+    fala::g_lingua = fala::kPortugues;
     setvbuf(stdout, nullptr, _IONBF, 0);
     Gdiplus::GdiplusStartupInput gi; ULONG_PTR gk; Gdiplus::GdiplusStartup(&gk, &gi, nullptr);
     EndPaint_Original = EndPaint;
@@ -175,7 +226,7 @@ int wmain(int, wchar_t** argumentos) {
     CreateDirectoryW(base.c_str(), nullptr); SetEnvironmentVariableW(L"LOCALAPPDATA", base.c_str()); CreateDirectoryW(dados().c_str(), nullptr);
     const achar::Foto tl = abrirFoto(argumentos[2], L"foto-timeline.png");
     CONFERE(tl.w == 420 && tl.h == 313);
-    if (!g_erros) { leitura(tl, argumentos[2]); figuras(argumentos[1]); botoes(tl); }
+    if (!g_erros) { leitura(tl, argumentos[2]); antigo(argumentos[2]); figuras(argumentos[1]); botoes(tl); }
     DeleteFileW((dados() + L"\\icones-faixas-" + std::to_wstring(GetCurrentProcessId()) + L".txt").c_str());
     RemoveDirectoryW((dados() + L"\\pedidos").c_str()); RemoveDirectoryW(dados().c_str()); RemoveDirectoryW(base.c_str());
     printf(g_erros ? "%d FALHA(S)\n" : "TUDO CERTO\n", g_erros);

@@ -17,7 +17,7 @@ $.thresholdNest = (function () {
       r.push(String(x.matchName));
       for (j = 0; j < x.properties.numItems; j++) {
         p = x.properties[j];
-        try { if (p.isTimeVarying()) { k = p.getKeys(); for (n = 0; n < k.length; n++) r.push(k[n].ticks + "=" + p.getValueAtKey(k[n])); } else r.push(String(p.getValue())); } catch (e) { r.push("?"); }
+        try { k = p.isTimeVarying() && p.getKeys(); if (k && k.length) { for (n = 0; n < k.length; n++) r.push(k[n].ticks + "=" + p.getValueAtKey(k[n])); } else r.push(String(p.getValue())); } catch (e) { r.push("?"); }
       }
     }
     return r.join("|");
@@ -90,7 +90,7 @@ $.thresholdNest = (function () {
   }
 
   function duplicar(q) {
-    var s = app.project && app.project.activeSequence, feitas = { lista: [] }, prontos = [], l, i, c, erro;
+    var s = app.project && app.project.activeSequence, feitas = { lista: [] }, prontos = [], l, i, c, k, erro;
     if (!s) throw new Error("Abra uma sequ\u00eancia");
     l = escolhidos(s);
     marcas = {};
@@ -102,9 +102,12 @@ $.thresholdNest = (function () {
     } catch (e) {
       erro = e;
       // Nada pela metade: os clipes voltam, e so entao as copias saem, da ultima para a primeira.
-      for (i = prontos.length - 1; i >= 0; i--) passar(prontos[i][0], prontos[i][1]);
-      devolver();
-      for (i = 0; i < feitas.lista.length; i++) app.project.deleteSequence(feitas.lista[i]);
+      // Um que nao volta nao segura os outros; e copia ainda usada por um clipe fica, porque apaga-la tiraria o clipe da timeline.
+      for (i = prontos.length - 1; i >= 0; i--) try { passar(prontos[i][0], prontos[i][1]); } catch (e2) {}
+      try { devolver(); } catch (e3) {}
+      for (c = {}, i = 0; i < l.length; i++) if (l[i].projectItem) c[chave(l[i].projectItem)] = 1;
+      for (k = true, i = 0; i < feitas.lista.length; i++) if (c[chave(feitas.lista[i].projectItem)]) k = false;
+      for (i = 0; k && i < feitas.lista.length; i++) app.project.deleteSequence(feitas.lista[i]);
     }
     if (String(app.project.activeSequence.sequenceID) !== String(s.sequenceID)) app.project.openSequence(s.sequenceID);
     if (erro) throw erro;
@@ -114,6 +117,6 @@ $.thresholdNest = (function () {
   return { duplicar: function (q) {
     var r;
     try { r = duplicar(q || {}); return '{"ok":true,"nome":' + txt(r.nome) + ',"n":' + r.n + ',"clipes":' + r.clipes + "}"; }
-    catch (e) { app.setSDKEventMessage("Duplicar nest: " + String(e.message || e), "warning"); return '{"ok":false,"erro":' + txt(e.message || e) + "}"; }
+    catch (e) { return '{"ok":false,"erro":' + txt(e.message || e) + "}"; }
   } };
 })();

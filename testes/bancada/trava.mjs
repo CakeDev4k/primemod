@@ -20,6 +20,9 @@ const foto = () => P.js(`var s=app.project.activeSequence,t,i,j,k,c,r=[],l,p;for
 await escolhe(filho); await dormir(2500);
 let v = painel('-acao', 'ver');
 if (!v.botao) { painel('-acao', 'mostrar'); await dormir(1500); v = painel('-acao', 'ver'); } // outra aba na frente
+// Painel baixo: com o Movimento aberto, o Transform do Parent fica para fora, e um clique que não chega pareceria barrado.
+const abre = (...a) => execFileSync(process.env.LOCALAPPDATA + '/Microsoft/WindowsApps/pwsh.exe', ['-NoProfile', '-File', fileURLToPath(new URL('./expressoes.ps1', import.meta.url)), '-acao', 'abre', ...a], { windowsHide: true });
+const fechou = v.botao && (!v.faixa || v.y > 150); if (fechou) { abre(); await dormir(800); v = painel('-acao', 'ver'); diz(v.faixa && v.y < 200, 'o efeito inteiro está à vista', v); }
 diz(v.botao, 'o Effect Controls está à mostra'); diz(v.faixa, 'a faixa apareceu no Transform do Parent', v);
 let ef = await foto(); const qual = (await P.host('parSelecao')).clipes[0].qual;
 diz(ef.length === 3 && qual, 'três Transforms no clipe', ef); console.log('       o do Parent é', qual);
@@ -29,7 +32,9 @@ if (v.faixa) {
   painel('-acao', 'clicar', '-x', x + 330, '-y', linha(0)); painel('-acao', 'clicar', '-x', x + 340, '-y', linha(4)); diz(JSON.stringify(await foto()) === JSON.stringify(ef), 'botões de voltar ao padrão barrados');
   // O obturador fica livre: caixinha, cronômetro e o valor, digitado. E o pai mudando não apaga nada disso.
   const partes = async () => (await foto())[nosso].split('|');
-  let k, o = await partes(); painel('-acao', 'clicar', '-x', 220, '-y', linha(10)); let d = await partes();
+  let k, o = await partes(), d = o;
+  // A coluna dos valores anda com a largura do painel.
+  for (let em = 220; em < v.l - 40 && d[9] === 'true'; em += 14) { painel('-acao', 'clicar', '-x', em, '-y', linha(10)); d = await partes(); }
   diz(o[9] === 'true' && d[9] === 'false', 'livre: Use Composition\'s Shutter Angle', d);
   painel('-acao', 'clicar', '-x', 224, '-y', linha(11)); painel('-acao', 'digitar', '-texto', '180'); await dormir(600); d = await partes();
   if (d[10] === '180') diz(true, 'livre: Shutter Angle digitado');
@@ -56,4 +61,5 @@ if (v.faixa) {
   painel('-acao', 'faixa', '-x', v.l - 20, '-y', 10); await dormir(2500); v = painel('-acao', 'ver');
   diz(!v.faixa && (await foto()).length === 2, 'Soltar na faixa tira o vínculo e o Transform do Parent', await foto());
 }
+if (fechou) { await escolhe(c.ids[0]); await dormir(800); abre(); }
 console.log(ruins ? ruins + ' falhas' : 'tudo certo'); P.fechar(); process.exit(ruins ? 1 : 0);

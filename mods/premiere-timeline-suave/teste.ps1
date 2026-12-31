@@ -1,4 +1,4 @@
-# Compila e roda teste.cpp: as contas do deslize, sem janela. O movimento na tela e provado em ../../../timeline-suave (montar.ps1 -Mod -Teste).
+# Compila e roda teste.cpp: as contas do deslize, sem janela. O movimento na tela so se prova no Premiere.
 param([string] $Saida = "$env:TEMP\mods-suave")
 New-Item -ItemType Directory -Force $Saida | Out-Null
 $aqui = $PSScriptRoot

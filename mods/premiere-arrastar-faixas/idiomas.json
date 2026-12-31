@@ -1,0 +1,74 @@
+{
+  "en": {
+    "Arrastar nas faixas": "Drag Across Tracks",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "Toggles several timeline buttons at once by clicking and dragging. Plus an S to see just one video track",
+    "Solo nas faixas de vídeo": "Solo on video tracks",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "An S next to the eye, like in audio: shows only that track. You can add others. Removing the last S restores the eyes",
+    "A sequência aberta mudou.": "The open sequence changed.",
+    "O Premiere não mudou o olho da V{}.": "Premiere did not change the eye of V{}."
+  },
+  "es": {
+    "Arrastar nas faixas": "Arrastrar en las pistas",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "Activa y desactiva varios botones de la línea de tiempo a la vez, haciendo clic y arrastrando. Y una S para ver solo una pista de vídeo",
+    "Solo nas faixas de vídeo": "Solo en las pistas de vídeo",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "Una S junto al ojo, como en el audio: muestra solo esa pista. Se pueden sumar otras. Quitar la última S devuelve los ojos como estaban",
+    "A sequência aberta mudou.": "La secuencia abierta cambió.",
+    "O Premiere não mudou o olho da V{}.": "Premiere no cambió el ojo de V{}."
+  },
+  "fr": {
+    "Arrastar nas faixas": "Glisser sur les pistes",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "Active plusieurs boutons du montage d'un coup en cliquant-glissant. Plus un S pour voir une seule piste vidéo",
+    "Solo nas faixas de vídeo": "Solo sur les pistes vidéo",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "Un S à côté de l'œil, comme en audio : montre cette seule piste. On peut en ajouter. Retirer le dernier S rétablit les yeux",
+    "A sequência aberta mudou.": "La séquence ouverte a changé.",
+    "O Premiere não mudou o olho da V{}.": "Premiere n'a pas modifié l'œil de V{}."
+  },
+  "de": {
+    "Arrastar nas faixas": "Über Spuren ziehen",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "Schaltet mehrere Timeline-Schaltflächen auf einmal per Klicken und Ziehen um. Dazu ein S, um nur eine Videospur zu sehen",
+    "Solo nas faixas de vídeo": "Solo auf Videospuren",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "Ein S neben dem Auge, wie bei Audio: zeigt nur diese Spur. Weitere sind möglich. Das letzte S entfernen stellt die Augen wieder her",
+    "A sequência aberta mudou.": "Die offene Sequenz hat sich geändert.",
+    "O Premiere não mudou o olho da V{}.": "Premiere hat das Auge von V{} nicht geändert."
+  },
+  "it": {
+    "Arrastar nas faixas": "Trascina sulle tracce",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "Attiva più pulsanti della timeline insieme cliccando e trascinando. Più una S per vedere una sola traccia video",
+    "Solo nas faixas de vídeo": "Solo sulle tracce video",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "Una S accanto all'occhio, come nell'audio: mostra solo quella traccia. Puoi aggiungerne altre. Togliendo l'ultima S tornano gli occhi",
+    "A sequência aberta mudou.": "La sequenza aperta è cambiata.",
+    "O Premiere não mudou o olho da V{}.": "Premiere non ha cambiato l'occhio di V{}."
+  },
+  "ja": {
+    "Arrastar nas faixas": "トラックのドラッグ",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "クリックとドラッグでタイムラインのボタンをまとめて切り替え。映像トラック1つだけを表示するSも追加",
+    "Solo nas faixas de vídeo": "ビデオトラックのソロ",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "目の横に音声と同じSを追加: そのトラックだけ表示。追加も可能。最後のSを外すと目は元に戻ります",
+    "A sequência aberta mudou.": "開いているシーケンスが変わりました。",
+    "O Premiere não mudou o olho da V{}.": "PremiereがV{}の目を切り替えませんでした。"
+  },
+  "ko": {
+    "Arrastar nas faixas": "트랙 드래그",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "클릭하고 드래그해 타임라인 버튼 여러 개를 한 번에 전환합니다. 비디오 트랙 하나만 보는 S도 있습니다",
+    "Solo nas faixas de vídeo": "비디오 트랙 솔로",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "오디오처럼 눈 옆에 S가 생겨 해당 트랙만 보여 줍니다. 다른 트랙도 추가할 수 있습니다. 마지막 S를 끄면 눈이 원래대로 돌아옵니다",
+    "A sequência aberta mudou.": "열려 있는 시퀀스가 변경되었습니다.",
+    "O Premiere não mudou o olho da V{}.": "Premiere가 V{}의 눈을 바꾸지 않았습니다."
+  },
+  "ru": {
+    "Arrastar nas faixas": "Протяжка по дорожкам",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "Переключает несколько кнопок временной шкалы сразу, кликом с протяжкой. И кнопка S, чтобы видеть одну видеодорожку",
+    "Solo nas faixas de vídeo": "Соло на видеодорожках",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "S рядом с глазом, как в аудио: показывает только эту дорожку. Можно добавить другие. Снятие последней S возвращает глаза как были",
+    "A sequência aberta mudou.": "Открытая последовательность изменилась.",
+    "O Premiere não mudou o olho da V{}.": "Premiere не переключил глаз у V{}."
+  },
+  "zh": {
+    "Arrastar nas faixas": "跨轨道拖动",
+    "Liga e desliga vários botões da timeline de uma vez, clicando e arrastando. E um S para ver só uma faixa de vídeo": "点住拖动即可一次切换时间轴上的多个按钮。另有 S 按钮只看一条视频轨道",
+    "Solo nas faixas de vídeo": "视频轨道独显",
+    "Um S ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras. Tirar o último S devolve os olhos como estavam": "眼睛旁的 S，和音频一样：只显示该轨道。可叠加多条。取消最后一个 S 后眼睛恢复原状",
+    "A sequência aberta mudou.": "打开的序列已更改。",
+    "O Premiere não mudou o olho da V{}.": "Premiere 未更改 V{} 的眼睛。"
+  }
+}

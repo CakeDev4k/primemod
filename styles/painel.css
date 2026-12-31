@@ -169,3 +169,31 @@ summary:hover { color: var(--text); }
   .capa .legenda { margin: 0; font-size: 13px; font-weight: 600; align-items: flex-start; }
   summary { margin-top: 12px; }
 }
+.creditos { display: flex; flex-wrap: wrap; margin: 2px -4px 0; }
+.creditos > * { flex: 1 1 auto; margin: 6px 4px 0; }
+/* relatar um problema */
+.escreve { display: block; width: 100%; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--bg); color: var(--text); font: inherit; resize: vertical; }
+.escreve:focus { outline: none; border-color: var(--accent); }
+.previa { margin: 12px 2px; color: var(--muted); }
+.previa summary { cursor: pointer; }
+.previa pre { margin: 8px 0 0; padding: 8px 10px; border-radius: 7px; background: var(--surface); color: var(--soft); font: 11px Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.capa + .quadra { margin-top: 10px; }
+.caiu { display: flex; align-items: center; margin: -4px 2px 8px; font-size: 11px; color: var(--muted); }
+.caiu button { padding: 3px 6px; color: var(--muted); }
+.caiu button:hover { color: var(--text); }
+.caiu .some { margin-right: -6px; }
+.caiu .svg { display: block; width: 12px; height: 12px; }
+.solta { margin-top: 14px; }
+.capa > .menor + .menor { margin-left: 8px; }
+select.escreve { height: 32px; padding: 0 8px; }
+select.escreve option { background: var(--surface); color: var(--text); }
+.capa + .menor { margin-top: 12px; }
+/* A janela de queda (queda.html). */
+.so-aviso main { padding: 16px; }
+.so-aviso h1 { margin-bottom: 12px; font-size: 14px; font-weight: 600; }
+.so-aviso .topo b { display: block; }
+.so-aviso .quadro { margin-right: 3px; }
+.so-aviso .nota { margin-top: 12px; color: var(--muted); }
+.so-aviso .previa { margin: 10px 2px 0; }
+.fim { display: flex; justify-content: flex-end; margin-top: 14px; }
+.fim > * + * { margin-left: 8px; }

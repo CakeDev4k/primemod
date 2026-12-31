@@ -1,0 +1,15 @@
+{
+  "nome": "Raio-X do peso",
+  "resumo": "Descubra o que deixa a sequência lenta: cronometra os quadros e lista os clipes e efeitos que mais pesam",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "lupa",
+  "grupo": "desempenho",
+  "ordem": 74,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "user32", "gdiplus", "ole32"],
+  "agente": ["peso.js", "agente.js"],
+  "opcoes": [
+    { "tipo": "faixa", "chave": "pontos", "nome": "Quadros medidos", "padrao": "24", "min": 8, "max": 60, "un": "", "painel": true, "dica": "Quantos pontos da sequência são cronometrados. Mais pontos demoram mais e erram menos" }
+  ]
+}

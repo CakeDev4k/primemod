@@ -39,6 +39,13 @@ function cena(x) {
 }
 const segue = (x, p, f, q0) => { const p0 = inv(x.mov(p, q0)); return (q) => mul(mul(x.mov(p, q), p0), x.mov(f, q, true)); };
 
+test('a lista de keyframes veio fora de ordem do Premiere: regravar troca todos, sem erro', async () => {
+  const x = novo(); cena(x); await x.X.ligar('SEQ-1', ['filho'], 'pai');
+  const certo = segue(x, 'pai', 'filho', 50); x.S.baralha = true; x.S.anima('pai', 0, [[20, [0.5, 0.5]], [80, [0.2, 0.9]]]);
+  const r = await x.X.refazer('SEQ-1', false, false); assert.deepEqual([r.n, [...r.erros]], [1, []]);
+  assert.ok(x.pior('filho', certo) < 0.1);
+});
+
 test('a conta: ida e volta, contra matrizes inteiras', () => {
   let sem = 7;
   const al = (a, b) => { sem = sem * 16807 % 2147483647; return a + (b - a) * sem / 2147483647; }, pose = () => ({ x: al(-500, 2400), y: al(-300, 1400), e: al(0.1, 3), r: al(-900, 900), ax: al(0, 600), ay: al(0, 600) });
@@ -388,6 +395,61 @@ test('pai apagado: avisa e não mexe', async () => {
   assert.match((await x.X.listar())[0].aviso, /pai não está/);
 });
 
+// O mesmo arquivo costuma aparecer várias vezes na timeline. Trocar de pai sozinho regravaria a animação do filho por outra.
+test('pai apagado com um clipe de mesmo nome por perto: não troca de pai sozinho', async () => {
+  for (const onde of ['longe', 'empilhado']) for (const reabre of [false, true]) {
+    const x = novo(), { S } = x;
+    cena(x);
+    const outro = onde === 'longe' ? S.novo('outro', 1, 200, 320, { nome: 'pai', entrada: 107892, info: S.clip('pai').info }) : S.novo('outro', 3, 10, 130, { nome: 'pai', entrada: 107892, info: S.clip('pai').info });
+    S.anima('outro', 0, [[outro.ini / S.Q, [0.1, 0.1]], [outro.ini / S.Q + 60, [0.9, 0.9]]]);
+    await x.X.ligar('SEQ-1', ['filho'], 'pai'); await x.X.refazer('SEQ-1', true);
+    S.muda(() => { S.st.trilhas[1] = S.st.trilhas[1].filter((c) => c.id !== 'pai'); });
+    let y = x.X;
+    if (reabre) {
+      // Empilhado e reaberto, os dois são iguais em tudo menos na faixa: aí não há como saber que o pai foi apagado.
+      if (onde === 'empilhado') continue;
+      S.st.trilhas.flat().forEach((c) => { c.id = 'n' + c.id; }); y = P.criar({ host: S.host, pede: S.pede, espera: async () => {} });
+    }
+    const antes = JSON.stringify(S.st), r = await y.refazer('SEQ-1', true), f = reabre ? 'nfilho' : 'filho';
+    assert.equal(r.n, 0, onde + reabre); assert.match(r.erros.get(f), /pai não está/); assert.equal(JSON.stringify(S.st), antes);
+    // O Ctrl+Z traz o pai de volta, e o vínculo ainda é o dele.
+    if (!reabre) { S.volta(); assert.equal((await y.refazer('SEQ-1', true)).n, 0); assert.equal(y.vinculos()[0].p, 'pai'); }
+  }
+});
+test('pai que mudou de faixa e de número, ou que andou junto com o filho antes de reabrir: continua sendo ele', async () => {
+  const x = novo(), { S } = x;
+  cena(x); await x.X.ligar('SEQ-1', ['filho'], 'pai'); await x.X.refazer('SEQ-1', true);
+  S.muda(() => { const c = S.st.trilhas[1].pop(); c.id = 'pai2'; c.v = 3; S.st.trilhas[3].push(c); });
+  assert.deepEqual([...(await x.X.refazer('SEQ-1', true)).erros], []); assert.equal(x.X.vinculos()[0].p, 'pai2');
+  const z = novo(), T = z.S; cena(z); T.novo('outro', 1, 700, 820, { nome: 'pai', entrada: 107892 }); await z.X.ligar('SEQ-1', ['filho'], 'pai');
+  T.muda(() => { for (const id of ['pai', 'filho']) { const c = T.clip(id); c.ini = String(+c.ini + 90 * T.Q); c.fim = String(+c.fim + 90 * T.Q); } });
+  T.st.trilhas.flat().forEach((c) => { c.id = 'n' + c.id; });
+  const y = P.criar({ host: T.host, pede: T.pede, espera: async () => {} }), r = await y.refazer('SEQ-1', true);
+  assert.deepEqual([...r.erros], []); assert.equal(y.vinculos()[0].p, 'npai');
+});
+test('camada de ajuste apagada: o vínculo dela não passa para outra de mesmo nome', async () => {
+  const x = novo(), { S } = x; await camera(x); await x.X.refazer('SEQ-1', true);
+  S.novo('longe', 2, 300, 400, { info: null, camada: true, nome: S.clip('ctl').nome }); await x.X.refazer('SEQ-1', true);
+  S.muda(() => { S.st.trilhas = S.st.trilhas.map((t) => t.filter((c) => c.id !== 'ctl')); }); await x.X.refazer('SEQ-1', true);
+  assert.ok(!x.X.vinculos().some((e) => e.f === 'longe' || e.p === 'longe'), JSON.stringify(x.X.vinculos().map((e) => [e.f, e.p])));
+});
+test('histórico travado e curva recusada: não põe um segundo Transform por cima', async () => {
+  const x = comCurva(), { S } = x;
+  S.motor = 'mudo'; S.travado = 3; S.novo('pai', 1, 0, 100); S.novo('filho', 0, 0, 100); S.anima('pai', 0, alca([10, [0.1, 0.2]], [70, [0.8, 0.6]], SUAVE));
+  await assert.rejects(x.X.ligar('SEQ-1', ['filho'], 'pai'), /curvas/);
+  assert.equal(S.efeitos('filho').length, 1);
+});
+test('gravação em partes que falha na segunda: a primeira também volta', async () => {
+  const x = novo(), { S } = x;
+  // Tremido, para precisar de um keyframe por quadro e passar do que cabe numa gravação.
+  S.novo('pai', 1, 0, 1500); S.anima('pai', 0, Array.from({ length: 1500 }, (_, q) => [q, [0.5 + 0.1 * (q % 2), 0.5 + 0.1 * (q % 3)]]));
+  for (const [f, v] of [['f1', 0], ['f2', 2], ['f3', 3]]) S.novo(f, v, 0, 1500, { info: '800 x 800 (1,0)' });
+  S.agulha = 0; const antes = JSON.stringify(S.st); let n = 0;
+  S.antesDe = (c) => { if (c === 'gravar' && ++n === 2) S.falha = 'recusa'; };
+  await assert.rejects(x.X.ligar('SEQ-1', ['f1', 'f2', 'f3'], 'pai'), /recusou/); assert.ok(n >= 2, 'foi em partes');
+  assert.equal(JSON.stringify(S.st), antes);
+});
+
 test('o painel e o gravador se falam por arquivos de verdade', async () => {
   const os = require('node:os'), path = require('node:path'), casa = fs.mkdtempSync(path.join(os.tmpdir(), 'mods par ção '));
   const real = (f) => decodeURIComponent(f.replace('file:/', '')), so = { homedir: () => casa }, janela = {};
@@ -398,4 +460,28 @@ test('o painel e o gravador se falam por arquivos de verdade', async () => {
   assert.equal(b, 'Pedido desconhecido');
   await assert.rejects(janela.Gravador.pede('ler', { seq: 'x' }, 8000), /sequência mudou/);
   setTimeout(() => fs.rmSync(casa, { recursive: true, force: true }), 0);
+});
+
+// O Transform vazio que o Desfazer nest põe na frente dos outros efeitos.
+const vazio = (x, id) => x.S.clip(id).co.splice(2, 0, { u: 'v' + id, m: 'AE.ADBE Geometry2', p: [[0.5, 0.5], [0.5, 0.5], true, 100, 100, 0, 0, 0].map((v) => ({ v, k: null })) });
+test('herdar: o movimento do pai passa inteiro para os filhos e nenhum vínculo fica', async () => {
+  Falso.curvas = true;
+  try {
+    for (const motor of ['', 'mudo']) {
+      const x = novo(), { S } = x; S.motor = motor;
+      cena(x); S.novo('outro', 2, 0, 150, { info: '800 x 600 (1,0)' }); vazio(x, 'filho'); vazio(x, 'outro');
+      // O nest não mexeria em nada com a âncora em cima da posição, a 100% e sem giro.
+      const mov = JSON.stringify([S.mov('filho'), S.mov('outro')]), p0 = { x: 960, y: 540, e: 1, r: 0 }, i0 = inv(mul(T(960, 540), E(1)));
+      assert.equal(await x.X.herdar('SEQ-1', ['filho', 'outro'], 'pai', p0, 'teste', { filho: 2, outro: 2 }), 2);
+      for (const f of ['filho', 'outro']) { const w = x.pior(f, (q) => mul(mul(x.mov('pai', q), i0), x.mov(f, q, true))); assert.ok(w < 0.15, f + ' ' + w); assert.equal(S.efeitos(f).length, 1); assert.equal(S.efeitos(f)[0].p[6].v, 0, 'sem a marca do Parent'); }
+      assert.equal(JSON.stringify([S.mov('filho'), S.mov('outro')]), mov); assert.equal(S.st.dados, null); assert.equal(S.passos.length, 1, 'o que não serviu foi desfeito');
+    }
+  } finally { Falso.curvas = false; }
+});
+
+test('herdar: quem já segue alguém mantém o vínculo, e uma falha volta tudo', async () => {
+  const x = novo(), { S } = x; cena(x); S.novo('outro', 2, 0, 150, { info: '800 x 600 (1,0)' });
+  await x.X.ligar('SEQ-1', ['outro'], 'filho'); vazio(x, 'outro'); const dados = S.st.dados, antes = JSON.stringify(S.st);
+  S.falha = 'keyframe'; await assert.rejects(x.X.herdar('SEQ-1', ['outro'], 'pai', { x: 960, y: 540, e: 1, r: 0 }, 'teste', { outro: 2 })); assert.equal(JSON.stringify(S.st), antes);
+  S.falha = ''; await x.X.herdar('SEQ-1', ['outro'], 'pai', { x: 960, y: 540, e: 1, r: 0 }, 'teste', { outro: 2 }); assert.equal(S.st.dados, dados); assert.equal(S.efeitos('outro').length, 2);
 });

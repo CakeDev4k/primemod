@@ -1,0 +1,101 @@
+{
+  "en": {
+    "Selos do Parent": "Parent Badges",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "A badge on every clip linked by Parent: the child shows its parent, and the parent shows how many children it has",
+    "Nome do pai no selo": "Parent name on the badge",
+    "Em clipe estreito, fica só o ícone": "On narrow clips, only the icon shows",
+    "Selo também no pai": "Badge on the parent too",
+    "Mostra quantos filhos o clipe tem": "Shows how many children the clip has",
+    "Uma cor para cada pai": "One color per parent",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "A parent and its children share a color. When off, all badges look the same",
+    "sem pai": "no parent"
+  },
+  "es": {
+    "Selos do Parent": "Etiquetas del Parent",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Una etiqueta en cada clip unido por el Parent: el hijo dice quién es el padre, y el padre dice cuántos hijos tiene",
+    "Nome do pai no selo": "Nombre del padre en la etiqueta",
+    "Em clipe estreito, fica só o ícone": "En un clip estrecho, queda solo el icono",
+    "Selo também no pai": "Etiqueta también en el padre",
+    "Mostra quantos filhos o clipe tem": "Muestra cuántos hijos tiene el clip",
+    "Uma cor para cada pai": "Un color para cada padre",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "El padre y sus hijos comparten color. Desactivado, todas las etiquetas son iguales",
+    "sem pai": "sin padre"
+  },
+  "fr": {
+    "Selos do Parent": "Badges Parent",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Un badge sur chaque clip lié par Parent : l'enfant affiche son parent, et le parent son nombre d'enfants",
+    "Nome do pai no selo": "Nom du parent sur le badge",
+    "Em clipe estreito, fica só o ícone": "Sur les clips étroits, seule l'icône s'affiche",
+    "Selo também no pai": "Badge aussi sur le parent",
+    "Mostra quantos filhos o clipe tem": "Affiche le nombre d'enfants du clip",
+    "Uma cor para cada pai": "Une couleur par parent",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "Un parent et ses enfants partagent une couleur. Désactivé, les badges sont identiques",
+    "sem pai": "sans parent"
+  },
+  "de": {
+    "Selos do Parent": "Parent-Marken",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Eine Marke auf jedem per Parent verknüpften Clip: Das Kind zeigt seinen Parent, der Parent die Zahl seiner Kinder",
+    "Nome do pai no selo": "Parent-Name auf der Marke",
+    "Em clipe estreito, fica só o ícone": "Auf schmalen Clips nur das Symbol",
+    "Selo também no pai": "Marke auch auf dem Parent",
+    "Mostra quantos filhos o clipe tem": "Zeigt, wie viele Kinder der Clip hat",
+    "Uma cor para cada pai": "Eine Farbe pro Parent",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "Parent und Kinder teilen eine Farbe. Aus: Alle Marken sehen gleich aus",
+    "sem pai": "kein Parent"
+  },
+  "it": {
+    "Selos do Parent": "Etichette Parent",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Un'etichetta su ogni clip collegata con Parent: il figlio mostra il Parent, e il Parent mostra quanti figli ha",
+    "Nome do pai no selo": "Nome del Parent sull'etichetta",
+    "Em clipe estreito, fica só o ícone": "Sulle clip strette, si vede solo l'icona",
+    "Selo também no pai": "Etichetta anche sul Parent",
+    "Mostra quantos filhos o clipe tem": "Mostra quanti figli ha la clip",
+    "Uma cor para cada pai": "Un colore per Parent",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "Un Parent e i suoi figli hanno lo stesso colore. Se disattivato, le etichette sono tutte uguali",
+    "sem pai": "senza Parent"
+  },
+  "ja": {
+    "Selos do Parent": "Parentバッジ",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Parentでリンクした各クリップにバッジ: 子には親、親には子の数を表示",
+    "Nome do pai no selo": "バッジに親の名前",
+    "Em clipe estreito, fica só o ícone": "幅の狭いクリップはアイコンのみ",
+    "Selo também no pai": "親にもバッジ",
+    "Mostra quantos filhos o clipe tem": "クリップの子の数を表示",
+    "Uma cor para cada pai": "親ごとに色分け",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "親と子は同じ色。オフでは全バッジが同じ見た目",
+    "sem pai": "親なし"
+  },
+  "ko": {
+    "Selos do Parent": "Parent 배지",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Parent로 연결된 클립마다 배지가 붙습니다. 자식에는 부모 이름이, 부모에는 자식 수가 표시됩니다",
+    "Nome do pai no selo": "배지에 부모 이름",
+    "Em clipe estreito, fica só o ícone": "좁은 클립에는 아이콘만 표시됩니다",
+    "Selo também no pai": "부모에도 배지",
+    "Mostra quantos filhos o clipe tem": "클립의 자식 수를 표시합니다",
+    "Uma cor para cada pai": "부모마다 한 가지 색",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "부모와 자식은 같은 색을 씁니다. 끄면 모든 배지가 똑같이 보입니다",
+    "sem pai": "부모 없음"
+  },
+  "ru": {
+    "Selos do Parent": "Метки Parent",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "Метка на каждом клипе, связанном через Parent: дочерний показывает родителя, а родитель — число дочерних",
+    "Nome do pai no selo": "Имя родителя на метке",
+    "Em clipe estreito, fica só o ícone": "На узких клипах — только значок",
+    "Selo também no pai": "Метка и на родителе",
+    "Mostra quantos filhos o clipe tem": "Показывает, сколько у клипа дочерних",
+    "Uma cor para cada pai": "Каждому родителю свой цвет",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "Родитель и дочерние одного цвета. Если выключено, все метки одинаковы",
+    "sem pai": "без родителя"
+  },
+  "zh": {
+    "Selos do Parent": "Parent 标记",
+    "Um selo em cada clipe ligado pelo Parent: o filho diz quem é o pai, e o pai diz quantos filhos tem": "每个用 Parent 链接的剪辑带一个标记：子级显示父级，父级显示子级数量",
+    "Nome do pai no selo": "标记上显示父级名称",
+    "Em clipe estreito, fica só o ícone": "窄剪辑上只显示图标",
+    "Selo também no pai": "父级也加标记",
+    "Mostra quantos filhos o clipe tem": "显示该剪辑有几个子级",
+    "Uma cor para cada pai": "每个父级一种颜色",
+    "O pai e os filhos dele ficam com a mesma cor. Desligado, todos os selos são iguais": "父级与其子级同色。关闭时所有标记相同",
+    "sem pai": "无父级"
+  }
+}

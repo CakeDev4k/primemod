@@ -1,0 +1,110 @@
+{
+  "en": {
+    "Timeline suave": "Smooth Timeline",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "Timeline scrolling and zoom glide instead of jumping",
+    "Movimento": "Motion",
+    "Como a timeline parte e para, na rolagem e no zoom": "How the timeline starts and stops when scrolling and zooming",
+    "Leve": "Light",
+    "Ease in e out": "Ease in and out",
+    "Ease in e out forte": "Strong ease in and out",
+    "Só ease out": "Ease out only",
+    "Duração": "Duration",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "How long each movement takes. Higher is slower, with a more visible ease"
+  },
+  "es": {
+    "Timeline suave": "Línea de tiempo suave",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "El desplazamiento y el zoom de la línea de tiempo se deslizan en vez de saltar",
+    "Movimento": "Movimiento",
+    "Como a timeline parte e para, na rolagem e no zoom": "Cómo arranca y se detiene la línea de tiempo al desplazar y hacer zoom",
+    "Leve": "Ligero",
+    "Ease in e out": "Ease in y out",
+    "Ease in e out forte": "Ease in y out fuerte",
+    "Só ease out": "Solo ease out",
+    "Duração": "Duración",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "Cuánto dura cada movimiento. Más alto, más lento y más visible el ease"
+  },
+  "fr": {
+    "Timeline suave": "Montage fluide",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "Le défilement et le zoom du montage glissent au lieu de sauter",
+    "Movimento": "Mouvement",
+    "Como a timeline parte e para, na rolagem e no zoom": "Départ et arrêt du montage au défilement et au zoom",
+    "Leve": "Léger",
+    "Ease in e out": "Lissage entrée et sortie",
+    "Ease in e out forte": "Fort lissage entrée et sortie",
+    "Só ease out": "Lissage en sortie seule",
+    "Duração": "Durée",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "La durée de chaque mouvement. Plus haut, c'est plus lent, avec un lissage plus visible"
+  },
+  "de": {
+    "Timeline suave": "Sanfte Timeline",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "Scrollen und Zoom der Timeline gleiten, statt zu springen",
+    "Movimento": "Bewegung",
+    "Como a timeline parte e para, na rolagem e no zoom": "Wie die Timeline beim Scrollen und Zoomen startet und stoppt",
+    "Leve": "Leicht",
+    "Ease in e out": "Sanft rein und raus",
+    "Ease in e out forte": "Stark rein und raus",
+    "Só ease out": "Nur sanft raus",
+    "Duração": "Dauer",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "Wie lange jede Bewegung dauert. Höher ist langsamer, mit sichtbarerem Easing"
+  },
+  "it": {
+    "Timeline suave": "Timeline fluida",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "Scorrimento e zoom della timeline scivolano invece di saltare",
+    "Movimento": "Movimento",
+    "Como a timeline parte e para, na rolagem e no zoom": "Come parte e si ferma la timeline nello scorrimento e nello zoom",
+    "Leve": "Leggera",
+    "Ease in e out": "Ease in e out",
+    "Ease in e out forte": "Ease in e out forte",
+    "Só ease out": "Solo ease out",
+    "Duração": "Durata",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "Quanto dura ogni movimento. Più alto è più lento, con l'ease più visibile"
+  },
+  "ja": {
+    "Timeline suave": "なめらかなタイムライン",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "タイムラインのスクロールとズームが飛ばずに滑らかに",
+    "Movimento": "動き",
+    "Como a timeline parte e para, na rolagem e no zoom": "スクロールとズームでの始まりと止まり方",
+    "Leve": "軽い",
+    "Ease in e out": "イーズイン・アウト",
+    "Ease in e out forte": "強いイーズイン・アウト",
+    "Só ease out": "イーズアウトのみ",
+    "Duração": "所要時間",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "1回の動きにかける時間。長いほど遅く、イーズがよく見えます"
+  },
+  "ko": {
+    "Timeline suave": "부드러운 타임라인",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "타임라인 스크롤과 확대/축소가 건너뛰지 않고 미끄러지듯 움직입니다",
+    "Movimento": "움직임",
+    "Como a timeline parte e para, na rolagem e no zoom": "스크롤하고 확대/축소할 때 타임라인이 출발하고 멈추는 방식",
+    "Leve": "가볍게",
+    "Ease in e out": "이즈 인/아웃",
+    "Ease in e out forte": "강한 이즈 인/아웃",
+    "Só ease out": "이즈 아웃만",
+    "Duração": "지속 시간",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "각 움직임에 걸리는 시간입니다. 높을수록 느리고 ease가 더 잘 보입니다"
+  },
+  "ru": {
+    "Timeline suave": "Плавная шкала",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "Прокрутка и зум шкалы идут плавно, без скачков",
+    "Movimento": "Движение",
+    "Como a timeline parte e para, na rolagem e no zoom": "Как шкала стартует и тормозит при прокрутке и зуме",
+    "Leve": "Лёгкий",
+    "Ease in e out": "Плавные начало и конец",
+    "Ease in e out forte": "Сильно плавные начало и конец",
+    "Só ease out": "Только плавный конец",
+    "Duração": "Длительность",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "Сколько длится каждое движение. Чем больше, тем медленнее и заметнее плавность"
+  },
+  "zh": {
+    "Timeline suave": "平滑时间轴",
+    "A rolagem e o zoom da timeline deslizam em vez de pular": "时间轴滚动和缩放时平滑滑动，而不是跳动",
+    "Movimento": "运动",
+    "Como a timeline parte e para, na rolagem e no zoom": "滚动和缩放时时间轴如何起步和停止",
+    "Leve": "轻",
+    "Ease in e out": "缓入缓出",
+    "Ease in e out forte": "强缓入缓出",
+    "Só ease out": "仅缓出",
+    "Duração": "时长",
+    "Quanto tempo cada movimento leva. Mais alto, mais lento e mais visível o ease": "每次移动所用时间。越高越慢，缓动越明显"
+  }
+}

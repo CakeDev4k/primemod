@@ -8,3 +8,11 @@ js/abrir-teste.js
 *.log
 *.prproj
 __pycache__/
+
+# O que o Premiere cria ao lado dos projetos de teste (prévias, cópias, mídia gerada)
+/testes/bancada/projeto/
+
+# Só deste PC: regras de quem cuida do projeto e onde fica a ponte da bancada
+/CLAUDE.md
+/testes/bancada/ponte.local
+/mods/premiere-menus/figuras.local.h

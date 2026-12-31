@@ -1,0 +1,83 @@
+{
+  "en": {
+    "Colar arquivos": "Paste Files",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "Copy an image or file anywhere and press Ctrl + V in the timeline: it lands at the playhead",
+    "Não consegui ler a imagem copiada": "Could not read the copied image",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "Save the project before pasting: the image is stored next to it",
+    "Não deu para colar: {}": "Could not paste: {}",
+    "Não deu para colar: {} e mais {}": "Could not paste: {} and {} more",
+    "Abra uma sequência para colar": "Open a sequence to paste into"
+  },
+  "es": {
+    "Colar arquivos": "Pegar archivos",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "Copia una imagen o un archivo en cualquier lugar y pulsa Ctrl + V en la línea de tiempo: entra en el cabezal",
+    "Não consegui ler a imagem copiada": "No pude leer la imagen copiada",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "Guarda el proyecto antes de pegar: la imagen se guarda junto a él",
+    "Não deu para colar: {}": "No se pudo pegar: {}",
+    "Não deu para colar: {} e mais {}": "No se pudo pegar: {} y {} más",
+    "Abra uma sequência para colar": "Abre una secuencia para pegar"
+  },
+  "fr": {
+    "Colar arquivos": "Coller des fichiers",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "Copiez une image ou un fichier n'importe où et appuyez sur Ctrl + V dans le montage : il arrive à la tête de lecture",
+    "Não consegui ler a imagem copiada": "Impossible de lire l'image copiée",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "Enregistrez le projet avant de coller : l'image est stockée à côté",
+    "Não deu para colar: {}": "Impossible de coller : {}",
+    "Não deu para colar: {} e mais {}": "Impossible de coller : {} et {} de plus",
+    "Abra uma sequência para colar": "Ouvrez une séquence pour y coller"
+  },
+  "de": {
+    "Colar arquivos": "Dateien einfügen",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "Bild oder Datei irgendwo kopieren und in der Timeline Strg + V drücken: landet am Abspielkopf",
+    "Não consegui ler a imagem copiada": "Kopiertes Bild nicht lesbar",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "Vor dem Einfügen das Projekt speichern: Das Bild wird daneben abgelegt",
+    "Não deu para colar: {}": "Einfügen fehlgeschlagen: {}",
+    "Não deu para colar: {} e mais {}": "Einfügen fehlgeschlagen: {} und {} weitere",
+    "Abra uma sequência para colar": "Zum Einfügen eine Sequenz öffnen"
+  },
+  "it": {
+    "Colar arquivos": "Incolla file",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "Copia un'immagine o un file ovunque e premi Ctrl + V nella timeline: va alla testina",
+    "Não consegui ler a imagem copiada": "Impossibile leggere l'immagine copiata",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "Salva il progetto prima di incollare: l'immagine viene salvata accanto",
+    "Não deu para colar: {}": "Impossibile incollare: {}",
+    "Não deu para colar: {} e mais {}": "Impossibile incollare: {} e altri {}",
+    "Abra uma sequência para colar": "Apri una sequenza in cui incollare"
+  },
+  "ja": {
+    "Colar arquivos": "ファイル貼り付け",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "画像やファイルをコピーしてタイムラインでCtrl + V: 再生ヘッドに配置されます",
+    "Não consegui ler a imagem copiada": "コピーした画像を読み込めませんでした",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "貼り付ける前にプロジェクトを保存してください: 画像は隣に保存されます",
+    "Não deu para colar: {}": "貼り付けできませんでした: {}",
+    "Não deu para colar: {} e mais {}": "貼り付けできませんでした: {} 他{}件",
+    "Abra uma sequência para colar": "貼り付け先のシーケンスを開いてください"
+  },
+  "ko": {
+    "Colar arquivos": "파일 붙여넣기",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "어디서든 이미지나 파일을 복사하고 타임라인에서 Ctrl + V를 누르면 재생 헤드에 들어갑니다",
+    "Não consegui ler a imagem copiada": "복사한 이미지를 읽을 수 없습니다",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "붙여넣기 전에 프로젝트를 저장하세요. 이미지는 프로젝트 옆에 저장됩니다",
+    "Não deu para colar: {}": "붙여넣을 수 없습니다: {}",
+    "Não deu para colar: {} e mais {}": "붙여넣을 수 없습니다: {} 외 {}개",
+    "Abra uma sequência para colar": "붙여넣을 시퀀스를 여세요"
+  },
+  "ru": {
+    "Colar arquivos": "Вставка файлов",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "Скопируйте картинку или файл где угодно и нажмите Ctrl + V на временной шкале: он встанет по указателю",
+    "Não consegui ler a imagem copiada": "Не удалось прочитать скопированную картинку",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "Сохраните проект перед вставкой: картинка хранится рядом с ним",
+    "Não deu para colar: {}": "Не удалось вставить: {}",
+    "Não deu para colar: {} e mais {}": "Не удалось вставить: {} и ещё {}",
+    "Abra uma sequência para colar": "Откройте последовательность для вставки"
+  },
+  "zh": {
+    "Colar arquivos": "粘贴文件",
+    "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha": "在任意位置复制图片或文件，在时间轴按 Ctrl + V：放到播放指示器处",
+    "Não consegui ler a imagem copiada": "无法读取复制的图片",
+    "Salve o projeto antes de colar: a imagem fica guardada ao lado dele": "粘贴前请保存项目：图片会存放在项目旁边",
+    "Não deu para colar: {}": "无法粘贴：{}",
+    "Não deu para colar: {} e mais {}": "无法粘贴：{} 及另外 {} 项",
+    "Abra uma sequência para colar": "请打开要粘贴到的序列"
+  }
+}

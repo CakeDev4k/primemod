@@ -4,10 +4,13 @@
 // (jsx/host.jsx), por um cano com o nome deste processo: assim a gravação passa
 // pelo Premiere, com as alças dele e um Ctrl+Z por mudança.
 
+#include "../../nativo/compat/fala.h"
+#include "../../nativo/compat/lugar.h"
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1.h>
 #include <dwrite.h>
+#include <commctrl.h>
 
 #include <algorithm>
 #include <atomic>
@@ -40,7 +43,7 @@ constexpr UINT kListou = WM_APP + 8;   // a lista de efeitos foi desenhada
 constexpr UINT_PTR kRelogioLer = 1, kRelogioVivo = 2, kRelogioLaco = 3;
 constexpr double kTicks = 254016000000.0;
 constexpr int kReta = 0, kParada = 4, kBezier = 5;
-constexpr int kBarra = 31, kLinhaPai = 26, kReguaAlta = 26, kPe = 21, kBotaoCurva = 80;  // medidas da tela, de cima para baixo
+constexpr int kBarra = 31, kLinhaPai = 26, kReguaAlta = 26, kPe = 21, kBotaoCurva = 34, kLinhaCurva = 28;  // medidas da tela, de cima para baixo
 constexpr int kRegua = 26;               // a régua do Premiere, que o gráfico também cobre
 #ifndef TH_CHAVE  // o teste usa outra, para não mexer no que a pessoa salvou
 #define TH_CHAVE L"Software\\ThresholdMods\\premiere-curvas"
@@ -69,12 +72,12 @@ struct Dados {
 };
 struct Curva { double x1, y1, x2, y2; };
 struct Salva : Curva { std::wstring nome; };  // sem nome: "Minha 1", das primeiras versões
-struct Pronta { const wchar_t* nome; Curva c; };
+struct Pronta { const wchar_t *pt, *en, *es; Curva c; const wchar_t* nome() const { return fala::em(en, pt, es); } };
 const Pronta kProntas[] = {
-    {L"Reta", {1. / 3, 1. / 3, 2. / 3, 2. / 3}},
-    {L"Suave", {.42, 0, .58, 1}},      {L"Bem suave", {.65, 0, .35, 1}},   {L"Forte", {.85, 0, .15, 1}},
-    {L"Chega macio", {.16, 1, .3, 1}}, {L"Sai macio", {.7, 0, .84, 0}},    {L"Rápida", {0, .7, .1, 1}},
-    {L"Ultrapassa", {.34, 1.56, .64, 1}}, {L"Pega impulso", {.36, 0, .66, -.56}}, {L"Vai e volta", {.68, -.6, .32, 1.6}},
+    {L"Reta", L"Linear", L"Recta", {1. / 3, 1. / 3, 2. / 3, 2. / 3}},
+    {L"Suave", L"Smooth", L"Suave", {.42, 0, .58, 1}},      {L"Bem suave", L"Very smooth", L"Muy suave", {.65, 0, .35, 1}},   {L"Forte", L"Strong", L"Fuerte", {.85, 0, .15, 1}},
+    {L"Chega macio", L"Soft arrival", L"Llega suave", {.16, 1, .3, 1}}, {L"Sai macio", L"Soft start", L"Sale suave", {.7, 0, .84, 0}},    {L"Rápida", L"Fast", L"Rápida", {0, .7, .1, 1}},
+    {L"Ultrapassa", L"Overshoot", L"Se pasa", {.34, 1.56, .64, 1}}, {L"Pega impulso", L"Anticipate", L"Toma impulso", {.36, 0, .66, -.56}}, {L"Vai e volta", L"Back and forth", L"Va y vuelve", {.68, -.6, .32, 1.6}},
 };
 
 std::atomic<HWND> g_ctl{nullptr};
@@ -289,7 +292,7 @@ bool recursos() {
 // A propriedade principal é cinza, como no Premiere; estas são das outras.
 const COLORREF kCores[] = {RGB(201, 138, 94), RGB(116, 171, 109), RGB(169, 138, 201), RGB(196, 171, 84), RGB(95, 169, 173)};
 
-struct Lugar { HWND pai; RECT r; void* este; };
+struct Lugar { HWND pai; RECT r; void *este, *vt; };
 
 Tela g_graf, g_bot;
 HWND g_pai = nullptr;
@@ -303,10 +306,10 @@ Dados g_d;
 std::vector<Prop> g_antes;        // como estava ao começar a mudança
 std::set<std::string> g_ativas;   // propriedades na tela
 std::string g_principal;          // a dona da escala, entre as que estão na tela
-int g_rola = 0, g_rolaMax = 0;    // curvas prontas, em pixels
+int g_rola = 0, g_rolaMax = 0;    // curvas prontas: quantas passaram para a esquerda
 std::string g_erro;
 std::vector<Salva> g_salvas;
-std::wstring nomeDe(int i) { return g_salvas[i].nome.empty() ? L"Minha " + std::to_wstring(g_salvas.size() - i) : g_salvas[i].nome; }
+std::wstring nomeDe(int i) { return g_salvas[i].nome.empty() ? fala::em(L"My curve ", L"Minha ", L"Mi curva ") + std::to_wstring(g_salvas.size() - i) : g_salvas[i].nome; }
 std::vector<Prop> g_copia;
 std::set<std::string> g_mandadas; // já mudaram no projeto durante este arraste
 
@@ -323,17 +326,19 @@ struct Alvo { int id; RECT r; };
 std::vector<Alvo> g_alvos;
 // A linha Parent. Quem sabe dos vínculos é o agente (js/seguidor.js), que avisa a cada mudança.
 struct { bool ha = false, ok = false; std::string filho, pai; std::wstring nome, nota; ULONGLONG pediu = 0; int qual = -1, iguais = 0; std::string efeito; } g_lig;
-RECT g_rGraf{}, g_rTempo{}, g_rNota{}, g_rArea{}, g_rFaixa{}, g_rTrilho{};  // curva, régua, área clicável, curvas prontas e a rolagem delas
+RECT g_rGraf{}, g_rTempo{}, g_rNota{}, g_rArea{}, g_rFaixa{};  // curva, régua, área clicável e curvas prontas
 // Janela da vista: tempo em segundos, valor em fração da faixa de cada propriedade.
 double g_t0 = 0, g_t1 = 1, g_n0 = 0, g_n1 = 1;
 bool g_baixinho = false;          // o rodapé do Effect Controls até o 24: mais baixo, com os botões rentes à borda
 bool g_cima = false;              // botão de abrir e fechar no alto, em vez do rodapé
 ULONGLONG g_moveu = 0, g_perguntou = 0;  // a agulha andou; pergunta sem resposta ainda
 bool g_perguntando = false;
+bool g_comRodape = true;          // a opção "Curvas prontas no rodapé"
+int g_quantas = 4;                // quantas curvas a barra do rodapé mostra
 bool g_inteiro = false;           // cobre também a lista de efeitos
 bool g_livre = false;             // a pessoa mexeu no zoom: não reenquadrar sozinho
 
-enum Gesto { kParado, kPuxaAlca, kMoveKf, kEscala, kLaco, kAgulha, kPasseio, kRolagem, kPuxaPai };
+enum Gesto { kParado, kPuxaAlca, kMoveKf, kEscala, kLaco, kAgulha, kPasseio, kPuxaPai };
 struct { Gesto g = kParado; bool mexeu = false; int p = 0, k = 0, lado = 0; POINT em{}, ate{}; double t0 = 0, t1 = 0, n0 = 0, n1 = 0; std::string clique; Acerto alvo; } g_arr;
 
 bool ativa(const Prop& p) { return g_ativas.empty() || g_ativas.count(p.id); }
@@ -515,11 +520,11 @@ D2D1_POINT_2F canto(const D2D1_RECT_F& r, int i) {  // 0 a 7, em volta a partir 
     return {r.left + (r.right - r.left) * cx[i] / 2, r.top + (r.bottom - r.top) * cy[i] / 2};
 }
 
-void miniatura(Tela& t, float x, float y, const Curva& c, D2D1_COLOR_F k) {  // cabe em 40 x 22; a que passa muito encolhe
+void miniatura(Tela& t, float x, float y, const Curva& c, D2D1_COLOR_F k, float e = 1) {  // cabe em 40 x 22, vezes e; a que passa muito encolhe
     double lo = std::min({0., c.y1, c.y2}), hi = std::max({1., c.y1, c.y2}), bx[] = {0, c.x1, c.x2, 1}, by[] = {0, c.y1, c.y2, 1};
     bool cabe = lo >= -.43 && hi <= 1.43;
     std::vector<D2D1_POINT_2F> p;
-    for (int i = 0; i <= 28; i++) { double v = cub(by, i / 28.); p.push_back({(float)(x + 8 + 24 * cub(bx, i / 28.)), (float)(cabe ? y + 17 - 12 * v : y + 21 - (v - lo) * 20 / (hi - lo))}); }
+    for (int i = 0; i <= 28; i++) { double v = cub(by, i / 28.); p.push_back({(float)(x + e * (8 + 24 * cub(bx, i / 28.))), (float)(y + e * (cabe ? 17 - 12 * v : 21 - (v - lo) * 20 / (hi - lo)))}); }
     t.trilha(p, k, 1.25f);
 }
 // Os mesmos desenhos que o Premiere e o After usam para cada tipo de keyframe.
@@ -570,7 +575,7 @@ void arrumar(int w, int h) {
     int x = 8, lp = std::clamp(w - 210, 64, 142);
     g_alvos.push_back({kPropriedade, {x, 3, std::min(x + lp, w - 8), 27}});
     x += lp + 8;
-    if (w >= 280) for (auto [id, nome] : {std::pair{(int)kValor, L"Valor"}, {(int)kVelocidade, L"Velocidade"}}) {
+    if (w >= 280) for (auto [id, nome] : {std::pair{(int)kValor, fala::em(L"Value", L"Valor", L"Valor")}, {(int)kVelocidade, fala::em(L"Speed", L"Velocidade", L"Velocidad")}}) {
         int l = medir(nome) + (w < 340 ? 12 : 22);
         g_alvos.push_back({id, {x, 3, x + l, 27}});
         x += l + 4;
@@ -596,20 +601,27 @@ void arrumar(int w, int h) {
         if (!g_lig.nota.empty() && g_rNota.right - g_rNota.left < std::min(medir(g_lig.nota), 160)) { g_rNota = {8, topo, w - 8, topo + 19}; topo += 20; }
     }
 
-    // Pé: curvas prontas numa linha só, que rola.
-    int n = (int)g_salvas.size() + (int)std::size(kProntas), larg = 12 + n * kBotaoCurva + (g_salvas.empty() ? 0 : 9);
-    bool aberta = g_prontas && h > 210;
-    int faixa = !aberta ? 0 : larg > w ? 67 : 57, pe = std::max(topo + kReguaAlta + 20, h - kPe - faixa);
-    g_rolaMax = std::max(0, larg - w);
+    // Pé: as curvas prontas dividem a largura, com o recolher e o salvar. É sempre uma linha: painel mais largo mostra
+    // mais delas, e a roda do mouse traz as outras. O nome aparece ao passar o mouse.
+    int n = (int)g_salvas.size() + (int)std::size(kProntas), util = w - 24 - 28;
+    bool aberta = g_prontas && h > 210 && util >= kBotaoCurva;
+    int colunas = std::clamp(util / kBotaoCurva, 1, n);
+    int alto = aberta ? kLinhaCurva + 2 : kPe, pe = std::max(topo + kReguaAlta + 20, h - alto);
+    g_rolaMax = aberta ? n - colunas : 0;
     g_rola = std::clamp(g_rola, 0, g_rolaMax);
-    g_rFaixa = {0, pe + kPe, w, pe + kPe + faixa};
-    g_rTrilho = aberta && g_rolaMax ? RECT{2, h - 9, w - 2, h - 1} : RECT{};
-    int ls = medir(L"Salvar curva") + 34;
-    g_alvos.push_back({kMais, {w - ls, pe, w, pe + kPe}});
-    g_alvos.push_back({kRecolher, {0, pe, w - ls, pe + kPe}});
-    if (aberta) for (int i = 0; i < n; i++) {
-        int k = i - (int)g_salvas.size(), bx = 6 - g_rola + i * kBotaoCurva + (k >= 0 && !g_salvas.empty() ? 9 : 0);
-        g_alvos.push_back({k < 0 ? kSalva + i : kPreset + k, {bx, pe + kPe + 4, bx + kBotaoCurva, pe + kPe + 52}});
+    g_rFaixa = {0, pe, w, aberta ? pe + alto : pe};
+    if (aberta) {
+        g_alvos.push_back({kRecolher, {0, pe + 1, 24, pe + 1 + kLinhaCurva}});
+        g_alvos.push_back({kMais, {w - 26, pe + 1, w, pe + 1 + kLinhaCurva}});
+        int cel = std::min((util - 6) / colunas, 60);
+        for (int i = g_rola; i < g_rola + colunas; i++) {
+            int k = i - (int)g_salvas.size(), bx = 24 + (i - g_rola) * cel, by = pe + 1;
+            g_alvos.push_back({k < 0 ? kSalva + i : kPreset + k, {bx, by, bx + cel, by + kLinhaCurva}});
+        }
+    } else {
+        int ls = medir(fala::em(L"Save curve", L"Salvar curva", L"Guardar curva")) + 34;
+        g_alvos.push_back({kMais, {w - ls, pe, w, pe + kPe}});
+        g_alvos.push_back({kRecolher, {0, pe, w - ls, pe + kPe}});
     }
 
     g_rTempo = {0, topo, w, topo + kReguaAlta};
@@ -655,8 +667,8 @@ double passoDe(double faixa, double partes) {
 }
 std::wstring escritoValor(const Prop& p, double v) {
     if (p.tipo == 1) return rotulo(v * 100, .1) + L"%";
-    if (p.tipo == 2) return L"cor";
-    if (p.tipo == 3) return v > .5 ? L"ligado" : L"desligado";
+    if (p.tipo == 2) return fala::em(L"color", L"cor", L"color");
+    if (p.tipo == 3) return v > .5 ? fala::em(L"on", L"ligado", L"activado") : fala::em(L"off", L"desligado", L"desactivado");
     return rotulo(v, std::fabs(v) < 2 ? .01 : .1);
 }
 
@@ -667,26 +679,28 @@ std::wstring dica() {
         if (g_arr.k < (int)p.ks.size()) {
             double vel, inf;
             lado(p, g_arr.k, g_arr.lado, vel, inf);
-            return g_arr.g == kPuxaAlca ? L"Influência " + std::to_wstring(std::lround(inf * 100)) + L"%" : timecodeEm(p.ks[g_arr.k].t) + L"   " + escritoValor(p, p.ks[g_arr.k].v);
+            return g_arr.g == kPuxaAlca ? fala::em(L"Influence ", L"Influência ", L"Influencia ") + std::to_wstring(std::lround(inf * 100)) + L"%" : timecodeEm(p.ks[g_arr.k].t) + L"   " + escritoValor(p, p.ks[g_arr.k].v);
         }
     }
     if (g_sobre.t == kKf) return timecodeEm(g_d.ps[g_sobre.a].ks[g_sobre.b].t) + L"   " + escritoValor(g_d.ps[g_sobre.a], g_d.ps[g_sobre.a].ks[g_sobre.b].v);
     if (g_sobre.t != kBotao) return L"";
     int id = g_sobre.a;
-    if (id >= kSalva && id < kMais) return id - kSalva < (int)g_salvas.size() ? nomeDe(id - kSalva) + L"   Botão direito apaga" : L"";
+    if (id >= kSalva && id < kMais) return id - kSalva < (int)g_salvas.size() ? nomeDe(id - kSalva) + fala::em(L"   Right-click deletes", L"   Botão direito apaga", L"   Clic derecho borra") : L"";
+    if (id >= kPreset && id < kSalva) return kProntas[id - kPreset].nome();
     switch (id) {
-    case kPropriedade: return g_d.ps.size() > 1 ? L"Ctrl+clique no menu junta propriedades" : L"";
-    case kMais: return L"Guarda o trecho selecionado";
-    case kDesfazer: return L"Desfazer";
-    case kAtualizaPai: return g_lig.ok ? L"Atualizar o Parent da sequência, depois de cortes" : L"";
-    case kAlcaPai: return g_lig.ok ? L"Arraste até o clipe pai na timeline" : L"";
-    case kSuave: return L"Suavizar  F9";
-    case kEntrada: return L"Suavizar a chegada";
-    case kSaida: return L"Suavizar a saída";
-    case kFerReta: return L"Reta";
-    case kFerParada: return L"Parada";
-    case kTransformar: return L"Caixa de transformar";
-    case kEnquadrar: return L"Enquadrar  F";
+    case kRecolher: return g_rFaixa.bottom > g_rFaixa.top ? fala::em(L"Curve presets", L"Curvas prontas", L"Curvas listas") : L"";
+    case kPropriedade: return g_d.ps.size() > 1 ? fala::em(L"Ctrl+click in the menu combines properties", L"Ctrl+clique no menu junta propriedades", L"Ctrl+clic en el menú junta propiedades") : L"";
+    case kMais: return fala::em(L"Saves the selected segment", L"Guarda o trecho selecionado", L"Guarda el tramo seleccionado");
+    case kDesfazer: return fala::em(L"Undo", L"Desfazer", L"Deshacer");
+    case kAtualizaPai: return g_lig.ok ? fala::em(L"Update the Parent links in the sequence after cuts", L"Atualizar o Parent da sequência, depois de cortes", L"Actualizar el Parent de la secuencia tras los cortes") : L"";
+    case kAlcaPai: return g_lig.ok ? fala::em(L"Drag to the parent clip in the timeline", L"Arraste até o clipe pai na timeline", L"Arrastra hasta el clip padre en la línea de tiempo") : L"";
+    case kSuave: return fala::em(L"Easy ease  F9", L"Suavizar  F9", L"Suavizar  F9");
+    case kEntrada: return fala::em(L"Ease in", L"Suavizar a chegada", L"Suavizar la llegada");
+    case kSaida: return fala::em(L"Ease out", L"Suavizar a saída", L"Suavizar la salida");
+    case kFerReta: return fala::em(L"Linear", L"Reta", L"Recta");
+    case kFerParada: return fala::em(L"Hold", L"Parada", L"Mantener");
+    case kTransformar: return fala::em(L"Transform box", L"Caixa de transformar", L"Caja de transformación");
+    case kEnquadrar: return fala::em(L"Fit  F", L"Enquadrar  F", L"Encuadrar  F");
     }
     return L"";
 }
@@ -830,20 +844,16 @@ void pintarGrafico() {
     }
     float yp = g_rArea.bottom + .5f;
     t.linha(0, yp, larg, yp, risco);
-    if (g_rFaixa.bottom > g_rFaixa.top) t.linha(0, yp + kPe, larg, yp + kPe, risco);
     for (auto& a : g_alvos) {
         bool sob = g_sobre == Acerto{kBotao, a.id, 0, 0}, curva = a.id >= kPreset && a.id < kMais;
         bool doPai = a.id == kAlcaPai || a.id == kListaPai || a.id == kAtualizaPai;
         auto k = (doPai ? !g_lig.ok : !tem && a.id != kRecolher) ? desl : sob ? vivo : txt;
         float x = (float)a.r.left, y = (a.r.top + a.r.bottom) / 2.f, dir = (float)a.r.right;
         if (curva) {
-            if (dir < 0 || x > larg) continue;
             if (sob && tem) t.caixa(a.r, sobre);
             int i = a.id >= kSalva ? a.id - kSalva : a.id - kPreset;
-            miniatura(t, (x + dir) / 2 - 20, a.r.top + 4.f, a.id >= kSalva ? g_salvas[i] : kProntas[i].c, k);
-            std::wstring nome = a.id >= kSalva ? nomeDe(i) : kProntas[i].nome;
-            if (a.id >= kSalva && medir(nome) > kBotaoCurva - 6) { while (nome.size() > 1 && medir(nome + L"…") > kBotaoCurva - 6) nome.pop_back(); nome += L"…"; }
-            t.texto(nome, {a.r.left, a.r.top + 29, a.r.right, a.r.top + 45}, k, g_txtC);
+            miniatura(t, (x + dir) / 2 - 20, a.r.top + 3.f, a.id >= kSalva ? g_salvas[i] : kProntas[i].c, k);
+            if (!g_salvas.empty() && a.id == kPreset && x > 30) t.linha(x + .5f, a.r.top + 6.f, x + .5f, a.r.bottom - 6.f, borda);  // antes daqui, as da pessoa
         } else if (a.id >= kNome) {
             t.caixa(a.r, cor(g_fundo), 0);
             t.texto(largo(g_d.ps[a.id - kNome].nome), {a.r.left + 4, a.r.top, a.r.right, a.r.bottom}, sob ? vivo : cor(kCores[(a.id - kNome) % std::size(kCores)]), g_txt);
@@ -851,7 +861,7 @@ void pintarGrafico() {
             case kPropriedade:
                 t.caixa(a.r, campo);
                 t.borda(a.r, sob && tem ? cheio : borda);
-                t.texto(!tem ? L"Propriedade" : largo(g_d.ps[ip].nome) + (na > 1 ? L" +" + std::to_wstring(na - 1) : L""), {a.r.left + 8, a.r.top, a.r.right - 20, a.r.bottom}, tem ? vivo : desl, g_txt);
+                t.texto(!tem ? fala::em(L"Property", L"Propriedade", L"Propiedad") : largo(g_d.ps[ip].nome) + (na > 1 ? L" +" + std::to_wstring(na - 1) : L""), {a.r.left + 8, a.r.top, a.r.right - 20, a.r.bottom}, tem ? vivo : desl, g_txt);
                 t.trilha({{dir - 15, y - 2}, {dir - 11, y + 2}, {dir - 7, y - 2}}, k, 1.4f);
                 break;
             case kAlcaPai: case kAtualizaPai:
@@ -861,34 +871,29 @@ void pintarGrafico() {
             case kListaPai:
                 t.caixa(a.r, campo);
                 t.borda(a.r, sob && g_lig.ok ? cheio : borda);
-                t.texto(g_lig.pai.empty() ? L"Nenhum" : g_lig.nome, {a.r.left + 8, a.r.top, a.r.right - 20, a.r.bottom}, g_lig.ok ? vivo : desl, g_txt);
+                t.texto(g_lig.pai.empty() ? fala::em(L"None", L"Nenhum", L"Ninguno") : g_lig.nome, {a.r.left + 8, a.r.top, a.r.right - 20, a.r.bottom}, g_lig.ok ? vivo : desl, g_txt);
                 t.trilha({{dir - 15, y - 2}, {dir - 11, y + 2}, {dir - 7, y - 2}}, k, 1.4f);
                 break;
             case kValor: case kVelocidade: {
                 bool lig = (a.id == kVelocidade) == g_velocidade;
                 t.caixa(a.r, lig ? cheio : campo);
                 if (!lig) t.borda(a.r, sob ? cheio : borda);
-                t.texto(a.id == kValor ? L"Valor" : L"Velocidade", a.r, lig ? vivo : k, g_txtC);
+                t.texto(a.id == kValor ? fala::em(L"Value", L"Valor", L"Valor") : fala::em(L"Speed", L"Velocidade", L"Velocidad"), a.r, lig ? vivo : k, g_txtC);
                 break;
             }
             case kRecolher: {
                 bool ab = g_rFaixa.bottom > g_rFaixa.top;
                 t.trilha(ab ? std::vector<D2D1_POINT_2F>{{11, y - 2}, {15, y + 2}, {19, y - 2}} : std::vector<D2D1_POINT_2F>{{13, y - 4}, {17, y}, {13, y + 4}}, k, 1.4f);
-                t.texto(L"Curvas prontas", {26, a.r.top, a.r.right, a.r.bottom}, k, g_txt);
+                if (!ab) t.texto(fala::em(L"Curve presets", L"Curvas prontas", L"Curvas listas"), {26, a.r.top, a.r.right, a.r.bottom}, k, g_txt);
                 break;
             }
             case kMais:
                 t.linha(x + 6, y, x + 15, y, k, 1.4f);
                 t.linha(x + 10.5f, y - 4.5f, x + 10.5f, y + 4.5f, k, 1.4f);
-                t.texto(L"Salvar curva", {a.r.left + 21, a.r.top, a.r.right, a.r.bottom}, k, g_txt);
+                if (dir - x > 40) t.texto(fala::em(L"Save curve", L"Salvar curva", L"Guardar curva"), {a.r.left + 21, a.r.top, a.r.right, a.r.bottom}, k, g_txt);
                 break;
             default: icone(t, a.r, a.id, a.id == kTransformar && g_caixa && tem ? dest : k);
         }
-    }
-    if (!g_salvas.empty() && g_rFaixa.bottom > g_rFaixa.top) { float x = 10.5f - g_rola + g_salvas.size() * kBotaoCurva; t.linha(x, g_rFaixa.top + 10.f, x, g_rFaixa.top + 46.f, borda); }
-    if (g_rTrilho.right) {
-        float l = (float)(g_rTrilho.right - g_rTrilho.left), q = l * larg / (larg + g_rolaMax), x = g_rTrilho.left + (l - q) * g_rola / g_rolaMax;
-        t.caixa({(LONG)x, g_rTrilho.top + 1, (LONG)(x + q), g_rTrilho.bottom - 1}, g_arr.g == kRolagem ? apag : cheio, 3);
     }
     // Aviso no pé do gráfico, só quando há o que dizer.
     if (auto d = dica(); !d.empty() && g_rArea.bottom - g_rArea.top > 40) {
@@ -965,11 +970,12 @@ struct Forma {
     void* (*lugarCaixa)(const void*, int*) = nullptr;    // o mesmo, para a caixinha
 } g_forma;
 using Achar = void* (*)(const char*, unsigned, unsigned);
+std::atomic<bool> g_largas{false};
 // No Premiere feito de DLLs as funções que tocam cada campo têm nome: o lugar do campo é lido
 // na instrução delas, e assim vale também para a versão que não se tem aqui para medir.
 bool lerForma(Achar achar) {
     HMODULE efeitos = GetModuleHandleW(L"HandlerEffectControls.dll"), lista = GetModuleHandleW(L"HSL.dll"), janelas = GetModuleHandleW(L"UIFramework.dll");
-    if (!efeitos && !lista) return true;
+    if (!efeitos && !lista) { g_forma.lugar = lugar::achar(achar); return true; }
     if (!efeitos || !lista || !janelas) return false;
     auto campo = [](HMODULE m, const char* nome, std::initializer_list<int> abre, int bytes) {
         auto* p = (const unsigned char*)GetProcAddress(m, nome);
@@ -984,7 +990,13 @@ bool lerForma(Achar achar) {
     };
     Forma f;
     f.efeitos = campo(efeitos, "?GetEffectItems@EffectControlsListView@HandlerEffectControls@@QEBAAEBVEffectItemList@HSL@@XZ", {0x48, 0x8d, 0x81}, 4) - 8;
+    // O 2020 não tem essa função. Lá quem percorre a lista, ao mudar o tamanho do painel, pega o começo e compara com o fim, que é o vizinho.
+    if (const char* n = "?SetBoundsSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEBV?$RectT@H@geom@dvacore@@@Z"; f.efeitos <= 0) {
+        const int ini = campo(efeitos, n, {0x48, 0x8b, 0x59}, 1), fim = campo(efeitos, n, {0x48, 0x3b, 0x59}, 1);
+        f.efeitos = fim == ini + 8 ? ini : 0;
+    }
     f.filhos = campo(lista, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@std@@@Z", {0x48, 0x83, 0xc1}, 1);
+    if (!f.filhos) f.filhos = campo(lista, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@boost@@@Z", {0x48, 0x83, 0xc1}, 1);  // 2020
     f.topo = campo(lista, "?Top@EffectItem@HSL@@UEBAHXZ", {0x8b, 0x41}, 1);
     f.naoVale = campo(lista, "?IsSetAside@EffectItem@HSL@@QEBA_NXZ", {0x0f, 0xb6, 0x81}, 4);
     f.rolou = campo(lista, "?SetViewTopAndBottom@EffectItem@HSL@@UEAAXHH@Z", {0x89, 0x91}, 4);
@@ -997,15 +1009,18 @@ bool lerForma(Achar achar) {
         return -1;
     };
     f.altura = indice("EffectItem@HSL@@", 0, {4, 3, 5, 2}, lista, "?Height@EffectItem@HSL@@UEBAIXZ");
-    f.desenha = indice("EffectControlsListView@HandlerEffectControls@@", 8, {28, 29, 27, 30}, efeitos, "?PaintSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEAVDC@UIF@@@Z");
+    f.desenha = indice("EffectControlsListView@HandlerEffectControls@@", 8, {28, 29, 27, 30, 32, 31, 33}, efeitos, "?PaintSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEAVDC@UIF@@@Z");
     if (f.desenha < 0 || !f.lugar) return false;
     // Sem um dos outros, a lista não é lida: o gráfico vale, e só a trava do Parent fica de fora.
     if (f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || !f.caixa || f.altura < 0 || !f.lugarCaixa) f.altura = -1;
     g_forma = f;
+    // A letra do nome: quem desfaz o item deixa o nome vazio, e nele cabem 7 só se for larga. Sem isto, num Premiere em português, em que
+    // nenhum efeito tem nome tão curto, a letra larga não se mostrava e os nomes saíam errados.
+    if (auto* p = (const unsigned char*)GetProcAddress(lista, "??1EffectItem@HSL@@UEAA@XZ"))
+        for (int i = 0; i < 0x200; i++) if (p[i] == 0xc7 && (p[i + 1] & 0xf8) == 0x40 && p[i + 2] == f.topo - 8 && !memcmp(p + i + 3, "\7\0\0", 4)) { g_largas = true; break; }
     return true;
 }
 // O nome do efeito, que fica logo antes do topo. É largo no Premiere feito de DLLs, e UTF-8 depois.
-std::atomic<bool> g_largas{false};
 bool nomeDe(char* f, std::string& nome) {
     char* s = f + g_forma.topo - 0x20;
     size_t n = *(size_t*)(s + 0x10), cabe = *(size_t*)(s + 0x18);
@@ -1045,7 +1060,8 @@ bool lerLista(void* este, Lista& l) {
         char *q9 = *(char**)(pa + 16 * (motion ? 3 : 9)), *cx = legivel(q9 + fo.caixa, 8) ? *(char**)(q9 + fo.caixa) : nullptr;
         float col = 0;
         if (fo.lugarCaixa) { int x[4] = {}; if (legivel(cx, 0x40) && doPremiere(*(void**)cx)) { fo.lugarCaixa(cx, x); col = (float)x[0]; } }
-        else if (char* lugar = legivel(cx, 0x50) ? *(char**)(cx + 0x48) : nullptr; legivel(lugar + 0x524, 4)) col = *(float*)(lugar + 0x524);
+        else if (char* no = legivel(cx, 0x50) ? *(char**)(cx + 0x48) : nullptr; no && fo.lugar) { int x[4] = {}; if (legivel(no, 0x40)) { fo.lugar(cx + 8, x); col = (float)x[0]; } }
+        else if (legivel(no + lugar::kAntes, 4)) col = *(float*)(no + lugar::kAntes);
         if (!(col >= 80 && col <= 2000)) continue;
         l.es.back().coluna = (int)col;
         auto linha = [&](int i) -> Faixinha {
@@ -1110,12 +1126,12 @@ void pintarFaixa() {
     float y = c.bottom / 2.f, x = 9;
     t.rt->FillRectangle({x, y - 1, x + 9, y + 5}, t.tinta(cor(diz ? g_destaque : tinta)));
     t.rt->DrawRoundedRectangle({{x + 2, y - 5, x + 7, y + 3}, 2.5f, 2.5f}, t.tinta(cor(diz ? g_destaque : tinta)), 1.4f);
-    int w = medir(L"Soltar") + 14;
+    int w = medir(fala::em(L"Release", L"Soltar", L"Soltar")) + 14;
     g_rSoltar = {std::max(24L, c.right - w - 2), 1, c.right - 2, c.bottom - 1};
     if (g_faixaSobre) t.caixa(g_rSoltar, cor(clareia(g_fundo, 34 * d)), 3);
-    t.texto(L"Soltar", g_rSoltar, cor(g_faixaSobre ? (d > 0 ? RGB(255, 255, 255) : RGB(0, 0, 0)) : g_destaque), g_txtC);
+    t.texto(fala::em(L"Release", L"Soltar", L"Soltar"), g_rSoltar, cor(g_faixaSobre ? (d > 0 ? RGB(255, 255, 255) : RGB(0, 0, 0)) : g_destaque), g_txtC);
     RECT rt = {25, 0, g_rSoltar.left - 6, c.bottom};
-    std::wstring s = diz ? L"Preso ao Parent. Solte para mexer" : largo(g_lig.efeito) + L" preso a " + g_lig.nome;
+    std::wstring s = diz ? fala::em(L"Locked to its Parent. Release it to edit", L"Preso ao Parent. Solte para mexer", L"Unido a su Parent. Suéltalo para editar") : largo(g_lig.efeito) + fala::em(L" locked to ", L" preso a ", L" unido a ") + g_lig.nome;
     t.texto(caber(s, rt.right - rt.left), rt, cor(diz ? g_destaque : tinta), g_txt);
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
 }
@@ -1154,6 +1170,8 @@ bool barraMouse(const MSG& m) {
     if (m.message < WM_MOUSEFIRST || m.message > WM_MOUSELAST || !g_lista.pai || m.hwnd != g_lista.pai) return false;
     UINT desce = m.message == WM_LBUTTONDOWN || m.message == WM_LBUTTONDBLCLK ? WM_LBUTTONUP : m.message == WM_RBUTTONDOWN || m.message == WM_RBUTTONDBLCLK ? WM_RBUTTONUP : m.message == WM_MBUTTONDOWN || m.message == WM_MBUTTONDBLCLK ? WM_MBUTTONUP : 0;
     if (g_segura && m.message == g_segura) { g_segura = 0; return true; }
+    // A subida pode ter caído em outra janela. Guardada, ela sumiria com a do próximo clique, e o Premiere ficaria arrastando sem fim.
+    if (desce == g_segura) g_segura = 0;
     POINT p = {GET_X_LPARAM(m.lParam), GET_Y_LPARAM(m.lParam)};
     if (!presoEm(p)) return false;
     // A setinha que recolhe o efeito continua valendo.
@@ -1169,7 +1187,31 @@ bool barraMouse(const MSG& m) {
 // Embaixo, sobre a janela do Premiere, sem tirar o foco dela: a tecla seguinte continua indo para a timeline.
 Tela g_aviso;
 enum { kSemBotao, kBotaoDesfazer, kBotaoReligar };
-struct { int n = 0, sobre = 0, volta = 0; std::wstring titulo, detalhe; RECT botao{}, fecha{}; } g_diz;
+enum { kInfo, kBom, kAtencao, kErro };
+struct { int n = 0, sobre = 0, volta = 0; std::wstring titulo, detalhe; RECT botao{}, fecha{}; int tipo = kInfo, x = 0, y = 0; ULONGLONG nasceu = 0; bool redondo = false; } g_diz;
+constexpr UINT_PTR kEntrar = 1;
+constexpr int kTextoAviso = 44;  // onde o texto começa, depois do ícone
+std::wstring botaoAviso() { return g_diz.volta == kBotaoReligar ? fala::em(L"Resume", L"Religar", L"Reactivar") : fala::em(L"Undo", L"Desfazer", L"Deshacer"); }
+// O texto do aviso: título mais forte, detalhe em até duas linhas. larg 0: numa linha só, para medir.
+IDWriteTextLayout* textoAviso(const std::wstring& t, bool titulo, float larg) {
+    IDWriteTextFormat* f = nullptr; IDWriteTextLayout* l = nullptr;
+    if (!g_dw || FAILED(g_dw->CreateTextFormat(L"Segoe UI", nullptr, titulo ? DWRITE_FONT_WEIGHT_SEMI_BOLD : DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, titulo ? 13.f : 12.f, L"", &f))) return nullptr;
+    f->SetWordWrapping(larg > 0 ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+    f->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, titulo ? 18.f : 17.f, titulo ? 14.f : 13.f);
+    if (SUCCEEDED(g_dw->CreateTextLayout(t.c_str(), (UINT32)t.size(), f, larg > 0 ? larg : 4000, 36, &l))) {
+        DWRITE_TRIMMING c = {DWRITE_TRIMMING_GRANULARITY_CHARACTER, 0, 0}; IDWriteInlineObject* p = nullptr;
+        if (SUCCEEDED(g_dw->CreateEllipsisTrimmingSign(f, &p))) l->SetTrimming(&c, p);
+        solta(p);
+    }
+    solta(f);
+    return l;
+}
+SIZE medirAviso(const std::wstring& t, bool titulo, float larg) {
+    SIZE r = {}; DWRITE_TEXT_METRICS m{};
+    if (t.empty()) return r;
+    if (auto* l = textoAviso(t, titulo, larg)) { l->GetMetrics(&m); r = {(LONG)std::ceil(m.width) + 1, (LONG)std::min<UINT32>(2, m.lineCount) * (titulo ? 18 : 17)}; solta(l); }
+    return r;
+}
 void fecharAviso() { if (g_ctl) KillTimer(g_ctl, kRelogioAviso); if (g_aviso.h) DestroyWindow(g_aviso.h); }
 // A maior janela solta desta thread: a principal, mesmo com o Effect Controls escondido ou o Premiere em segundo plano.
 HWND janelaMaior() {
@@ -1184,20 +1226,44 @@ HWND janelaMaior() {
     }, (LPARAM)&m);
     return m.h;
 }
-void abrirAviso(int n, int volta, const std::wstring& titulo, const std::wstring& detalhe) {
+// Cantos redondos e sombra do Windows 11. Falso no 10: aí o aviso fica reto, com a borda desenhada.
+bool arredondar(HWND h, COLORREF borda) {
+    static auto f = (HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD))GetProcAddress(LoadLibraryExW(L"dwmapi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32), "DwmSetWindowAttribute");
+    int redondo = 2;
+    if (!f || FAILED(f(h, 33, &redondo, sizeof redondo))) return false;
+    f(h, 34, &borda, sizeof borda);
+    return true;
+}
+// Sobe e aparece em 160 ms, se o Windows estiver com as animações ligadas.
+void entrarAviso() {
+    float k = std::min(1.f, (GetTickCount64() - g_diz.nasceu) / 160.f), q = 1 - (1 - k) * (1 - k) * (1 - k);
+    SetLayeredWindowAttributes(g_aviso.h, 0, (BYTE)std::lround(255 * q), LWA_ALPHA);
+    SetWindowPos(g_aviso.h, nullptr, g_diz.x, g_diz.y + (int)std::lround(10 * (1 - q)), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    if (k >= 1) KillTimer(g_aviso.h, kEntrar);
+}
+void abrirAviso(int n, int volta, const std::wstring& titulo, const std::wstring& detalhe, int tipo = -1) {
     fecharAviso();
     // Clicar num painel solto traz ele para a frente: vale a janela que a pessoa está usando.
     HWND dono = GetForegroundWindow();
     if (!dono || GetWindowThreadProcessId(dono, nullptr) != GetCurrentThreadId()) dono = janelaMaior();
     RECT r;
     if (!n || !dono || !recursos() || !GetWindowRect(dono, &r)) return;
-    g_diz = {n, 0, volta, titulo, detalhe, {}, {}};
-    int b = volta ? medir(volta == kBotaoReligar ? L"Religar" : L"Desfazer") + 24 : 0, w = std::clamp(std::max(medir(titulo), medir(detalhe)) + 14 + 12 + b + 34, 260, std::max(260, std::min(620, (int)(r.right - r.left) - 40))), a = 54;
-    g_diz.fecha = {w - 30, 15, w - 6, 39};
-    g_diz.botao = {w - 34 - b, 14, w - 34, 40};
-    g_aviso.h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, classeDe(L"ThCurvasAviso").c_str(), L"", WS_POPUP, (r.left + r.right - w) / 2, r.bottom - a - 46, w, a, dono, nullptr, eu(), nullptr);
+    g_diz = {n, 0, volta, titulo, detalhe, {}, {}, tipo < 0 ? (volta ? kAtencao : kInfo) : tipo};
+    const int b = volta ? medir(botaoAviso()) + 28 : 0, lado = kTextoAviso + (b ? b + 14 : 6) + 44, teto = std::max(300, std::min(520, (int)(r.right - r.left) - 40));
+    const int w = std::clamp((int)std::max(medirAviso(titulo, true, 0).cx, medirAviso(detalhe, false, 0).cx) + lado, 260, teto), cabe = w - lado;
+    const int at = medirAviso(titulo, true, cabe).cy, ad = medirAviso(detalhe, false, cabe).cy, a = std::max(52, 28 + at + (ad ? ad + 2 : 0));
+    g_diz.fecha = {w - 38, a / 2 - 14, w - 10, a / 2 + 14};
+    g_diz.botao = {w - 44 - b, a / 2 - 14, w - 44, a / 2 + 14};
+    g_diz.x = (r.left + r.right - w) / 2; g_diz.y = r.bottom - a - 46;
+    BOOL anima = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anima, 0);
+    g_diz.nasceu = anima ? GetTickCount64() : 0;
+    g_aviso.h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED, classeDe(L"ThCurvasAviso").c_str(), L"", WS_POPUP, g_diz.x, g_diz.y, w, a, dono, nullptr, eu(), nullptr);
     if (!g_aviso.h) return;
+    g_diz.redondo = arredondar(g_aviso.h, clareia(g_fundo, brilho(g_fundo) < .2 ? 44 : -44));
+    entrarAviso();
     ShowWindow(g_aviso.h, SW_SHOWNOACTIVATE);
+    if (anima) SetTimer(g_aviso.h, kEntrar, 15, nullptr);
     if (g_ctl) SetTimer(g_ctl, kRelogioAviso, 12000, nullptr);
 }
 void pintarAviso() {
@@ -1208,18 +1274,28 @@ void pintarAviso() {
     int d = brilho(g_fundo) < .2 ? 1 : -1;
     auto vivo = cor(d > 0 ? RGB(240, 240, 240) : RGB(20, 20, 20)), txt = cor(d > 0 ? RGB(175, 175, 175) : RGB(80, 80, 80));
     t.rt->BeginDraw();
-    t.rt->Clear(cor(clareia(g_fundo, 16 * d)));
-    t.borda(c, cor(clareia(g_fundo, 46 * d)), 0);
-    t.rt->FillRectangle({0, 0, 3, (float)c.bottom}, t.tinta(cor(g_destaque)));
-    int dir = (g_diz.volta ? g_diz.botao.left : g_diz.fecha.left) - 10;
-    t.texto(caber(g_diz.titulo, dir - 14), {14, 8, dir, 27}, vivo, g_txt);
-    t.texto(caber(g_diz.detalhe, dir - 14), {14, 27, dir, 46}, txt, g_txt);
-    if (g_diz.volta) {
-        if (g_diz.sobre == 1) t.caixa(g_diz.botao, cor(clareia(g_fundo, 40 * d)));
-        t.borda(g_diz.botao, cor(clareia(g_fundo, 70 * d)));
-        t.texto(g_diz.volta == kBotaoReligar ? L"Religar" : L"Desfazer", g_diz.botao, vivo, g_txtC);
+    t.rt->Clear(cor(clareia(g_fundo, 14 * d)));
+    if (!g_diz.redondo) t.borda(c, cor(clareia(g_fundo, 44 * d)), 0);
+    // O ícone diz o tipo antes de ler: feito, atenção, erro ou só um recado.
+    const D2D1_COLOR_F tom = cor(g_diz.tipo == kBom ? (d > 0 ? RGB(98, 196, 128) : RGB(28, 128, 62)) : g_diz.tipo == kAtencao ? (d > 0 ? RGB(240, 184, 76) : RGB(158, 98, 0)) : g_diz.tipo == kErro ? (d > 0 ? RGB(240, 112, 108) : RGB(190, 40, 40)) : (d > 0 ? RGB(175, 175, 175) : RGB(80, 80, 80)));  // o destaque pode ser vermelho, e pareceria erro
+    const int dir = (g_diz.volta ? g_diz.botao.left - 14 : g_diz.fecha.left - 6);
+    const float cabe = float(dir - kTextoAviso), alt = (float)medirAviso(g_diz.titulo, true, cabe).cy, ad = (float)medirAviso(g_diz.detalhe, false, cabe).cy, y0 = std::floor((c.bottom - alt - (ad ? ad + 2 : 0)) / 2.f);
+    const float ix = 24, iy = y0 + 9;
+    if (g_diz.tipo == kAtencao) { t.trilha({{ix, iy - 7}, {ix + 8, iy + 6.5f}, {ix - 8, iy + 6.5f}, {ix, iy - 7}, {ix + 8, iy + 6.5f}}, tom, 1.5f); t.linha(ix, iy - 2, ix, iy + 2, tom, 1.5f); t.linha(ix, iy + 3.6f, ix, iy + 5, tom, 1.5f); }
+    else {
+        t.rt->DrawEllipse({{ix, iy}, 7.5f, 7.5f}, t.tinta(tom), 1.5f);
+        if (g_diz.tipo == kBom) t.trilha({{ix - 3.4f, iy + .2f}, {ix - 1, iy + 2.7f}, {ix + 3.5f, iy - 2.4f}}, tom, 1.6f);
+        else { const float s = g_diz.tipo == kErro ? -1.f : 1.f; t.linha(ix, iy - s * .8f, ix, iy + s * 3.8f, tom, 1.6f); t.linha(ix, iy - s * 4.f, ix, iy - s * 2.5f, tom, 1.6f); }
     }
-    if (g_diz.sobre == 2) t.caixa(g_diz.fecha, cor(clareia(g_fundo, 40 * d)));
+    for (bool tit : {true, false}) if (auto* l = textoAviso(tit ? g_diz.titulo : g_diz.detalhe, tit, cabe)) {
+        t.rt->DrawTextLayout({(float)kTextoAviso, tit ? y0 : y0 + alt + 2}, l, t.tinta(tit ? vivo : txt), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        solta(l);
+    }
+    if (g_diz.volta) {
+        t.caixa(g_diz.botao, cor(clareia(g_fundo, (g_diz.sobre == 1 ? 62 : 38) * d)), 6);
+        t.texto(botaoAviso(), g_diz.botao, vivo, g_txtC);
+    }
+    if (g_diz.sobre == 2) t.caixa(g_diz.fecha, cor(clareia(g_fundo, 38 * d)), 6);
     float x = (g_diz.fecha.left + g_diz.fecha.right) / 2.f, y = (g_diz.fecha.top + g_diz.fecha.bottom) / 2.f;
     t.linha(x - 3.5f, y - 3.5f, x + 3.5f, y + 3.5f, txt, 1.4f); t.linha(x + 3.5f, y - 3.5f, x - 3.5f, y + 3.5f, txt, 1.4f);
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
@@ -1230,6 +1306,7 @@ LRESULT CALLBACK procAviso(HWND h, UINT m, WPARAM w, LPARAM l) {
     auto pinta = [&](int s) { if (s != g_diz.sobre) { g_diz.sobre = s; InvalidateRect(h, nullptr, FALSE); } };
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); pintarAviso(); EndPaint(h, &ps); return 0; }
+    case WM_TIMER: if (w == kEntrar) entrarAviso(); return 0;
     case WM_ERASEBKGND: return 1;
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
     case WM_MOUSEMOVE: {  // lendo: o tempo só volta a contar quando o mouse sai
@@ -1271,7 +1348,7 @@ void olharExportar() {
     // Duas vezes seguidas: no meio da troca de tela as janelas somem por um instante.
     if (!telaDeExportar()) { g_exportando = 0; return; }
     if (++g_exportando != 2) return;
-    abrirAviso(1, kBotaoReligar, (g_pausadas == 1 ? L"1 camada de ajuste está pausada" : std::to_wstring(g_pausadas) + L" camadas de ajuste estão pausadas"), L"O vídeo vai sair sem esses efeitos");
+    abrirAviso(1, kBotaoReligar, (g_pausadas == 1 ? fala::em(L"1 adjustment layer is paused", L"1 camada de ajuste está pausada", L"1 capa de ajuste está en pausa") : std::to_wstring(g_pausadas) + fala::em(L" adjustment layers are paused", L" camadas de ajuste estão pausadas", L" capas de ajuste están en pausa")), fala::em(L"The video will export without those effects", L"O vídeo vai sair sem esses efeitos", L"El vídeo saldrá sin esos efectos"));
 }
 
 // ------------------------------------------------------------------ grade de âncora
@@ -1367,7 +1444,10 @@ LRESULT CALLBACK procAncora(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
-void repintar() { if (g_graf.h) InvalidateRect(g_graf.h, nullptr, FALSE); if (g_bot.h) InvalidateRect(g_bot.h, nullptr, FALSE); }
+void porRodape();
+void olharMarcados();
+void chamarMenuDoKeyframe();
+void repintar() { porRodape(); if (g_graf.h) InvalidateRect(g_graf.h, nullptr, FALSE); if (g_bot.h) InvalidateRect(g_bot.h, nullptr, FALSE); }
 
 // ------------------------------------------------------------------ dados
 
@@ -1378,6 +1458,7 @@ enum FaseNativa { kNada2, kFotografando, kFotografado, kSondando, kDesfazendo };
 struct Nativo {
     int fase = kNada2, tent = 0, tipo = 0;
     bool escolheu = false, salvar = false, incerto = false;
+    bool rodape = false;             // pedido na barra do rodapé, e não no menu
     Curva c{};
     HWND dono = nullptr;
     UINT parada = 0, reta = 0;       // comandos do Premiere
@@ -1447,7 +1528,7 @@ bool receberPai(const std::string& s) {
         if (vale) menuPais(l);
     } else if (c[0] == "X" && c.size() >= 2) {
         c.resize(std::max<size_t>(c.size(), 5));
-        abrirAviso(atoi(c[1].c_str()), atoi(c[2].c_str()), largo(c[3]), largo(c[4]));
+        abrirAviso(atoi(c[1].c_str()), atoi(c[2].c_str()), largo(c[3]), largo(c[4]), c.size() < 6 ? -1 : c[5] == "bom" ? kBom : c[5] == "erro" ? kErro : c[5] == "atencao" ? kAtencao : -1);
     } else if (c[0] == "G" && c.size() >= 2) {
         // A lista já desenhada foi lida sem saber qual é o Motion: pede outro desenho.
         if (g_movimento != c[1]) { g_movimento = c[1]; if (IsWindow(g_lista.pai)) InvalidateRect(g_lista.pai, nullptr, FALSE); }
@@ -1944,8 +2025,8 @@ void menuPropriedades() {
 void menuPais(const std::vector<std::vector<std::string>>& l) {
     HMENU m = CreatePopupMenu();
     const std::string filho = g_lig.filho, pai = g_lig.pai;
-    AppendMenuW(m, MF_STRING | (pai.empty() ? MF_CHECKED : 0), kOpcaoPai, L"Nenhum");
-    AppendMenuW(m, MF_STRING, kOpcaoNull, L"Novo null de controle");
+    AppendMenuW(m, MF_STRING | (pai.empty() ? MF_CHECKED : 0), kOpcaoPai, fala::em(L"None", L"Nenhum", L"Ninguno"));
+    AppendMenuW(m, MF_STRING, kOpcaoNull, fala::em(L"New control null", L"Novo null de controle", L"Nuevo nulo de control"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     for (size_t i = 0; i < l.size(); i++) {
         std::wstring n;
@@ -1963,13 +2044,28 @@ void menuPais(const std::vector<std::vector<std::string>>& l) {
     if (novo != pai) mandar("PS\t" + filho + "\t" + novo);
 }
 
+// Quantas vezes cada curva foi aplicada. A chave é o desenho dela: o lugar na lista muda quando a pessoa salva outra.
+std::map<std::string, int> g_usos;
+std::string chaveDe(const Curva& c) { char b[80]; snprintf(b, sizeof b, "%.3f,%.3f,%.3f,%.3f", c.x1, c.y1, c.x2, c.y2); return b; }
+void lerUsos() {
+    g_usos.clear();
+    for (auto& s : partir(estreito(lerReg(L"Usos")), ';')) if (size_t i = s.find('='); i != std::string::npos && g_usos.size() < 60) g_usos[s.substr(0, i)] = std::clamp(atoi(s.c_str() + i + 1), 0, 1000);
+}
+void usou(const Curva& c) {
+    // Perto do limite tudo cai pela metade: o que se usa hoje pesa mais que o de meses atrás.
+    if (++g_usos[chaveDe(c)] > 100) for (auto& u : g_usos) u.second /= 2;
+    std::erase_if(g_usos, [](auto& u) { return u.second <= 0; });
+    std::string s;
+    for (auto& [k, n] : g_usos) s += (s.empty() ? "" : ";") + k + "=" + std::to_string(n);
+    gravarReg(L"Usos", largo(s));
+}
 void comando(int id) {
     // O clique pode chegar antes do redesenho, com o botão de algo que já não existe.
     if (id >= kNome ? id - kNome >= (int)g_d.ps.size() : id >= kFicha && id < kPreset ? id - kFicha >= (int)g_d.ps.size() : id >= kSalva && id < kMais && id - kSalva >= (int)g_salvas.size()) return;
     if (id >= kFicha && id < kPreset) selecao(id - kFicha, false);
     else if (id >= kNome) g_principal = g_d.ps[id - kNome].id;
-    else if (id >= kPreset && id < kSalva) aplicar(kProntas[id - kPreset].c);
-    else if (id >= kSalva && id < kMais) aplicar(g_salvas[id - kSalva]);
+    else if (id >= kPreset && id < kSalva) { usou(kProntas[id - kPreset].c); aplicar(kProntas[id - kPreset].c); }
+    else if (id >= kSalva && id < kMais) { usou(g_salvas[id - kSalva]); aplicar(g_salvas[id - kSalva]); }
     else switch (id) {
         case kMais: salvarAtual(); break;
         case kPropriedade: menuPropriedades(); break;
@@ -2141,12 +2237,12 @@ struct MenuCurvas {
             i.wID = base + id; i.dwTypeData = (LPWSTR)t.c_str(); i.hbmpItem = b;
             InsertMenuItemW(q, GetMenuItemCount(q), TRUE, &i);
         };
-        for (int i = 0; i < (int)std::size(kProntas); i++) poe(m, kPreset + i, kProntas[i].nome, kProntas[i].c);
+        for (int i = 0; i < (int)std::size(kProntas); i++) poe(m, kPreset + i, kProntas[i].nome(), kProntas[i].c);
         if (n) AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         for (int i = 0; i < n; i++) { std::wstring t; for (wchar_t c : nomeDe(i)) { t += c; if (c == L'&') t += c; } poe(m, kSalva + i, t, g_salvas[i]); poe(tira, kTira + i, t, g_salvas[i]); }
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING | (podeSalvar && n < 40 ? 0 : MF_GRAYED), base + kMais, L"Adicionar preset…");
-        AppendMenuW(m, MF_POPUP | (n ? 0 : MF_GRAYED), (UINT_PTR)tira, L"Excluir preset");
+        AppendMenuW(m, MF_STRING | (podeSalvar && n < 40 ? 0 : MF_GRAYED), base + kMais, fala::em(L"Add preset…", L"Adicionar preset…", L"Añadir preajuste…"));
+        AppendMenuW(m, MF_POPUP | (n ? 0 : MF_GRAYED), (UINT_PTR)tira, fala::em(L"Delete preset", L"Excluir preset", L"Eliminar preajuste"));
     }
     ~MenuCurvas() { for (HBITMAP b : bs) DeleteObject(b); }  // os menus vão embora com o de cima
 };
@@ -2161,16 +2257,16 @@ void tirarSalva(int i) {
 void menu(HWND h) {
     HMENU m = CreatePopupMenu();
     MenuCurvas curvas(0, h, true);
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)curvas.m, L"Presets de curva");
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)curvas.m, fala::em(L"Curve presets", L"Presets de curva", L"Preajustes de curva"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     bool sel = selecionados() > 0;
     auto poe = [&](int id, const wchar_t* t, bool pode = true) { AppendMenuW(m, MF_STRING | (pode ? 0 : MF_GRAYED), id, t); };
-    poe(kSuave, L"Suavizar\tF9"); poe(kEntrada, L"Suavizar a chegada"); poe(kSaida, L"Suavizar a saída"); poe(kFerReta, L"Reta"); poe(kFerParada, L"Parada");
+    poe(kSuave, fala::em(L"Easy ease\tF9", L"Suavizar\tF9", L"Suavizar\tF9")); poe(kEntrada, fala::em(L"Ease in", L"Suavizar a chegada", L"Suavizar la llegada")); poe(kSaida, fala::em(L"Ease out", L"Suavizar a saída", L"Suavizar la salida")); poe(kFerReta, fala::em(L"Linear", L"Reta", L"Recta")); poe(kFerParada, fala::em(L"Hold", L"Parada", L"Mantener"));
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    poe(kCopiar, L"Copiar\tCtrl+C", sel); poe(kColar, L"Colar na agulha\tCtrl+V", !g_copia.empty()); poe(kEspelhar, L"Inverter no tempo", selecionados() > 1); poe(kApagar, L"Apagar\tDelete", sel);
+    poe(kCopiar, fala::em(L"Copy\tCtrl+C", L"Copiar\tCtrl+C", L"Copiar\tCtrl+C"), sel); poe(kColar, fala::em(L"Paste at playhead\tCtrl+V", L"Colar na agulha\tCtrl+V", L"Pegar en el cabezal\tCtrl+V"), !g_copia.empty()); poe(kEspelhar, fala::em(L"Reverse in time", L"Inverter no tempo", L"Invertir en el tiempo"), selecionados() > 1); poe(kApagar, fala::em(L"Delete\tDelete", L"Apagar\tDelete", L"Eliminar\tSupr"), sel);
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    poe(kTudo, L"Selecionar tudo\tCtrl+A"); poe(kEnquadrar, L"Enquadrar\tF");
-    AppendMenuW(m, MF_STRING | (g_caixa ? MF_CHECKED : 0), kTransformar, L"Caixa de transformar");
+    poe(kTudo, fala::em(L"Select all\tCtrl+A", L"Selecionar tudo\tCtrl+A", L"Seleccionar todo\tCtrl+A")); poe(kEnquadrar, fala::em(L"Fit\tF", L"Enquadrar\tF", L"Encuadrar\tF"));
+    AppendMenuW(m, MF_STRING | (g_caixa ? MF_CHECKED : 0), kTransformar, fala::em(L"Transform box", L"Caixa de transformar", L"Caja de transformación"));
     POINT p;
     GetCursorPos(&p);
     int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, p.x, p.y, 0, h, nullptr);
@@ -2256,11 +2352,11 @@ LRESULT CALLBACK procNome(HWND h, UINT m, WPARAM w, LPARAM l) {
         SetBkMode(d, TRANSPARENT);
         SetTextColor(d, g_nome.ct);
         RECT t = {MulDiv(14, esc, 96), MulDiv(8, esc, 96), c.right, MulDiv(30, esc, 96)};
-        DrawTextW(d, L"Nome do preset", -1, &t, DT_SINGLELINE | DT_VCENTER);
+        DrawTextW(d, fala::em(L"Preset name", L"Nome do preset", L"Nombre del preajuste"), -1, &t, DT_SINGLELINE | DT_VCENTER);
         for (int i = 1; i <= 2; i++) {
             RECT b = i == 1 ? g_nome.ok : g_nome.nao;
             enche(b, clareia(g_fundo, (i == 1 ? 46 : 22) * s + (g_nome.sobre == i ? 14 * s : 0)));
-            DrawTextW(d, i == 1 ? L"Salvar" : L"Cancelar", -1, &b, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
+            DrawTextW(d, i == 1 ? fala::em(L"Save", L"Salvar", L"Guardar") : fala::em(L"Cancel", L"Cancelar", L"Cancelar"), -1, &b, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
         }
         SelectObject(d, velha);  // presa no DC, ela não seria apagada
         EndPaint(h, &ps);
@@ -2303,9 +2399,9 @@ void abrirNome() {
     g_nome.f = CreateFontW(-e(12), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
     g_nome.ok = {l - e(14) - e(76), a - e(36), l - e(14), a - e(12)};
     g_nome.nao = {g_nome.ok.left - e(8) - e(76), g_nome.ok.top, g_nome.ok.left - e(8), g_nome.ok.bottom};
-    g_nome.h = CreateWindowExW(WS_EX_TOOLWINDOW, classeDe(L"ThCurvasNome").c_str(), L"Nome do preset", WS_POPUP | WS_CLIPCHILDREN, x, y, l, a, dono, nullptr, eu(), nullptr);
+    g_nome.h = CreateWindowExW(WS_EX_TOOLWINDOW, classeDe(L"ThCurvasNome").c_str(), fala::em(L"Preset name", L"Nome do preset", L"Nombre del preajuste"), WS_POPUP | WS_CLIPCHILDREN, x, y, l, a, dono, nullptr, eu(), nullptr);
     if (!g_nome.h) { DeleteObject(g_nome.f); DeleteObject(g_nome.fundo); g_nome = {}; return; }
-    std::wstring sugestao = L"Minha " + std::to_wstring(g_salvas.size() + 1);
+    std::wstring sugestao = fala::em(L"My curve ", L"Minha ", L"Mi curva ") + std::to_wstring(g_salvas.size() + 1);
     g_nome.edit = CreateWindowExW(0, L"EDIT", sugestao.c_str(), WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL, e(21), e(39), l - e(42), e(17), g_nome.h, nullptr, eu(), nullptr);
     SendMessageW(g_nome.edit, WM_SETFONT, (WPARAM)g_nome.f, FALSE);
     SendMessageW(g_nome.edit, EM_LIMITTEXT, 40, 0);
@@ -2325,6 +2421,10 @@ bool teclaNoNome(const MSG& m) {
 }
 
 // O submenu Window > Timelines: ele, o menu onde está e a posição deste na barra.
+// O nome é o que o Premiere usa em cada idioma dele ($$$/Premiere/Libraries/UIF/Timelines nos dicionários, igual do 2020 ao 2027).
+// Só com o nome em inglês, em qualquer outro idioma a timeline nunca recebia o foco.
+constexpr const wchar_t* kTimelines[] = {L"Timelines", L"Linhas de tempo", L"L\u00edneas de tiempo", L"S\u00e9quences", L"Schnittfenster", L"Timeline",
+                                         L"\u30bf\u30a4\u30e0\u30e9\u30a4\u30f3(T)", L"\ud0c0\uc784\ub77c\uc778(T)", L"\u0422\u0430\u0439\u043c\u043b\u0430\u0439\u043d\u044b", L"\u65f6\u95f4\u8f74(T)"};
 struct Timelines { HWND h = nullptr; HMENU lista = nullptr, dono = nullptr; int onde = -1; };
 bool acharTimelines(HMENU m, Timelines& a, int fundo = 0) {
     for (int i = 0; m && fundo < 4 && i < GetMenuItemCount(m); i++) {
@@ -2334,7 +2434,7 @@ bool acharTimelines(HMENU m, Timelines& a, int fundo = 0) {
         std::wstring s;
         GetMenuStringW(m, i, t, 128, MF_BYPOSITION);
         for (wchar_t* p = t; *p && *p != L'\t'; p++) if (*p != L'&') s += *p;
-        if (s == L"Timelines") a.lista = u, a.dono = m;
+        if (fundo && std::find(std::begin(kTimelines), std::end(kTimelines), s) != std::end(kTimelines)) a.lista = u, a.dono = m;
         else if (!acharTimelines(u, a, fundo + 1)) continue;
         if (!fundo) a.onde = i;
         return true;
@@ -2627,7 +2727,6 @@ void apertar(HWND h, POINT pt, WPARAM w) {
     g_erro.clear();
     Acerto a = oQueTem(pt);
     bool soma = w & (MK_SHIFT | MK_CONTROL);
-    if (PtInRect(&g_rTrilho, pt)) { g_arr = {}; g_arr.g = kRolagem; g_arr.em = pt; g_arr.t0 = g_rola; SetCapture(h); return; }
     if (a.t == kBotao && a.a == kAlcaPai) { if (g_lig.ok) abrirLaco(pt); return; }
     if (a.t == kBotao) { comando(a.a); return; }
     if (g_d.ps.empty()) return;
@@ -2667,14 +2766,13 @@ void arrastar(POINT pt) {
     if (g_arr.g == kPuxaPai) return;  // esse anda pelo relógio dele
     g_arr.ate = pt;
     if (!g_arr.mexeu && g_arr.g != kAgulha && std::abs(pt.x - g_arr.em.x) + std::abs(pt.y - g_arr.em.y) <= 2) return;
-    if (!g_arr.mexeu && g_arr.g != kLaco && g_arr.g != kPasseio && g_arr.g != kRolagem) SetTimer(g_ctl, kRelogioVivo, g_arr.g == kAgulha ? 50 : 40, nullptr);
+    if (!g_arr.mexeu && g_arr.g != kLaco && g_arr.g != kPasseio) SetTimer(g_ctl, kRelogioVivo, g_arr.g == kAgulha ? 50 : 40, nullptr);
     g_arr.mexeu = true;
     switch (g_arr.g) {
     case kAgulha: g_d.agulha = std::max(0., noQuadro(tx(pt.x))); break;
     case kPuxaAlca: moverAlca(pt, GetKeyState(VK_MENU) < 0); break;
     case kMoveKf: moverChaves(pt); break;
     case kEscala: escalar(pt); break;
-    case kRolagem: g_rola = std::clamp((int)(g_arr.t0 + (pt.x - g_arr.em.x) * (double)(g_rArea.right + g_rolaMax) / std::max(1L, g_rTrilho.right - g_rTrilho.left)), 0, g_rolaMax); break;
     case kPasseio: {
         double dt = tx(g_arr.em.x) - tx(pt.x), dn = ny(g_arr.em.y) - ny(pt.y);
         g_t0 += dt; g_t1 += dt; g_n0 += dn; g_n1 += dn;
@@ -2718,7 +2816,7 @@ LRESULT CALLBACK procGrafico(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     case WM_MOUSEWHEEL:
         ScreenToClient(h, &pt);
-        if (pt.y >= g_rFaixa.top) { if (g_arr.g == kParado) { g_rola = std::clamp(g_rola - GET_WHEEL_DELTA_WPARAM(w) * kBotaoCurva / 120, 0, g_rolaMax); g_sobre = {}; repintar(); } }
+        if (pt.y >= g_rFaixa.top) { if (g_arr.g == kParado) { static int resto = 0; resto += GET_WHEEL_DELTA_WPARAM(w); g_rola = std::clamp(g_rola - resto / 120, 0, g_rolaMax); resto %= 120; g_sobre = {}; repintar(); } }
         else rodar(pt, GET_WHEEL_DELTA_WPARAM(w), w);
         return 0;
     case WM_RBUTTONUP: {
@@ -2836,6 +2934,7 @@ void posicionar() {
     if (g_aberto && g_vale) SetTimer(g_ctl, kRelogioAgulha, 33, nullptr); else KillTimer(g_ctl, kRelogioAgulha);
     SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, g_baixinho && !g_cima ? 20 : lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     porFaixa();
+    olharMarcados();
     repintar();
     if (g_aberto) pedir();
 }
@@ -2855,8 +2954,8 @@ bool lugarDe(void* sub, const RECT& cli, RECT& r) {
         for (int i = 0; i < 4; i++) f[i] = (float)x[i];
     } else {
         void** q = (void**)((char*)sub + 0x40);
-        if (!legivel(q, 8) || !legivel((char*)*q + 0x524, 16)) return false;
-        memcpy(f, (char*)*q + 0x524, 16);
+        if (!legivel(q, 8) || !legivel((char*)*q + lugar::kAntes, 16)) return false;
+        memcpy(f, (char*)*q + lugar::kAntes, 16);
     }
     for (float v : f) if (!std::isfinite(v) || v < 0 || v > 20000 || std::fabs(v - std::round(v)) > .51f) return false;
     if (f[2] < 60 || f[3] < 60 || f[0] + f[2] > cli.right + 2 || f[1] + f[3] > cli.bottom + 2) return false;
@@ -2915,6 +3014,8 @@ void ajustes() {
     g_inteiro = Wh_GetIntSetting(L"inteiro") != 0;
     g_travar = Wh_GetIntSetting(L"travar") != 0;
     g_retas = Wh_GetIntSetting(L"retas") != 0;
+    g_quantas = std::clamp(Wh_GetIntSetting(L"quantas"), 1, 20);
+    g_comRodape = Wh_GetIntSetting(L"rodape") != 0;
     g_comAncora = Wh_GetIntSetting(L"ancora") != 0;
     s = Wh_GetStringSetting(L"botao");
     g_cima = s && !wcscmp(s, L"cima");
@@ -3024,7 +3125,8 @@ bool nativo(const Dados& d, double hist) {
         g_nat.hist = hist;
         g_nat.fase = kFotografado;
         // Escolheu antes de a foto chegar.
-        if (g_nat.escolheu) { UINT id = comecarSonda(); PostMessageW(g_nat.dono, WM_COMMAND, id, 0); }
+        if (g_nat.rodape) chamarMenuDoKeyframe();
+        else if (g_nat.escolheu) { UINT id = comecarSonda(); PostMessageW(g_nat.dono, WM_COMMAND, id, 0); }
         return false;
     }
     if (g_nat.fase == kSondando) {
@@ -3068,6 +3170,8 @@ void aplicarNativo() {
     SetTimer(g_ctl, kRelogioLer, 400, nullptr);
 }
 
+#include "rodape.h"
+
 // Enquanto o menu está aberto, o Premiere não fica sabendo dos submenus que não são dele.
 WNDPROC g_donoProc = nullptr;
 HMENU g_meus[2];
@@ -3085,6 +3189,13 @@ template <class F> BOOL mostrar(HMENU menu, UINT flags, HWND dono, F original) {
     info.cbSize = sizeof info;
     info.fMask = MIM_STYLE;
     bool devolve = flags & TPM_RETURNCMD;
+    // Pedido na barra do rodapé: responde sem o menu aparecer.
+    if (!g_fim && ctl && g_nat.rodape && g_nat.fase == kFotografado && GetWindowThreadProcessId(ctl, nullptr) == GetCurrentThreadId()) {
+        UINT r = responderMenu(menu, dono);
+        if (!devolve) { if (r) PostMessageW(dono, WM_COMMAND, r, 0); return TRUE; }
+        SetLastError(0);
+        return (BOOL)r;
+    }
     if (g_fim || !ctl || !g_ligado || !g_vale || g_donoProc || nativoAndando() || GetWindowThreadProcessId(ctl, nullptr) != GetCurrentThreadId() || GetWindowThreadProcessId(dono, nullptr) != GetCurrentThreadId() ||
         !GetCursorPos(&p) || WindowFromPoint(p) != g_pai || !deKeyframe(menu, parada, reta) || !GetMenuInfo(menu, &info) || (!devolve && ((info.dwStyle & MNS_NOTIFYBYPOS) || (flags & TPM_NONOTIFY)))) return original(flags);
     g_nat = {};
@@ -3097,7 +3208,7 @@ template <class F> BOOL mostrar(HMENU menu, UINT flags, HWND dono, F original) {
     {
         MenuCurvas curvas(kBase, dono, true);
         AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(menu, MF_POPUP, (UINT_PTR)curvas.m, L"Presets de curva");
+        AppendMenuW(menu, MF_POPUP, (UINT_PTR)curvas.m, fala::em(L"Curve presets", L"Presets de curva", L"Preajustes de curva"));
         g_meus[0] = curvas.m; g_meus[1] = curvas.tira;
         g_donoProc = (WNDPROC)SetWindowLongPtrW(dono, GWLP_WNDPROC, (LONG_PTR)procDono);
         SetLastError(0);
@@ -3117,6 +3228,7 @@ template <class F> BOOL mostrar(HMENU menu, UINT flags, HWND dono, F original) {
             g_nat.t0 = GetTickCount64();
             g_nat.salvar = meu == kMais;
             if (meu < kSalva) g_nat.c = kProntas[meu - kPreset].c; else if (meu < kMais) g_nat.c = g_salvas[meu - kSalva];
+            if (meu < kMais) usou(g_nat.c);
             // Com a foto pronta, a resposta do menu já é o comando do próprio Premiere.
             if (g_nat.fase == kFotografado) id = comecarSonda();
         }
@@ -3142,11 +3254,12 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         Lugar* n = (Lugar*)l;
         if (IsWindow(n->pai)) {
             bool mudouPai = n->pai != g_pai, mudou = mudouPai || !EqualRect(&n->r, &g_area) || !g_graf.h;
-            if (mudouPai) { if (g_graf.h) DestroyWindow(g_graf.h); if (g_bot.h) DestroyWindow(g_bot.h); }
+            if (mudouPai) { if (g_graf.h) DestroyWindow(g_graf.h); if (g_bot.h) DestroyWindow(g_bot.h); if (g_rod.h) DestroyWindow(g_rod.h); }
             g_pai = n->pai;
             g_area = n->r;
             g_este = n->este;
-            g_esteVt = *(void**)n->este;
+            // Lida no desenho: até o aviso chegar, o Premiere pode já ter apagado o objeto.
+            g_esteVt = n->vt;
             mudou |= !g_vale;
             g_vale = true;
             if (mudou) { lerFundo(); posicionar(); }
@@ -3168,6 +3281,7 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         bool era = g_inteiro, eraCima = g_cima;
         ajustes();
         porFaixa();
+        olharMarcados();
         if ((era != g_inteiro || eraCima != g_cima) && g_pai) { posicionar(); RedrawWindow(g_pai, nullptr, nullptr, RDW_INVALIDATE); }
         repintar();
         return 0;
@@ -3177,7 +3291,7 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if (w == kRelogioFaixa) { KillTimer(h, w); if (g_faixa.h) InvalidateRect(g_faixa.h, nullptr, FALSE); }
         else if (w == kRelogioAviso) fecharAviso();
         else if (w == kRelogioExporta) olharExportar();
-        else if (w == kRelogioNativo) { KillTimer(h, w); if (nativoAndando()) mandar("N"); }
+        else if (w == kRelogioNativo) { KillTimer(h, w); if (g_nat.rodape && g_nat.fase == kFotografando) falhouNativo("O Premiere não respondeu. Tente de novo"); else if (nativoAndando()) { if (g_nat.rodape && g_nat.fase == kFotografado) falhouNativo("Não deu certo. Use o botão direito no keyframe"); else mandar("N"); } }
         else if (w == kRelogioLer) {
             // Os cliques do laço trocam a seleção a toda hora: o gráfico espera ele acabar.
             if (g_arr.g == kPuxaPai) return 0;
@@ -3190,16 +3304,20 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
             else if (vale && !EqualRect(&a, &g_area)) { g_area = a; posicionar(); }
             // A lista também: outra aba por cima dela não avisa.
             if (g_lista.pai && !(GetClientRect(g_lista.pai, &cli) && legivel(g_lista.este, 8) && *(void**)g_lista.este == g_lista.vt && lugarDe(g_lista.este, cli, a))) { g_lista = {}; porFaixa(); }
+            olharMarcados();
+            porRodape();
             pedir();
         }
         else if (w == kRelogioAgulha) {
             // Uma pergunta custa 0,1 ms ao Premiere. Parada, três vezes mais espaçada.
+            // Com a pessoa em outro programa, nem o registro é lido: isto roda 30 vezes por segundo.
+            DWORD dono = 0;
+            GetWindowThreadProcessId(GetForegroundWindow(), &dono);
+            if (dono != GetCurrentProcessId()) return 0;
             ULONGLONG t = GetTickCount64();
             static ULONGLONG tema = 0;
             if (t - tema > 2000) { tema = t; COLORREF era = g_destaque; ajustes(); if (era != g_destaque) repintar(); }
-            DWORD dono = 0;
-            GetWindowThreadProcessId(GetForegroundWindow(), &dono);
-            if (!g_ligado || g_arr.g == kAgulha || g_arr.g == kPuxaPai || g_d.ps.empty() || dono != GetCurrentProcessId()) return 0;
+            if (!g_ligado || g_arr.g == kAgulha || g_arr.g == kPuxaPai || g_d.ps.empty()) return 0;
             if (g_perguntando && t - g_perguntou < 1000) return 0;
             if (t - g_moveu > 500 && t - g_perguntou < 95) return 0;
             g_perguntando = true;
@@ -3227,11 +3345,12 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (g_graf.h) DestroyWindow(g_graf.h);
         if (g_bot.h) DestroyWindow(g_bot.h);
         if (g_faixa.h) DestroyWindow(g_faixa.h);
+        if (g_rod.h) DestroyWindow(g_rod.h);
         if (g_anc.h) DestroyWindow(g_anc.h);
         if (IsWindow(g_pai)) RedrawWindow(g_pai, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
         g_ctl = nullptr;
         DestroyWindow(h);
-        for (auto* n : {L"ThCurvas", L"ThCurvasBotao", L"ThCurvasNome", L"ThCurvasPreso", L"ThCurvasAviso", L"ThCurvasAncora"}) UnregisterClassW(classeDe(n).c_str(), eu());
+        for (auto* n : {L"ThCurvas", L"ThCurvasBotao", L"ThCurvasNome", L"ThCurvasPreso", L"ThCurvasAviso", L"ThCurvasAncora", L"ThCurvasRodape"}) UnregisterClassW(classeDe(n).c_str(), eu());
         solta(g_txt); solta(g_txtC); solta(g_txtD); solta(g_dw); solta(g_d2d);
         return 0;
     }
@@ -3258,11 +3377,14 @@ void comecar() {
     c.lpfnWndProc = procAviso; c.lpszClassName = av.c_str(); RegisterClassW(&c);
     std::wstring an = classeDe(L"ThCurvasAncora");
     c.lpfnWndProc = procAncora; c.lpszClassName = an.c_str(); RegisterClassW(&c);
+    std::wstring ro = classeDe(L"ThCurvasRodape");
+    c.lpfnWndProc = procRodape; c.lpszClassName = ro.c_str(); RegisterClassW(&c);
     g_aberto = lerReg(L"Grafico") != L"0";
     g_caixa = lerReg(L"Caixa") != L"0";
     g_velocidade = lerReg(L"Velocidade") == L"1";
     g_prontas = lerReg(L"Prontas") != L"0";
     g_salvas = lerSalvas();
+    lerUsos();
     ajustes();
     HWND h = CreateWindowExW(0, d.c_str(), L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, c.hInstance, nullptr);
     if (!h) return;
@@ -3282,7 +3404,7 @@ size_t Area_Hook(void* este, void* dc, void* c, void* d) {
     RECT cli, a;
     if (h && !g_fim && GetClientRect(h, &cli) && lugarDe(este, cli, a)) {
         comecar();
-        if (HWND ctl = g_ctl) { auto* n = new Lugar{h, a, este}; if (!PostMessageW(ctl, kDesenhou, 0, (LPARAM)n)) delete n; }
+        if (HWND ctl = g_ctl) { auto* n = new Lugar{h, a, este, *(void**)este}; if (!PostMessageW(ctl, kDesenhou, 0, (LPARAM)n)) delete n; }
     }
     return r;
 }

@@ -57,7 +57,16 @@ O tipo `paleta` é do Tema. Erro no `mod.json` para a montagem e diz qual é.
 - Se o Premiere cair dentro da sua DLL, na abertura seguinte o mod espera um "Religar". O painel lista as quedas e o que estava ligado.
 - Procure o que vai interceptar e, se não achar, devolva `FALSE`. Nunca escreva num endereço fixo sem conferir.
 - O mod pode ser ligado e desligado com o Premiere aberto. Desfaça tudo em `Wh_ModUninit`.
-- Texto na tela: o Premiere tem vários idiomas. Não procure menus só pelo nome em inglês.
+- Texto na tela: o Premiere tem vários idiomas. Não procure menus só pelo nome em inglês. Para escrever, use `fala::em(L"English", L"Português", L"Español")`, de `nativo/compat/fala.h`: ele segue o idioma do Premiere e busca os outros idiomas no `idiomas.json`.
+
+## idiomas.json
+
+Os textos do mod, por idioma: `{ "en": { "texto em português": "text in English" }, "es": { ... } }`. O português é a fonte, e `{}` marca o trecho que muda
+(um nome, um número). Idiomas: en, es, fr, de, it, ja, ko, ru, zh. O que faltar aparece em inglês; sem inglês, em português.
+
+- Nome, resumo e opções do `mod.json` aparecem no painel e no app, no idioma que a pessoa escolheu ao abrir o app.
+- Os textos do agente (`A.t('...')`) e da DLL aparecem dentro do Premiere, no idioma do Premiere.
+- Nos mods do projeto os nove idiomas são obrigatórios, e `node catalogo.mjs` diz o que falta. Em mod da comunidade, mande os que souber.
 
 ## agente.js
 
@@ -71,7 +80,8 @@ Agente.mod('premiere-meu-mod', (A) => {
 ```
 
 A DLL pede deixando um arquivo `<pedido>-<pid>-<número>` em `%LOCALAPPDATA%\ThresholdMods\pedidos`; o conteúdo chega
-em `texto`. Dois mods não podem usar o mesmo nome de pedido. Em `A`:
+em `texto`, e há quantos milissegundos foi feito, no segundo argumento. Um pedido tem 1 minuto: depois disso a fila segue sem ele. Dois mods não
+podem usar o mesmo nome de pedido. Em `A`:
 
 | | |
 |---|---|
@@ -79,6 +89,10 @@ em `texto`. Dois mods não podem usar o mesmo nome de pedido. Em `A`:
 | `opcoes()` | As opções do mod, já com os padrões |
 | `escrever(nome, texto)` | Resposta para a DLL, em `%LOCALAPPDATA%\ThresholdMods` |
 | `pid()`, `espera(ms)` | Número do Premiere; esperar |
+| `relogio(ms, f, folga)` | Chama `f(e)` a cada `ms`, só com o mod ligado, o Premiere na tela e a chamada anterior terminada. `e` traz `seq`, `hist` (o ponto do histórico), `agulha`, `hora` e `doc`: uma pergunta só ao Premiere serve a todos os mods. Com `folga`, `f` só é chamado quando a sequência, o histórico ou o projeto muda, ou quando a folga vence com o vídeo parado. Devolve uma função que pede a próxima chamada mesmo sem mudança. Use no lugar de `setInterval`, que continua depois que o mod é desligado: tudo o que se pergunta ao Premiere ocupa a tela dele |
 | `host`, `parenting`, `ferramentas` | As funções de `jsx/host.jsx`, do Parent, e o null e a pausa das camadas de ajuste. São da base e podem mudar |
+
+No `.jsx`, não encadeie `a ? b : c ? d : e`: o Premiere lê errado, e o teste no Node não percebe. E não use `app.bind`: cada aviso
+aceita um dono só, e ligar o seu cala o de outra extensão.
 
 O `.jsx` é ES3 e só ASCII, e todas as extensões dividem o mesmo `$`: use um nome de objeto só seu.

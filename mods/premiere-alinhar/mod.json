@@ -1,0 +1,16 @@
+{
+  "nome": "Alinhar e distribuir",
+  "resumo": "No botão direito do clipe: encoste nas bordas, centralize e deixe o mesmo espaço entre textos e imagens, como no After",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "alinhar",
+  "grupo": "edicao",
+  "ordem": 56,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["user32"],
+  "agente": ["contas.js", "agente.js"],
+  "opcoes": [
+    { "tipo": "escolha", "chave": "alvo", "nome": "Alinhar com", "padrao": "auto", "valores": [["auto", "Um clipe: a tela. Vários: entre eles"], ["tela", "Sempre a tela"]], "painel": true, "dica": "Entre eles, a borda é a do clipe que está mais para aquele lado. Centralizar na tela usa sempre a tela" },
+    { "tipo": "faixa", "chave": "margem", "nome": "Margem da tela", "padrao": "0", "min": 0, "max": 20, "un": "%", "painel": true, "dica": "Quanto sobra entre a imagem e a borda da tela. Entre clipes não muda nada" }
+  ]
+}

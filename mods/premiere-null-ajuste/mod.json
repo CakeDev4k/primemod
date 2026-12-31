@@ -3,11 +3,11 @@
   "resumo": "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste",
   "autor": "Threshold Editor",
   "versao": "0.1.0",
-  "icone": "ferramentas",
+  "icone": "nulo",
   "grupo": "edicao",
   "ordem": 65,
-  "premiere": { "de": "24.0" },
-  "bibliotecas": ["user32"],
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["user32", "version"],
   "agente": ["agente.js"],
   "opcoes": []
 }

@@ -1,7 +1,7 @@
 // Seletor de cor próprio: o do navegador abre a janela antiga do Windows.
 'use strict';
 (function (raiz) {
-  const { el } = raiz.Base;
+  const { el, t: tr } = raiz.Base;
   function hsv(hex) {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), x = Math.max(r, g, b), d = x - Math.min(r, g, b);
     let h = 0;
@@ -32,7 +32,7 @@
     let [h, s, v] = hsv(raiz.Mods.normalizarCor(valor) || '#808080');
     const cx = el('div', 'cor'), sv = el('canvas', 'cor-sv'), mt = el('canvas', 'cor-h'), a = el('i', 'cor-a'), b = el('i', 'cor-b'), t = el('input', 'cor-t');
     sv.width = 44; sv.height = 30; mt.width = 180; mt.height = 1;
-    t.spellcheck = false; t.maxLength = 9; t.setAttribute('aria-label', 'Código da cor');
+    t.spellcheck = false; t.maxLength = 9; t.setAttribute('aria-label', tr('Código da cor'));
     const q = el('div', 'cor-q'), f = el('div', 'cor-f');
     q.append(sv, a); f.append(mt, b); cx.append(q, f, t);
     const cm = mt.getContext('2d'), cs = sv.getContext('2d');

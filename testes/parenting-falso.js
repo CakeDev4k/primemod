@@ -75,10 +75,10 @@
     const f32 = (v) => (Array.isArray(v) ? v.map(Math.fround) : typeof v === 'number' ? Math.fround(v) : v), cru = (v) => (v && v.x !== undefined ? [v.x, v.y] : v);
     const param = (u, i) => {
       const p = () => { const c = porU(u); if (!c) throw new Error('Invalid parameter.'); return c.p[i]; };
-      return { isTimeVarying: () => !!p().k, getKeyframeListAsTickTimes: () => (p().k || []).map((k) => T(k[0])), createKeyframe: (v) => ({ v: cru(v) }),
+      return { isTimeVarying: () => !!p().k, getKeyframeListAsTickTimes: () => { const l = (p().k || []).map((k) => T(k[0])); return S.baralha ? l.reverse() : l; }, createKeyframe: (v) => ({ v: cru(v) }),
         createSetTimeVaryingAction: (b) => () => { p().k = b ? p().k || [] : null; }, createSetValueAction: (k) => () => { if (S.falha !== 'valor') p().v = f32(k.v); },
         createAddKeyframeAction: (k) => { const q = [k.position.ticks, f32(k.v)]; return Object.assign(() => { if (S.falha === 'keyframe') return; p().k.push([...q]); p().k.sort((a, b) => a[0] - b[0]); }, { q }); },
-        createRemoveKeyframeAction: (t) => () => { p().k = p().k.filter((k) => k[0] !== t.ticks); }, createRemoveKeyframeRangeAction: (a, b) => () => { p().k = p().k.filter((k) => Number(k[0]) < Number(a.ticks) || Number(k[0]) > Number(b.ticks)); } };
+        createRemoveKeyframeAction: (t) => () => { p().k = p().k.filter((k) => k[0] !== t.ticks); }, createRemoveKeyframeRangeAction: (a, b) => { if (Number(a.ticks) >= Number(b.ticks)) throw new Error('start time should be less than stoptime'); return () => { p().k = p().k.filter((k) => Number(k[0]) < Number(a.ticks) || Number(k[0]) > Number(b.ticks)); }; } };
     };
     const item = (id) => ({ getStartTime: async () => T(clip(id).ini), getInPoint: async () => T(clip(id).inp), getComponentChain: async () => ({ getComponentCount: () => clip(id).co.length, getComponentAtIndex: (i) => { const u = clip(id).co[i].u; return { u, getMatchName: async () => porU(u).m, getParam: (n) => param(u, n) }; },
       createAppendComponentAction: (x) => () => { clip(id).co.push(comp(x.solto)); }, createRemoveComponentAction: (x) => () => { clip(id).co = clip(id).co.filter((q) => q.u !== x.u); } }) });

@@ -1,0 +1,38 @@
+{
+  "en": {
+    "Tocar sem parar": "Keep Playing",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "Clicking the timeline does not stop playback: the playhead jumps there and keeps playing"
+  },
+  "es": {
+    "Tocar sem parar": "Reproducir sin parar",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "Hacer clic en la línea de tiempo no detiene el vídeo: el cabezal salta al punto y sigue reproduciendo"
+  },
+  "fr": {
+    "Tocar sem parar": "Lecture continue",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "Cliquer sur le montage n'arrête pas la lecture : la tête y saute et continue"
+  },
+  "de": {
+    "Tocar sem parar": "Weiterspielen",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "Ein Klick in die Timeline stoppt die Wiedergabe nicht: Der Abspielkopf springt hin und spielt weiter"
+  },
+  "it": {
+    "Tocar sem parar": "Riproduzione continua",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "Cliccare la timeline non ferma la riproduzione: la testina salta lì e continua"
+  },
+  "ja": {
+    "Tocar sem parar": "再生し続ける",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "タイムラインをクリックしても再生は止まらず、そこへ移って再生を続けます"
+  },
+  "ko": {
+    "Tocar sem parar": "계속 재생",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "타임라인을 클릭해도 재생이 멈추지 않고, 재생 헤드가 그 지점으로 이동해 계속 재생합니다"
+  },
+  "ru": {
+    "Tocar sem parar": "Играть без остановки",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "Клик по шкале не останавливает видео: указатель переходит туда и видео играет дальше"
+  },
+  "zh": {
+    "Tocar sem parar": "持续播放",
+    "Clicar na timeline não para o vídeo: a agulha pula para o ponto e segue tocando": "点击时间轴不停止播放：播放指示器跳到该处并继续播放"
+  }
+}

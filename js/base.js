@@ -1,19 +1,20 @@
 // Peças de tela que os três painéis dividem.
 'use strict';
 (function (raiz) {
-  const cep = window.__adobe_cep__;
+  const cep = window.__adobe_cep__, t = (s) => (raiz.Idioma ? raiz.Idioma.t(s) : s);
+  // O texto entra em português e sai no idioma do painel.
   function el(tag, classe, texto) {
     const e = document.createElement(tag);
     if (tag === 'button') e.type = 'button';
     if (classe) e.className = classe;
-    if (texto !== undefined && texto !== '') e.textContent = texto;
+    if (texto !== undefined && texto !== '') e.textContent = t(texto);
     return e;
   }
   // cena: uma animação de Explica.CENAS, tocada só enquanto o balão está aberto.
   function dica(texto, cena) {
     let toca = null;
     const b = el('button', 'dica', '?');
-    b.setAttribute('aria-label', texto);
+    b.setAttribute('aria-label', t(texto));
     const mostrar = () => {
       const d = document.getElementById('balao') || document.body.appendChild(Object.assign(el('div'), { id: 'balao' }));
       if (d.dono === b && !d.hidden) return;  // passar o mouse e clicar não recomeçam a animação
@@ -30,11 +31,12 @@
     b.onmouseleave = b.onblur = sumir;
     return b;
   }
-  function recado(t, tipo) {
+  function recado(texto, tipo) {
+    const x = t(texto);
     const r = document.getElementById('recado');
-    r.textContent = t || ''; r.className = tipo || ''; r.hidden = !t;
+    r.textContent = x || ''; r.className = tipo || ''; r.hidden = !x;
     clearTimeout(recado.t);
-    if (t && tipo === 'bom') recado.t = setTimeout(() => { r.hidden = true; }, 3500);
+    if (x && tipo === 'bom') recado.t = setTimeout(() => { r.hidden = true; }, 3500);
   }
   // Chama uma função do host.jsx; a resposta é sempre { ok, ... } ou { ok: false, erro }.
   function host(nome, dados) {
@@ -45,5 +47,5 @@
       if (v.ok) ok(v); else ruim(new Error(v.erro || 'O Premiere recusou'));
     }));
   }
-  raiz.Base = { el, dica, recado, host, cep, $: (s) => document.querySelector(s) };
+  raiz.Base = { t, el, dica, recado, host, cep, $: (s) => document.querySelector(s) };
 })(window);

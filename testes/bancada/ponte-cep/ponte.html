@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>Bancada</title>
+<script>
+// Um servidor local por Premiere aberto. O endereço e a senha ficam num arquivo com a versão e o processo no nome,
+// e cada prova escolhe com qual falar (TH_PREMIERE). Só atende quem leu esse arquivo, ou seja, a própria pessoa.
+'use strict';
+(function () {
+  const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+  const cep = window.__adobe_cep__, casa = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'bancada'), senha = crypto.randomBytes(18).toString('hex');
+  const versao = JSON.parse(cep.getHostEnvironment()).appVersion;
+  // O ExtendScript não tem JSON próprio, e cada resposta precisa voltar inteira: o texto sai com \u no que não é ASCII.
+  const FALA = '(function(){function t(v){return "\\""+String(v).replace(/[\\\\"\\x00-\\x1f\\u007f-\\uffff]/g,function(c){return "\\\\u"+("000"+c.charCodeAt(0).toString(16)).slice(-4);})+"\\"";}'
+    + 'function j(v){var i,r=[];if(v===null||v===undefined)return "null";if(typeof v==="number")return isFinite(v)?String(v):"null";if(typeof v==="boolean")return String(v);if(v instanceof Array){for(i=0;i<v.length;i++)r.push(j(v[i]));return "["+r.join(",")+"]";}'
+    + 'if(typeof v==="object"&&!(v instanceof String)){for(i in v)if(v.hasOwnProperty(i)&&typeof v[i]!=="function")r.push(t(i)+":"+j(v[i]));return "{"+r.join(",")+"}";}return t(v);}'
+    + 'try{app.enableQE();}catch(e){}try{return "{\\"ok\\":true,\\"r\\":"+j((function(){';
+  const FIM = '\n})())+"}";}catch(e){return "{\\"ok\\":false,\\"erro\\":"+t(e.message||e)+",\\"linha\\":"+(e.line||0)+"}";}})()';
+  const roda = (codigo) => new Promise((f) => cep.evalScript(FALA + codigo + FIM, f));
+  http.createServer((q, s) => {
+    if (q.headers['x-senha'] !== senha) { s.writeHead(403); s.end(); return; }
+    const l = []; q.on('data', (d) => l.push(d)); q.on('end', async () => { const r = await roda(Buffer.concat(l).toString('utf8')); s.writeHead(200, { 'content-type': 'application/json' }); s.end(/^\{"ok/.test(r) ? r : JSON.stringify({ ok: false, erro: 'O script não rodou: ' + r })); });
+  }).listen(0, '127.0.0.1', function () {
+    const porta = this.address().port;
+    // O pid do Premiere: esta página é filha do motor de painéis, que é filho dele.
+    require('child_process').execFile('powershell', ['-NoProfile', '-Command', '$p=' + process.pid + ';do{$q=Get-CimInstance Win32_Process -Filter "ProcessId=$p";$p=$q.ParentProcessId}while($q -and $q.Name -notmatch "Premiere");$q.ProcessId'], { windowsHide: true }, (e, o) => {
+      const pid = Number(o) || 0;
+      fs.mkdirSync(casa, { recursive: true });
+      fs.writeFileSync(path.join(casa, versao + '-' + pid + '.json'), JSON.stringify({ versao, pid, porta, senha, desde: Date.now() }));
+    });
+  });
+})();
+</script>

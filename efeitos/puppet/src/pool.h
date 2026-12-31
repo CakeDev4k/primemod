@@ -12,6 +12,7 @@
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
+#include <exception>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -33,6 +34,7 @@ struct Job {
   std::atomic<int> next{0}, done{0};
   std::mutex m;
   std::condition_variable cv;
+  std::exception_ptr error; // a primeira exceção, com m preso
 };
 
 class Pool {
@@ -63,6 +65,7 @@ public:
     work(*job);
     std::unique_lock<std::mutex> l(job->m);
     job->cv.wait(l, [&] { return job->done.load() == job->chunks; });
+    if (job->error) std::rethrow_exception(job->error);
   }
 
   void stop() {
@@ -82,7 +85,16 @@ private:
       int c = j.next.fetch_add(1);
       if (c >= j.chunks) return;
       int b = c * j.chunk, e = std::min(j.count, b + j.chunk);
-      j.fn(b, e);
+      // Exceção (falta de memória) solta numa thread daqui é std::terminate: o
+      // Premiere caía no meio do render. Na de quem chamou, run() voltava com
+      // as outras ainda usando a pilha dele. Fica guardada, o pedaço conta
+      // como feito, e run() a relança quando ninguém mais usa o trabalho.
+      try {
+        j.fn(b, e);
+      } catch (...) {
+        std::lock_guard<std::mutex> l(j.m);
+        if (!j.error) j.error = std::current_exception();
+      }
       if (j.done.fetch_add(1) + 1 == j.chunks) {
         std::lock_guard<std::mutex> l(j.m);
         j.cv.notify_all();

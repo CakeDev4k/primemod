@@ -6,12 +6,14 @@
   "icone": "curva",
   "grupo": "edicao",
   "ordem": 20,
-  "premiere": { "de": "24.0", "ate": "27.0" },
+  "premiere": { "de": "14.9", "ate": "27.0" },
   "bibliotecas": ["d2d1", "dwrite", "gdi32", "advapi32", "version"],
   "opcoes": [
     { "tipo": "cor", "chave": "destaque", "nome": "Destaque", "padrao": "", "opcional": true, "dica": "Agulha, seleção e botão do gráfico. No automático, segue o Tema" },
     { "tipo": "liga", "chave": "inteiro", "nome": "Ocupar o painel inteiro", "padrao": "false", "dica": "O gráfico cobre também a lista de efeitos. O botão de curva abre e fecha" },
     { "tipo": "escolha", "chave": "botao", "nome": "Lugar do botão", "padrao": "baixo", "valores": [["baixo", "Embaixo"], ["cima", "Em cima"]], "dica": "O botão de curva que abre e fecha o gráfico. F1 faz o mesmo" },
+    { "tipo": "liga", "chave": "rodape", "nome": "Curvas prontas no rodapé", "padrao": "true", "dica": "Selecione keyframes, e as curvas prontas aparecem embaixo, ao lado do tempo. Um clique aplica" },
+    { "tipo": "faixa", "chave": "quantas", "nome": "Curvas no rodapé", "padrao": "4", "min": 1, "max": 10, "un": "", "dica": "Quantas aparecem: as que você mais usa. A roda do mouse mostra as outras, e a seta abre todas" },
     { "tipo": "liga", "chave": "retas", "nome": "Alças sempre retas", "padrao": "false", "dica": "Na lista de keyframes do Premiere, a alça que você puxa fica na horizontal, e a animação não passa do ponto. Curvas feitas no gráfico não mudam" },
     { "tipo": "liga", "chave": "travar", "nome": "Travar o Transform do Parent", "padrao": "true", "dica": "Marca o efeito e não deixa mexer nele enquanto o clipe segue um pai. O botão Soltar destrava" },
     { "tipo": "liga", "chave": "ancora", "nome": "Grade de âncora", "padrao": "true", "dica": "Um botão de nove pontos na linha Anchor Point do Motion. A imagem não sai do lugar no quadro da agulha" }

@@ -41,7 +41,7 @@ test('avisos por mod', () => {
   assert.equal(um('versao').aviso, 'Não funciona no Premiere 27.1.0. Testado até o 27.0');
   assert.match(um('arquivo').aviso, /incompleto/);
   const CUR = 'premiere-curvas', t = M.montar({ Motor: { Premiere: '27.1.2' }, ['Config\\' + CUR]: { Ligado: '1' }, [CUR]: { Motor: 'testar', Pid: '7' } }, '27.1', '7').find((m) => m.id === CUR);
-  assert.deepEqual([t.aviso, t.acao, t.mesmo], ['Ainda não testado no Premiere 27.1.2. Testado do 24.0 até o 27.0', 'mesmo', '27.1.2']);
+  assert.deepEqual([t.aviso, t.acao, t.mesmo], ['Ainda não testado no Premiere 27.1.2. Testado do 14.9 até o 27.0', 'mesmo', '27.1.2']);
   assert.match(M.montar({ ['Config\\' + CUR]: { Ligado: '1' }, [CUR]: { Motor: 'seguro', Motivo: 'queda', Pid: '7' } }, '', '7').find((m) => m.id === CUR).aviso, /caiu dentro/);
   assert.equal(um('seguro', '8').aviso, '', 'estado de outro Premiere não vale');
   assert.equal(M.montar({}, '', '')[1].ligado, false);
@@ -200,6 +200,20 @@ test('gráfico: erro não deixa nada preso nem pela metade', () => {
   assert.equal(Prop.alcas.junto, null);
   assert.equal(k.name, 'x');
   assert.deepEqual(foto(esc).map((x) => x.slice(0, 2)), antes.map((x) => x.slice(0, 2)));
+});
+
+test('gráfico: keyframe criado depois da leitura não é apagado, e um pedido que falhou não fica armado', () => {
+  const esc = new Prop('Scale', 100, [[0, 100], [40, 200]]), k = F.clipe('a', 'x', 0, 60, { esc }), p = abrir([k]), pede = abrirGrafico(p); p.seq.sel = [k];
+  const l = pede('L'), v = chaves(l), id = l[1][1], n = v.map((x) => ({ ...x, a: [1, 0.3, 1, 0.3], modo: '5' }));
+  esc.poe({ t: 20 * Q, v: 7, tipo: 5 });  // a pessoa, no Effect Controls
+  assert.equal(pede(`V\t${id}\t${escrever(n)}\t${escrever(v)}`), undefined); assert.deepEqual(esc.k.map((x) => x.v), [100, 7, 200]);
+  assert.match(p.h('grafico', { linha: `G\t${id}\t${escrever(n)}\t${escrever(v)}`, dll: 'x' }).erro, /mudaram/); assert.deepEqual(esc.k.map((x) => x.v), [100, 7, 200]);
+  // Apagado por fora: também não volta sozinho.
+  pede('L'); esc.k.splice(1, 1); pede(`V\t${id}\t${escrever(n)}\t${escrever(v)}`); assert.equal(esc.k.length, 2);
+  // O Premiere estoura no meio: nada fica armado para a gravação seguinte, que pode ser de outra pessoa.
+  pede('L'); const era = esc.setValueAtKey; esc.setValueAtKey = () => { throw new Error('caiu'); }; n[0].txt = '55';
+  assert.equal(p.h('grafico', { linha: `V\t${id}\t${escrever(n)}\t${escrever(v)}`, dll: 'x' }).ok, false); esc.setValueAtKey = era;
+  assert.deepEqual([Prop.alcas.muda, Prop.alcas.pedido], [null, null]);
 });
 
 test('gráfico: um pedido de redesenho por gravação, e não um por keyframe', () => {

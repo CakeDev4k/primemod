@@ -5,30 +5,47 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 
 | Parte | Onde roda | Versões |
 |---|---|---|
-| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; os outros do 2024 em diante; Duplicar provado no 27.0.1 e no 24.0. No 24.0 a Timeline leve age, mas a conferência dela não foi feita. Tema visto no 24.0: timeline, réguas, Effect Controls e monitor, ligando e desligando |
+| Tema, Timeline leve, Duplicar sequência | DLL dentro do Premiere | Tema até 27.0; os outros do 2020 (14.9) em diante; Duplicar provado no 27.0.1 e no 24.0. No 24.0 a Timeline leve age, mas a conferência dela não foi feita. Tema visto no 24.0: timeline, réguas, Effect Controls e monitor, ligando e desligando |
 | Arrastar nas faixas | DLL dentro do Premiere; lê os botões pela imagem | testado numa timeline simulada; no 27.0.1 só há um uso curto registrado (29/12, uma coluna, duas faixas), sem prova na bancada. No 24.0 só o S de solo foi provado (`testes/bancada/solo.mjs`) |
-| Gestos do mouse | DLL dentro do Premiere; troca a mensagem do mouse por uma que o Premiere já entende | provado no 27.0.1 e no 24.0 com mensagens simuladas (`testes/bancada/gestos.mjs`): zoom, arrasto nos dois sentidos, clique e monitor; o dono testou com o mouse de verdade e aprovou |
+| Gestos do mouse | DLL dentro do Premiere; troca a mensagem do mouse por uma que o Premiere já entende | provado no 27.0.1 e no 24.0 com mensagens simuladas (`testes/bancada/gestos.mjs`): zoom, arrasto nos dois sentidos, clique e monitor; testado também com o mouse de verdade. Grudar nos cortes: com o botão do ímã aceso (visto pela imagem, só no visual novo), o clique vira um arrasto da agulha com Shift, que o Premiere já encaixa (`testes/bancada/ima.mjs`) |
+| J-Cut e L-Cut | DLL responde "Ctrl apertado" ao Premiere enquanto o mouse está num corte com os dois lados selecionados: quem rola o corte é ele. `cortes.jsx` diz quais são os cortes, `tempo.h` e `letras.h` dizem onde estão na tela. Ao soltar uma beirada, o script compara com a foto de antes e leva os keyframes do começo pelo motor (`juntar`, `levar`) | provado no 27.0.1 com mensagens simuladas (`testes/bancada/jl-cut.mjs`): vídeo, som, nos dois sentidos, alças e Ctrl+Z; falta o uso com o mouse de verdade. Um keyframe desenhado em cima do corte tem prioridade sobre a beirada: pegue mais no alto do clipe. Cortar por atalho (Q, W) não leva keyframes |
 | Timeline suave | DLL mostra uma foto da timeline por cima dela, e o Windows a move enquanto o Premiere redesenha; não lê nem muda o projeto | provado no 27.0.1 com roda simulada e no uso da pessoa: rolagem e zoom, até com 4.000 clipes. Zoom e rolagem misturados, e o zoom com cada curva, só na janela de teste (`../timeline-suave`). No 24.0 só se viu que ela reconhece a timeline |
 | Aninhar como no After | DLL põe a janela no lugar da do Premiere; `aninhar.jsx` cria a sequência e troca a origem do clipe (`projectItem`) | visto no 27.0.1 (personagem, imagem, vídeo, vários clipes, Ctrl+Z); no 24.0, um clipe, deixando e movendo os efeitos |
 | Tirar só o Parent (no Remove Attributes) | a mesma DLL põe o botão; `atributos.js` usa o soltar do Parenting | visto no 27.0.1, também dentro de um nest |
+| Expressões | DLL lê as linhas do Effect Controls (`lista.h`, os mesmos campos do Curvas) e abre o campo com Alt + clique no cronômetro; `contas.js` roda o texto num `vm` à parte, com os nomes do After, e o script grava só os keyframes necessários | provado no 27.0.1 (`expressoes.mjs`): Alt + clique, posição, escala, rotação, efeito repetido, cor, caixinha, repetir, vai e volta, quicar, esticar o clipe e tirar, com o ease da pessoa de volta; os keyframes da expressão apagados, com o zoom e a rolagem do painel (com o gráfico do Curvas aberto por cima, não aparecem); mexer num keyframe da pessoa refaz a conta. Os apagados são um véu posto dentro do próprio desenho do Premiere (Direct2D), antes de ir para a tela: mudar a tela depois de pronta piscava. O trecho à vista não tem função com nome: sai de três números da memória que conferem entre si, e sem eles nada é apagado. No 24.0, nada foi testado. O tempo começa em 0 no clipe. O painel lista os efeitos ao contrário do script. O que não tem cronômetro o Premiere não anima. O original fica em `expressoes.json`, porque mudança por script não entra no Ctrl+Z |
 | Puppet | DLL acha a coluna de Ferramentas pela imagem (`barra.h`) e põe o botão; o script põe o efeito Puppet Prime no clipe, e a DLL abre o Effect Controls e clica no nome dele (`lista.h`), porque o Premiere só entrega o monitor ao efeito escolhido. O efeito (`efeitos/puppet`, C++) recebe os cliques, desenha os pinos e deforma na placa. Puxar o pino é do próprio Premiere, que grava o keyframe | provado no 27.0.1 (`puppet.mjs`), com CUDA: criar, puxar, tirar, Ctrl+Z, clipe girado, e o vídeo exportado igual ao monitor. Em 1080p, 0,4 a 1,8 ms por quadro. OpenCL e DX12 só fora do Premiere. Premiere 24.0 não testado, e o After também não. Vídeo com silhueta que muda refaz a malha a cada quadro, e pode tremer. A imagem que passar da borda de cima ou da esquerda da sequência sem levar um pino junto sai cortada na placa: Render Mode em CPU resolve. A CPU dobra um pouco diferente da placa, nas beiradas |
-| Ícones nas faixas | script lê uma amostra de cada faixa e `tipos.js` decide o tipo; a DLL acha as faixas pela imagem (`letras.h`, do Minimapa) e põe um botão em cada uma. Não muda o projeto; as escolhas ficam em `icones-faixas.json` | provado no 27.0.1 (`icones.mjs`): imagem, nest, texto, legenda, efeito, música e som em geral, a altura de cada ícone, o menu, a escolha que acompanha a faixa e voltar ao automático. Vídeo, só visto. Camada de ajuste e voz, só fora do Premiere. Nada visto no 24.0 |
 | Null e camadas de ajuste | DLL põe os itens no botão direito do clipe; quem faz é script | provado no 27.0.1 (menu, null, pausar, religar); no 24.0, pausar e religar. O null precisa do Parenting, então do 25.6 |
 | Tocar sem parar | DLL vê se tocava quando o botão desceu; script toca de novo se o clique parou | provado no 27.0.1: clipe, vazio, régua, arrasto e cliques seguidos; no 24.0, cliques e arrasto na régua |
+| Ícones nas faixas | script lê uma amostra de cada faixa e `tipos.js` decide o tipo; a DLL acha as faixas pela imagem (`letras.h`, do Minimapa) e põe um botão em cada uma. Não muda o projeto; as escolhas ficam em `icones-faixas.json` | provado no 27.0.1 (`icones.mjs`): imagem, nest, texto, legenda, efeito, música e som em geral, a altura de cada ícone, o menu, a escolha que acompanha a faixa e voltar ao automático. Vídeo, só visto. Camada de ajuste e voz, só fora do Premiere. Nada visto no 24.0 |
+| Cor automática | script pinta o item que entra no projeto (`setColorLabel`); na timeline, a DLL aciona Editar > Etiqueta, achado pelo formato do menu | provado no 27.0.1: imagem, som e nest ao entrar no projeto, e "Colorir por tipo" pelo botão direito. Texto e camada de ajuste, só fora do Premiere |
+| Selos do Parent | script junta os vínculos do Parenting com o lugar de cada clipe; a DLL acha o tempo pelos números da régua (`tempo.h`) e a faixa pelo nome (`letras.h`), e desenha numa janela transparente por cima da timeline. Sem certeza, não mostra nada | provado no 27.0.1 (`quatro.mjs selos`, 30/12/2026): lugar, zoom, mover, voltar e soltar. A janela é solta, logo acima da do Premiere, porque o Windows não aceita janela transparente filha da dele |
+| Menus | DLL entra em `NtUserTrackPopupMenuEx`, a última porta antes de o menu abrir, depois dos ganchos dos outros mods. As figuras das extensões são lidas da pasta de cada uma no PC (`figuras.h`), nunca copiadas para cá. Troca os itens por outros desenhados aqui e devolve o menu igual ao fechar. O que cada item é vem dos dicionários do Premiere, em qualquer idioma (`itens.h`) | fora do Premiere, com os itens do 27.0.1 e o menu do Windows de verdade numa área de trabalho invisível: submenus, teclado, comando escolhido e nenhum item perdido. Provado no 27.0.1 (`quatro.mjs menus`), no modo em colunas: só somem os comandos apagados, os escolhidos funcionam e desligar devolve o menu. A borda arredondada é pedida ao Windows 11; no 10 a janela é recortada, provado só fora do Premiere |
+| Texto animado | DLL põe o submenu e o ícone de animar na linha do Text do Effect Controls (`botao.h`, com o `lista.h` do Puppet); a prévia do menu (`previa.h`) usa o motor do efeito e é desenhada pelo Menus, que aceita a de qualquer mod (`nativo/compat/previa.h`); `presets.js` é a fonte dos presets (dele saem `presets.h` e o teste); `texto-animado.jsx` põe o efeito Text Motion e os keyframes. O efeito (`efeitos/texto`) acha as letras na imagem e desenha na CPU | provado no 27.0.1 com `testes/bancada/texto-animado.mjs`; o botão, clicado por mensagem. Tirar gasta um Ctrl+Z por efeito |
+| Alinhar e distribuir | DLL põe o submenu; `contas.js` calcula e o `ancPor` da base (o da Âncora) grava tudo num Ctrl+Z só. De texto e gráfico o Premiere não conta o tamanho: `texto.jsx` tira uma foto do clipe sozinho em TIFF (fundo transparente, uns 50 ms) e desfaz o que escondeu | provado no 27.0.1 (`quatro.mjs alinhar` e `alinhar-texto.mjs`): um e três clipes, girado, com keyframes, texto, texto cortado pela borda, e um Ctrl+Z só |
+| Colar arquivos | gancho nas teclas da tela: Ctrl + V com a timeline em foco (`achar.h`) e imagem ou arquivo de outro programa na área de transferência não chega ao Premiere. A DLL guarda a imagem e deixa o pedido; `colar.jsx` importa e põe na faixa livre | só fora do Premiere. A provar: se o foco fica mesmo no painel da timeline, se o que o Premiere copia tem ele como dono da área de transferência, e a duração da imagem |
+| Raio-X do peso | script cronometra `exportFrameJPEG` em até 60 pontos, dois quadros em cada, e `peso.js` reparte o tempo entre os clipes; a DLL mostra a janela. Só lê | provado no 27.0.1 (`quatro.mjs raio-x`): a ordem e o custo batem com uma cronometragem à parte. O `enabled` do QE não existe: um efeito desligado entra na lista como se estivesse ligado |
+| Minimapa | DLL põe uma faixa no vão acima da régua; script lê os clipes e leva a agulha. O trecho à vista sai dos números da régua (`tempo.h`) e dos nomes das faixas (`letras.h`); arrastar a área manda a roda do mouse à timeline. O script lê a agulha 3 vezes por segundo, com a hora, e a DLL calcula o meio do caminho; no arrasto, a DLL deixa o último lugar num arquivo e o script vai atrás até a mão soltar | provado no 27.0.1: clique, arrasto, a área com a agulha e os clipes fora da tela, e só faixas vazias à vista. Números lidos em 23,976, 24, 25, 29,97 e 30 quadros. Se a régua mostra outra coisa (quadros, amostras de áudio), vale a conta antiga, e na dúvida a área some. Não testado: outro Premiere e tela em 125% ou mais |
+| Miniatura | a mesma conta diz o tempo sob o mouse; script grava o quadro (`exportFrameJPEG`, uns 190 ms em 1080p) sem mover a agulha. O cartão (cantos, moldura, sombra) é desenhado com transparência por ponto. A faixa embaixo do mouse sai do nome dela na imagem, e o aviso do Premiere (janela "DroverLord - Overlay Window") é escondido | no 27.0.1 o quadro é o mesmo que o Premiere exporta naquele tempo, e a agulha fica. A janela com o mouse parado ainda não foi provada na bancada (`novos.mjs --mouse`) O cartão "Exported frame" que o Premiere abre a cada quadro gravado (Overlay Window no canto de baixo, 300x140) é encoberto antes de aparecer, com a sombra dele (`SysShadow`, outra janela), só quando o arquivo caiu na pasta dos mods: vale também para o Alinhar e o Raio-X, com a Miniatura ligada |
 | Memória leve | DLL dentro do Premiere, sem gancho nenhum; vigia a RAM | provado no 27.0.1; não depende da versão |
-| Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | do 24.0 ao 27.0; provado no 27.0.1. No 24.0 foi visto entrar, com o botão no lugar. No 24.0 e no 26.5 os endereços e os campos foram conferidos sem abrir o Premiere |
+| Curvas | DLL desenha no Effect Controls; o script lê e grava as alças | do 14.9 ao 27.0; provado no 14.9, 24.0, 26.5 e 27.0.1 |
 | Parenting | script lê, plugin UXP grava; não entra no processo do Premiere | do 25.6 em diante, onde o Premiere aceita o gravador; provado só no 27.0.1 (ligar, cortes, precisão, camada de ajuste, Ctrl+Z) |
 
 ## Como funciona
 
-- `agente.html` abre escondido com o Premiere e chama `bin/carregar.exe`, que põe
-  `bin/motor.dll` no processo por um gancho de mensagens do Windows, sem administrador.
+- `agente.html` abre escondido com o Premiere e chama `bin/carregar.exe`, que prepara
+  `bin/motor.dll` para entrar no processo, sem administrador (abaixo, por onde).
+- **Por onde o motor entra.** O `carregar.exe --copia` confere o motor e deixa uma cópia pronta; quem a põe para dentro é o script do
+  próprio Premiere (`motorEntra` no `host.jsx`). O gancho de mensagens do Windows, que era o único caminho até 31/12/2026, ficou de
+  reserva, para um script que demora (uma janela do Premiere aberta) ou falha. A tabela de ganchos do Windows é curta e uma só para a
+  sessão inteira: naquele dia ela encheu nesta máquina, recusou qualquer arquivo novo (erro 126) e nenhum mod entrava. Só sair da conta
+  a esvazia. Um mod que use `SetWindowsHookExW` passa `nullptr` no lugar do módulo: dentro do Premiere ele não precisa da tabela.
 - O motor (`nativo/src`) lê `HKCU\Software\ThresholdMods\Config`, carrega os mods
   ligados e acompanha as mudanças na hora.
 - O agente também carrega os scripts dos mods ligados (`mods/<id>/agente.js`) e entrega a eles os pedidos das DLLs.
 - Os mods são o mesmo código que roda no Windhawk, compilado contra `nativo/compat`.
-- Modo seguro: Premiere fechado até 20 s depois de um mod entrar, ou caído dentro da DLL dele = esse mod
-  espera um "Religar".
+- Modo seguro: queda até 20 s depois de um mod entrar, ou dentro da DLL dele, a qualquer hora = esse mod espera um "Religar". Fechar o
+  Premiere logo depois de abrir não conta: ele se encerra com `TerminateProcess` e código 0, e o motor reconhece (`encerrar`, em `lib.rs`).
+  Quando se sabe em que mod foi a queda, só ele fica de fora; os que estavam entrando junto voltam sozinhos (`Quedas.depois`).
 - Versão: fora das que o `mod.json` diz testadas, o mod não entra. "Usar assim mesmo" vale só para aquela versão.
 - Arquivo: `bin/mods/<id>.ficha` leva o SHA-256 da DLL, e `bin/motor.sha256` o do motor. Diferente = não entra.
 - Onde ficam os mods: os **montados aqui**, em `bin/mods`, valem sem assinatura e só existem no PC de quem desenvolve. Os
@@ -39,6 +56,10 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
   servidor trocados; não contra um programa que já roda na conta da pessoa, que poderia trocar o painel inteiro.
 - Quedas: o motor anota os mods ligados em `%LOCALAPPDATA%\ThresholdMods\sessoes`, e na abertura seguinte `js/quedas.js` cruza
   com o registro de erros do Windows. As últimas 20 ficam no painel. Premiere travado e encerrado à força não é contado.
+- A janela de erro da Adobe (2024 em diante, e a do 2020) fica com a queda antes do Windows, e o registro dele sai vazio. Por isso o motor
+  também anota, na linha `caiu` da mesma sessão, o código do erro e o arquivo onde parou (`nativo/src/queda.rs`). Nada disso sai do PC.
+- Queda dentro de um mod: na abertura seguinte, `queda.html` abre uma vez e oferece relatar (`js/aviso-queda.js`). As outras quedas só
+  aparecem numa linha do painel.
 - Mesmo mod ainda ligado no Windhawk: o motor não carrega em dobro, e o painel
   oferece "Passar para cá" (`aplicar.ps1`, pede administrador uma vez).
 - Log: `%LOCALAPPDATA%\ThresholdMods\log.txt`.
@@ -81,6 +102,22 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 verdade em keyframes que já existem. O PrimeSearch usa quando este painel está instalado e
 algum mod está ligado; sem isso, aplica os presets como sempre.
 
+## Idiomas
+
+Português é a fonte; os outros nove ficam em `js/textos/<idioma>.js` (painel, agente, animações e app) e em `mods/<id>/idiomas.json`. `js/idioma.js` traduz na
+hora de pôr o texto na tela. `testes/idioma.test.mjs` acusa texto sem tradução; `primemod-app/testes/medir-textos.js`, o que estoura nas animações.
+
+- App e painel: o app pergunta na primeira vez e grava `Config\Idioma` no registro; o painel lê de lá. Sem escolha, o painel usa o idioma do Premiere.
+- Mods, dentro do Premiere: sempre o idioma do Premiere. O agente grava `Motor\Idioma` e, fora de pt, en e es, `fala.txt`; as DLLs leem por `nativo/compat/fala.h`.
+- `js/idioma.js` e `js/textos/` têm cópia igual em `primemod-app/src/`; o teste compara.
+- As traduções foram feitas por IA e ninguém que fale os idiomas revisou.
+
+## Extensões de outros autores
+
+`js/parceiros.js` (cópia igual no app) lista as que não são nossas, com o crédito. Não são mods: não passam pelo motor nem entram no pacote.
+O painel mostra o autor e abre a extensão, ou a página de download; o app baixa o instalador do autor, confere o SHA-256 fixado em
+`primemod-app/src-tauri/src/parceiro.rs` e o abre. Versão nova do autor: trocar versão, endereço e SHA-256 nos dois arquivos; o teste do app compara.
+
 ## Limites
 
 - Curvas: a API não escreve alça nem move keyframe. O motor (`nativo/src/alcas.rs`)
@@ -90,6 +127,11 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
   Tema, clareado quando some no fundo. A agulha é perguntada à parte (`J`), até 30 vezes por segundo.
 - Curvas no menu de keyframe do Premiere: o script não vê a seleção dali, então o mod fotografa os
   keyframes (`N`), deixa o próprio Premiere trocar o tipo dos selecionados, vê quais mudaram, desfaz e aplica.
+- Curvas prontas no rodapé (`rodape.h`): com o gráfico fechado, o mod acha na tela os keyframes pintados com a cor de destaque, pede
+  ao Premiere o menu de um deles e responde antes de ele aparecer; daí em diante é o caminho do menu. Com destaque cinza no Tema,
+  procura o tom exato que ele dá ao keyframe (`tomDoTema`). Provado no 27.0.1: um e dois keyframes, um Ctrl+Z por curva.
+- No CEP, recarregar a página escondida (`recarregar`, de `trocar.mjs`) não para os relógios da velha: ela tomava o cano da nova e o gráfico
+  ficava em "Selecione um clipe", mesmo religando o mod. Agora ela se cala (`saiu`), e cada pedido do gráfico tem prazo. Ficou mudo? Reabra o Premiere.
 - Curvas: cor e liga/desliga só aceitam reta ou parada (o Premiere ignora a alça).
   Em Posição, a curva não passa do ponto. Precisam sobrar dois keyframes.
 - Linha Parent: precisa do Premiere 25.6 ou mais novo e do gravador. O laço acha a timeline pelo menu
@@ -124,7 +166,7 @@ algum mod está ligado; sem isso, aplica os presets como sempre.
 `build.ps1` (PowerShell 7, Rust e o compilador que vem com o Windhawk; só para quem desenvolve) monta `bin`, que fica fora
 do git. `-So <id>` monta um mod só; `-Saida <pasta>` monta sem tocar em `bin`. Depois, `testar.ps1` roda todos os testes que não
 precisam do Premiere, em cerca de um minuto, e em `nativo`, `cargo test --release --offline`. Prévia no navegador: sirva esta
-pasta e abra `testes/previa-index.html` ou `previa-vinculos.html`.
+pasta e abra `testes/previa-index.html` ou `previa-mac.html` (`?versao=14.9.0&idioma=de_DE`).
 
 Cada mod é uma pasta em `mods`, com código, descrição, opções, versões aceitas, scripts e testes. `catalogo.mjs` confere os
 `mod.json` e gera o que o painel e o motor leem. **Para criar um mod: `mods/LEIA.md`.** O Tema e a Timeline leve também instalam
@@ -136,22 +178,40 @@ o outro. `testes/bancada` (opcional) roda no Premiere de verdade e precisa da Po
 
 O mod sozinho não deforma nada: precisa do Puppet Prime em cada PC que abrir ou exportar o projeto.
 
-- Montar: `pwsh efeitos/puppet/montar.ps1`. Pede o Visual Studio e os SDKs do After e do Premiere, que não podem ser redistribuídos. Sai em `bin/efeito`, com os testes `teste.exe`, `placas.exe` e `host.exe PuppetPrime.aex`.
+- Montar: `pwsh efeitos/puppet/montar.ps1`. Pede o Visual Studio e os SDKs do After e do Premiere, que não podem ser redistribuídos. Sai em `bin/efeito`, com os testes `teste.exe`, `placas.exe`, `filtro.exe` e `host.exe PuppetPrime.aex`.
 - Instalar: feche o Premiere e o After e rode `pwsh efeitos/puppet/instalar.ps1`. Pede administrador uma vez. Com `-Remover`, sai.
+- O Text Motion é igual: `pwsh efeitos/texto/montar.ps1` e `pwsh efeitos/texto/instalar.ps1`.
 - Distribuir: `"efeito": "puppet/PuppetPrime"` no `mod.json` faz o `empacotar.mjs` pôr o `.aex` na pasta do mod, no mesmo lacre. O app o copia para a pasta da Adobe, com a permissão de administrador, e o tira junto com o mod. O `montar.ps1` grava ao lado do `.aex` a marca do código de que ele saiu: se o código mudou depois, o pacote não é feito.
 
 ## Versões do Premiere
 
-Alvo: do 2024 (24.0) em diante. Até o 26.2 o Premiere é um programa pequeno com centenas de DLLs; do 26.3 em diante é um arquivo só.
+Alvo: do 2020 (14.9) em diante. Até o 26.2 o Premiere é um programa pequeno com centenas de DLLs; do 26.3 em diante é um arquivo só.
 
-- `testes/versoes.test.mjs` confere **todo Premiere instalado**, do 2024 em diante, sem abrir nenhum: se cada mod aceita a versão, os
+O que a bancada provou em 31/12/2026, no Windows 11, com todos os mods ligados ao mesmo tempo:
+
+| Premiere | Provas | De fora |
+|---|---|---|
+| 2020 (14.9.0) | 21 de 21 | Parenting, null e selos: o Premiere só aceita o gravador do 25.6 em diante. Pausar ajuste: a partir do 15.0 |
+| 2024 (24.0.0) | 21 de 21 | Parenting, null e selos |
+| 2026 (26.5.0) | 27 de 27 | |
+| 2027 (27.0.1) | 27 de 27 | |
+| 2021 a 2023, 2025 | nenhuma: não estão nesta máquina | o mesmo código do 2020 e do 2024, por nome de função e não por endereço |
+
+Também em cada um dos quatro: abrir e fechar com os mods ligados, fechar no meio do uso, ligar e desligar com ele aberto, exportar, e a
+queda de propósito dentro de um mod (só ele fica desligado na volta, e o aviso aparece). O que a bancada não alcança: exportação longa em
+4K, projeto de horas, e outro computador.
+
+- `testes/versoes.test.mjs` confere **todo Premiere instalado**, do 2020 em diante, sem abrir nenhum: se cada mod aceita a versão, os
   textos dos menus em todos os idiomas, o desenho dos botões da timeline, a janela dos painéis, as funções de script e as cores do Tema.
   `nativo/tests/alcas.rs` confere os endereços do motor, e o teste do Curvas, os campos da lista de efeitos. Instalou outra versão? Rode de novo.
 - No Premiere de DLLs, o motor (`parte`, `achar`) procura cada coisa na DLL dela, e o Curvas (`lerForma`) lê o lugar dos campos nas
-  funções que têm nome. Por isso o 2025 e o 26.0 a 26.2 devem funcionar, mas nenhum foi testado: não estão nesta máquina.
+  funções que têm nome. Por isso o 2021 ao 2023, o 2025 e o 26.0 a 26.2 devem funcionar, mas nenhum foi testado: não estão nesta máquina.
 - O 24 tem o visual antigo: as colunas da timeline e a régua ficam em outro lugar (`kLugares` no Arrastar, `kMedidas` nos Gestos e na
   Timeline suave, escolhidas pela imagem), o rodapé do Effect Controls é mais baixo (`g_baixinho` no Curvas) e os azuis e a pintura de
-  retângulos são outros (Tema: `kInterfaceBlues`, `InstallOldRectFill`).
+  retângulos são outros (Tema: `kInterfaceBlues`, `InstallOldRectFill`). O 2020 é igual nisso.
+- No 2020 e no 24, cada botão guarda o ícone como uma imagem já pintada, com o azul de aceso dentro. O Tema manda cada uma descartar o
+  desenho na primeira vez que aparece, quando a paleta muda e ao sair (`IconRaster_Hook`, `DropIconPictures`).
+- O painel escondido cai no 2020 com certas opções do Chromium. Antes de mexer nelas, leia os motivos em `CSXS/manifest.xml`.
 - O 24 desenha os painéis com GDI+, não Direct2D (`GdiPlusFillRect_Hook` e vizinhos), e pega parte dos cinzas noutra lista de cores
   (`ManagerColor_Hook`). A régua é uma imagem feita uma vez só: quando a paleta muda, `NotifyOldRulers` manda o aviso do próprio
   Premiere de que o tema mudou. Depois do primeiro aviso, com o Tema desligado, a régua fica em `#232323`, e antes estava em `#1A1A1A`.
@@ -168,7 +228,8 @@ Alvo: do 2024 (24.0) em diante. Até o 26.2 o Premiere é um programa pequeno co
 `node empacotar.mjs <pasta vazia> <chave.pem> [painel assinado] [instalador do app]` junta `painel/`, `mods/<id>/` e `lista.json`, assinados. Não publica nada. O painel assinado é
 a pasta de um ZXP extraído; sem ela, o app (`primemod-app`, projeto à parte) recusa o painel. A lista leva um
 número que só cresce: uma mais antiga que a última vista não vale. `chave-publica.txt` só com zeros quer dizer que ainda não há chave,
-e nenhum mod instalado entra. Para criar, num terminal: `node empacotar.mjs --nova-chave <arquivo fora do projeto>` e depois `build.ps1`.
+e nenhum mod instalado entra. Para o Mac: `node empacotar.mjs --mac <pasta vazia> <chave.pem> <pasta do montar-mac.ps1> [painel assinado] [.dmg do app]`; ele procura os
+`.plugin` dentro da pasta, e o efeito que faltar só fica de fora. Para criar a chave, num terminal: `node empacotar.mjs --nova-chave <arquivo fora do projeto>` e depois `build.ps1`.
 **Perder a chave ou a senha é não poder mais atualizar quem já instalou:** guarde uma cópia fora do PC.
 
 ## Licença
@@ -194,7 +255,7 @@ copiados (opção "Duplicar os nests de dentro"). Testes: `duplicar-nest.test.mj
 
 ## Âncora, null e pausa dentro do Premiere (30/12)
 
-Já foram um painel, que saiu a pedido do dono. Agora moram onde a pessoa já está. Só no Windows, porque quem desenha são os mods.
+Já foram um painel, que saiu. Agora moram onde a pessoa já está. Só no Windows, porque quem desenha são os mods.
 
 - **Ponto de âncora** (mod Curvas, opção "Grade de âncora"): botão na linha Anchor Point do Motion, no Effect Controls. Nove posições, um
   clipe por vez: com vários escolhidos, o Premiere esvazia o Effect Controls. A Posição compensa, e a imagem fica onde estava no quadro da agulha; com escala ou giro animado, só nesse quadro. Vira um
@@ -252,19 +313,65 @@ depois, não antes: segurar a tecla Delete não pegaria menu, recorte nem ripple
 Curvas desenha (`abrirAviso`); com o Curvas desligado não há aviso. Desfazer volta só até o clipe reaparecer, e recusa se já houve outra
 edição. Se outro clipe cobrir o filho inteiro sem mudar a quantidade de clipes, ele não é percebido. Prova: `testes/bancada/perda.mjs`.
 
-## Parenting no Mac (30/12, sem prova num Mac)
+## Mac (31/12, nada aberto ainda num Premiere de Mac)
 
-Só o Parenting: os mods são DLLs do Windows, e no Mac o painel não mostra nenhum. A linha Parent e o laço ficam no gráfico de
-Curvas, então ali vale o painel `PrimeMod: Parenting`
-(`vinculos.html`), que só entra no pacote do Mac; no Windows ele saiu em 30/12, porque ninguém usava. Sem o motor, pai com curva vira um keyframe por quadro.
-Os arquivos entre o painel e o gravador ficam em `~/Library/Application Support/ThresholdMods/parenting`.
+No Windows os mods entram no Premiere por DLL. No Mac não: injetar código não dá para testar sem um Mac com Premiere, e uma falha
+derrubaria o projeto da pessoa. Lá o PrimeMod é um painel, **um botão por ação**, com os mesmos `.js` e `.jsx` dos mods.
 
-`pwsh montar-mac.ps1` deixa em `bin/mac` um zip para experimentar, sem assinatura. Num Mac com o Premiere 2027 e o Creative Cloud:
+| No Mac | O que muda |
+|---|---|
+| Parenting e null de controle | iguais; pedem o 25.6 e o `gravador.ccx`. Pai com curva vira um keyframe por quadro |
+| Ponto de âncora, alinhar e distribuir | iguais; voltam pelo Desfazer do painel, um passo |
+| Pausar camadas de ajuste | do 15.0 em diante. O aviso na exportação não existe |
+| Duplicar sequência e nest, Raio-X | iguais |
+| Colar arquivos | lê o que foi copiado no Finder, e imagem, por `osascript` |
+| Texto animado, Puppet | precisam dos efeitos `.plugin`. No Puppet o cronômetro dos pinos liga por um botão, e o cálculo é na CPU |
+| Aninhar | só um clipe de vídeo ou imagem. Vários, texto e template: o Nest do Premiere |
+| Desfazer nest | só o que guarda um arquivo, inteiro e sem mudança, e do 15.0 em diante. O resto depende do Copiar e Colar que a DLL dá |
+| J-Cut e L-Cut | botões de quadros, do 15.0 em diante, com Desfazer. Keyframe não acompanha a beirada |
+| Expressões | num menu de propriedades. Recusa trocar keyframe da pessoa (a curva não voltaria) e cor; não se refaz sozinha |
+| Cor automática | itens do projeto, sozinha ou por botão. Clipe da timeline não |
 
-1. Feche o Premiere e ponha a pasta `com.threshold.modspremiere` em `~/Library/Application Support/Adobe/CEP/extensions`.
-2. No Terminal: `defaults write com.adobe.CSXS.12 PlayerDebugMode 1`. Reinicie o Mac se o painel não aparecer.
-3. Abra `gravador.ccx` com dois cliques e aceite no Creative Cloud.
-4. Abra o Premiere, um projeto de teste e **Window > Extensions > PrimeMod: Parenting**.
+Só no Windows: Tema, Menus, Ícones, Selos, Minimapa, Miniatura, Curvas, Gestos, Arrastar nas faixas, Timeline leve e suave, Tocar
+sem parar e Memória leve. Todos mudam o Premiere por dentro.
 
-O que falta saber lá: se o painel abre, se o Creative Cloud aceita o gravador, se o UXP lê a pasta acima e se o desfazer se comporta igual.
-Testado aqui só com um Mac de mentira (`testes/mac.test.mjs`).
+- `mac/gerar.mjs` diz que mods vão (`MODS`, `SO_WINDOWS`) e copia só o que as páginas abrem. Mod novo entra numa das listas: o teste cobra.
+- `mac/agente.js` dá a cada mod o que `js/agente.js` daria no Windows, e troca o que dependia da DLL. `mac/mac.jsx` é o que só o painel pede.
+- **Mudança de propriedade por script não entra no Ctrl+Z.** Onde o mod guarda como era, o painel mostra Desfazer; ele recusa se o clipe mudou depois.
+- Textos novos em `mac/textos.js`, e não em `js/textos`, que tem de ser igual ao do app. Os arquivos ficam em `~/Library/Application Support/ThresholdMods`.
+- Motor do Premiere 2020: Chromium 74 e Node 12. Sem `?.`, `??`, `fs.rm`, `gap` em flex, e botão não vira grade.
+
+**Efeitos.** `PuppetPrime.plugin` e `TextMotion.plugin` são compilados e testados num Mac do GitHub, fora deste
+repositório, porque o SDK da Adobe não pode ir para o git. Baixe o artefato
+`primemod-efeitos-mac` para `bin/efeito-mac`. Mudou `efeitos/*/src`? O `montar-mac.ps1` recusa o `.plugin` velho pela marca.
+
+**Pacote.** `pwsh montar-mac.ps1` deixa em `bin/mac` a pasta do painel, o zip dela e `efeitos/`. Nada assinado pela Apple. O instalador
+(`primemod-app`) usa essa pasta. À mão, num Mac com o Premiere fechado:
+
+1. Ponha a pasta `com.threshold.modspremiere` em `~/Library/Application Support/Adobe/CEP/extensions`.
+2. No Terminal: `for v in 9 10 11 12 13; do defaults write com.adobe.CSXS.$v PlayerDebugMode 1; done`. Reinicie o Mac se o painel não aparecer.
+3. Do 25.6 em diante, abra `gravador.ccx` com dois cliques e aceite no Creative Cloud.
+4. Abra cada zip de `efeitos/`, ponha o `.plugin` em `/Library/Application Support/Adobe/Common/Plug-ins/7.0/MediaCore/Threshold` e rode
+   `xattr -dr com.apple.quarantine` nele.
+5. Abra um projeto de teste e **Window > Extensions > PrimeMod**.
+
+**Provado** (`testes/mac.test.mjs`; no GitHub, `.github/workflows/mac.yml`, num macOS 15): cada botão com os `.jsx` de verdade num Premiere de
+mentira, também no Node 12.3.1; o painel no Chromium 74 de verdade; o osascript com o Finder de verdade; os efeitos compilados, assinados
+e com os testes deles em chip Apple e Intel.
+
+**Só um Mac com Premiere prova:** se o painel e o agente abrem, se o Creative Cloud aceita o gravador, se o UXP lê a pasta acima, se os efeitos
+carregam, e se o Premiere de lá grava as propriedades como o do Windows. O J-Cut por botões (`mac/mac.jsx`, `andar`) também não foi visto no
+Premiere do Windows: ele confere as quatro medidas de cada clipe e volta se alguma não ficar.
+
+## Desfazer nest (30/12)
+
+A DLL põe o item no menu e deixa `desfazer-nest-<pid>-…`; `desfazer.js` conduz e `desfazer.jsx` faz. Quem leva os clipes é o Copiar e
+Colar do próprio Premiere, que não perde nada: o agente deixa `desfazer-nest-<pid>-copiar.fazer` (ou `colar`), a DLL foca a timeline,
+manda o comando e apaga o pedido. Tudo é preparado numa subsequência já cortada; a timeline da pessoa só muda no fim, e um erro volta tudo.
+
+- Nest parado com clipes parados: os dois Movimentos viram um. Senão, o movimento vai num Transform (`Parenting.herdar`).
+- **O Transform fica na frente dos outros efeitos** (o Premiere aplica a lista do fim para o começo). Atrás do Text ele não faz nada.
+- Nest com um arquivo só e sem mudança: só troca a origem do clipe.
+- São 3 ou 4 passos de Ctrl+Z (2 no caso direto). Máscara de opacidade no nest não foi provada.
+
+Testes: `desfazer-nest.test.mjs` na pasta do mod e `testes/bancada/desfazer-nest.mjs`, que compara a imagem antes e depois.

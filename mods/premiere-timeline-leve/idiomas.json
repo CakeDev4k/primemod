@@ -1,0 +1,92 @@
+{
+  "en": {
+    "Timeline leve": "Light Timeline",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "Faster scrolling and zoom in heavy sequences",
+    "Modo": "Mode",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "Check does not speed anything up: it compares every request with Windows, to find errors",
+    "Rápido": "Fast",
+    "Conferir": "Check",
+    "Juntar giros da roda": "Merge wheel turns",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "If the wheel turns faster than Premiere draws, queued turns become a single step covering the same distance. Fast mode only"
+  },
+  "es": {
+    "Timeline leve": "Línea de tiempo ligera",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "Desplazamiento y zoom más rápidos en secuencias pesadas",
+    "Modo": "Modo",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "Comprobar no acelera: compara cada petición con Windows y sirve para encontrar errores",
+    "Rápido": "Rápido",
+    "Conferir": "Comprobar",
+    "Juntar giros da roda": "Juntar giros de la rueda",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "Si la rueda gira más rápido de lo que Premiere dibuja, los giros en cola se vuelven un solo paso, con la misma distancia. Solo en el modo Rápido"
+  },
+  "fr": {
+    "Timeline leve": "Montage léger",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "Défilement et zoom plus rapides sur les séquences lourdes",
+    "Modo": "Mode",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "Vérifier n'accélère rien : compare chaque demande avec Windows, pour trouver les erreurs",
+    "Rápido": "Rapide",
+    "Conferir": "Vérifier",
+    "Juntar giros da roda": "Fusionner les tours de molette",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "Si la molette tourne plus vite que Premiere ne dessine, les tours en attente font un seul pas, sur la même distance. Mode Rapide seulement"
+  },
+  "de": {
+    "Timeline leve": "Leichte Timeline",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "Schnelleres Scrollen und Zoomen in schweren Sequenzen",
+    "Modo": "Modus",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "Prüfen beschleunigt nichts: Es vergleicht jede Anfrage mit Windows, um Fehler zu finden",
+    "Rápido": "Schnell",
+    "Conferir": "Prüfen",
+    "Juntar giros da roda": "Raddrehungen zusammenfassen",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "Dreht das Rad schneller, als Premiere zeichnet, werden wartende Drehungen zu einem Schritt mit gleicher Strecke. Nur im Modus Schnell"
+  },
+  "it": {
+    "Timeline leve": "Timeline leggera",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "Scorrimento e zoom più rapidi nelle sequenze pesanti",
+    "Modo": "Modalità",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "Controlla non accelera nulla: confronta ogni richiesta con Windows, per trovare errori",
+    "Rápido": "Veloce",
+    "Conferir": "Controlla",
+    "Juntar giros da roda": "Unisci i giri della rotella",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "Se la rotella gira più veloce di quanto Premiere disegni, i giri in coda diventano un solo passo con la stessa distanza. Solo in modalità Veloce"
+  },
+  "ja": {
+    "Timeline leve": "軽いタイムライン",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "重いシーケンスのスクロールとズームを高速化",
+    "Modo": "モード",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "「確認」は高速化せず、全リクエストをWindowsと比較してエラーを探します",
+    "Rápido": "高速",
+    "Conferir": "確認",
+    "Juntar giros da roda": "ホイール回転をまとめる",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "ホイールがPremiereの描画より速い場合、待ちの回転を同じ距離の1回にまとめます。高速モードのみ"
+  },
+  "ko": {
+    "Timeline leve": "가벼운 타임라인",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "무거운 시퀀스에서 더 빠른 스크롤과 확대/축소",
+    "Modo": "모드",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "확인은 속도를 높이지 않습니다. 모든 요청을 Windows와 비교해 오류를 찾습니다",
+    "Rápido": "빠름",
+    "Conferir": "확인",
+    "Juntar giros da roda": "휠 회전 합치기",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "휠이 Premiere가 그리는 속도보다 빠르게 돌면 쌓인 회전이 같은 거리의 한 번 이동으로 합쳐집니다. 빠름 모드 전용"
+  },
+  "ru": {
+    "Timeline leve": "Лёгкая шкала",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "Быстрее прокрутка и зум тяжёлых последовательностей",
+    "Modo": "Режим",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "«Проверить» не ускоряет: сверяет каждый запрос с Windows для поиска ошибок",
+    "Rápido": "Быстрый",
+    "Conferir": "Проверить",
+    "Juntar giros da roda": "Объединять щелчки колеса",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "Если колесо крутится быстрее, чем рисует Premiere, щелчки в очереди объединяются в один шаг на то же расстояние. Только в режиме «Быстрый»"
+  },
+  "zh": {
+    "Timeline leve": "轻量时间轴",
+    "Rolagem e zoom mais rápidos em sequências pesadas": "大型序列中滚动和缩放更快",
+    "Modo": "模式",
+    "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro": "\"检查\"不会加速：它把每个请求与 Windows 对比，用于排查错误",
+    "Rápido": "快",
+    "Conferir": "查看",
+    "Juntar giros da roda": "合并滚轮转动",
+    "Se a roda gira mais rápido que o Premiere desenha, os giros em fila viram um passo só, com a mesma distância. Só vale no modo Rápido": "如果滚轮转得比 Premiere 绘制快，排队的转动会合成一步，距离相同。仅\"快速\"模式有效"
+  }
+}

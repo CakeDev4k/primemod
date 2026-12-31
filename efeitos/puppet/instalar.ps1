@@ -18,7 +18,14 @@ if (!$admin) {
   if (Test-Path $pasta) { Remove-Item $pasta -Recurse -Force }
 } else {
   New-Item -ItemType Directory -Force $pasta | Out-Null
-  Copy-Item $Origem "$pasta\PuppetPrime.aex" -Force
+  # Escreve ao lado, confere e só então troca, num passo só: copiando por cima, faltar disco ou desligar o PC no meio deixava o Premiere
+  # com meio efeito. O Premiere só lê *.aex.
+  $alvo = "$pasta\PuppetPrime.aex"; $novo = "$alvo.novo"
+  try {
+    Copy-Item $Origem $novo -Force
+    if ((Get-FileHash $Origem).Hash -ne (Get-FileHash $novo).Hash) { throw 'A copia saiu diferente.' }
+    if (Test-Path $alvo) { [IO.File]::Replace($novo, $alvo, [NullString]::Value) } else { [IO.File]::Move($novo, $alvo) }
+  } finally { if (Test-Path $novo) { Remove-Item $novo -Force } }
 }
 if ($Remover) { Write-Host 'Efeito removido.' }
 elseif ((Get-FileHash $Origem).Hash -eq (Get-FileHash "$pasta\PuppetPrime.aex").Hash) { Write-Host 'Efeito instalado.' }

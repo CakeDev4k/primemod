@@ -46,7 +46,8 @@ HINSTANCE eu() {
     return m;
 }
 void soltar() {
-    if (g_d) { if (IsWindow(g_de)) g_d->fechar(); delete g_d; }
+    // Também com a janela já fechada: a imagem, a placa e a camada são minhas, e ficavam para trás a cada timeline fechada.
+    if (g_d) { g_d->fechar(); delete g_d; }
     g_d = nullptr;
     g_de = nullptr;
 }
@@ -90,6 +91,13 @@ HWND timelineEm(const MSG& m) {
     return nullptr;
 }
 
+// Os giros que alguém tira da fila enquanto este é atendido, com as mesmas teclas: foram junto com ele.
+int g_mais = 0, g_comTeclas = 0;
+LRESULT CALLBACK tirados(int n, WPARAM w, LPARAM l) {
+    const MSG* m = (MSG*)l;
+    if (n == HC_ACTION && w & PM_REMOVE && m->message == WM_MOUSEWHEEL && LOWORD(m->wParam) == g_comTeclas) g_mais += GET_WHEEL_DELTA_WPARAM(m->wParam);
+    return CallNextHookEx(nullptr, n, w, l);
+}
 template <class F>
 LRESULT entregar(const MSG* m, F original) {
     if (!m || g_fim || g_dentro) return original(m);
@@ -108,7 +116,14 @@ LRESULT entregar(const MSG* m, F original) {
     const int topo = std::max(0, t.regua - (int)(28 * t.e));
     // O começo das faixas é achado pela régua e varia uns pontos com a rolagem: no meio de um deslize, vale o de antes.
     static SIZE tam{};
-    if (!g_d->ativo() || tam.cx != t.tam.cx || tam.cy != t.tam.cy) g_d->area({t.esq, topo, t.dir, t.fundo}, t.regua + (int)(4 * t.e) - topo);
+    if (!g_d->ativo() || tam.cx != t.tam.cx || tam.cy != t.tam.cy) {
+        // Até a última linha das faixas: numa sobra, a agulha de verdade apareceria já no lugar final, adiantada do resto dela.
+        int fundo = t.tam.cy - (int)std::lround(24 * t.e);
+        const int de = t.tam.cy - (int)(30 * t.e);
+        achar::Foto pe;
+        if (achar::fotografar(h, {t.esq, de, t.dir, t.tam.cy - (int)(14 * t.e)}, pe)) fundo = de + fimDasFaixas(pe, fundo - de);
+        g_d->area({t.esq, topo, t.dir, fundo}, t.regua + (int)(4 * t.e) - topo);
+    }
     tam = t.tam;
     POINT mouse{GET_X_LPARAM(m->lParam), GET_Y_LPARAM(m->lParam)};
     ScreenToClient(h, &mouse);
@@ -117,9 +132,13 @@ LRESULT entregar(const MSG* m, F original) {
     g_d->duracao = g_duracao;
     const bool vai = g_d->antes(GET_WHEEL_DELTA_WPARAM(m->wParam), (m->wParam & (MK_SHIFT | MK_CONTROL)) | (GetKeyState(VK_MENU) < 0 ? 1 << 8 : 0), naArea);
     g_dentro = true;
+    g_mais = 0; g_comTeclas = LOWORD(m->wParam);
+    HHOOK gancho = vai ? SetWindowsHookExW(WH_GETMESSAGE, tirados, nullptr, GetCurrentThreadId()) : nullptr;
     const LRESULT r = original(m);
+    if (gancho) UnhookWindowsHookEx(gancho);
     g_dentro = false;
     if (vai && g_d && IsWindow(h)) {
+        g_d->juntou(g_mais);
         g_d->depois();
         if (g_d->ativo()) SetTimer(g_ctl, 1, 10, nullptr);
     }

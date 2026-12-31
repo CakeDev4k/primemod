@@ -103,6 +103,25 @@ Pinos lerPinos(PF_ParamDef* const* p) {
   return r;
 }
 
+// Um efeito anterior que aumentou o quadro (um Transform, uma sombra) põe a imagem mais para dentro dele, e o Premiere diz quanto. Os
+// pontos do painel seguem contados da imagem, e sem somar isso os pinos pegavam outro lugar da figura. Mas há quadro que já chega com os
+// pontos no lugar. Quem desempata é a imagem: vale o jeito em que mais pinos caem em cima dela.
+void acertar(const PF_InData* in, const Silhueta& s, Pinos& p) {
+  const float ox = float(in->pre_effect_source_origin_x), oy = float(in->pre_effect_source_origin_y);
+  if (ox == 0 && oy == 0) return;
+  auto caem = [&](const Pinos& q) {
+    int n = 0;
+    for (int i = 0; i < q.n; ++i) {
+      const int c = int(std::floor(q.v[i].rx / s.lado())) + 1, l = int(std::floor(q.v[i].ry / s.lado())) + 1;
+      n += c >= 0 && l >= 0 && c < s.cols && l < s.lins && s.tem[size_t(l) * s.cols + c];
+    }
+    return n;
+  };
+  Pinos q = p;
+  for (int i = 0; i < q.n; ++i) { Pino& v = q.v[i]; v = {v.rx + ox, v.ry + oy, v.px + ox, v.py + oy}; }
+  if (caem(q) >= caem(p)) p = q;
+}
+
 Quadro quadroDe(PF_InData* in_data, PF_EffectWorld* w) {
   Quadro q{w->data, int(w->rowbytes), int(w->width), int(w->height), false, 0};
   if (!noPremiere(in_data)) return q; // After: ARGB de 8 bits
@@ -115,14 +134,28 @@ Quadro quadroDe(PF_InData* in_data, PF_EffectWorld* w) {
 }
 
 std::shared_ptr<const Pronta> contas(PF_InData* in_data, PF_ParamDef* const* p, bool comImagem) {
-  const Pinos pinos = lerPinos(p);
+  Pinos pinos = lerPinos(p);
   if (parado(pinos)) return nullptr;
   PF_EffectWorld* e = &p[P_ENTRADA]->u.ld;
   if (e->width <= 0 || e->height <= 0) return nullptr;
   Silhueta s;
-  if (comImagem && e->data && p[P_FORMA]->u.pd.value != FORMA_QUADRO) lerSilhueta(quadroDe(in_data, e), s);
-  else { s.medir(int(e->width), int(e->height)); s.encher(); }
+  const bool inteira = !comImagem || !e->data || p[P_FORMA]->u.pd.value == FORMA_QUADRO, desloca = e->data && (in_data->pre_effect_source_origin_x || in_data->pre_effect_source_origin_y);
+  if (!inteira || desloca) lerSilhueta(quadroDe(in_data, e), s);
+  if (desloca) acertar(in_data, s, pinos);
+  if (inteira) { s.medir(int(e->width), int(e->height)); s.encher(); }
   return preparar(s, pinos, int(p[P_DENSIDADE]->u.fs_d.value));
+}
+
+// O quanto a saída cresce de cada lado. Um pino longe demais não pode pedir um quadro gigante: até um quadro a mais de cada lado, e nunca
+// mais que quatro quadros de área. Com pinos para todos os lados eram nove, 1,2 GB em 4K. Passando disso, cada eixo cresce até o dobro, e
+// os dois lados dele repartem.
+Folga pedida(const Folga& f, int w, int h) {
+  int l = std::min(f.e, w), t = std::min(f.c, h), r = std::min(f.d, w), b = std::min(f.b, h);
+  if (int64_t(w + l + r) * (h + t + b) > int64_t(w) * h * 4) {
+    if (l + r > w) { l = int(int64_t(w) * l / (l + r)); r = w - l; }
+    if (t + b > h) { t = int(int64_t(h) * t / (t + b)); b = h - t; }
+  }
+  return {l, t, r, b};
 }
 
 // Antes de desenhar na CPU, o Premiere pergunta o tamanho da saída: a imagem mais o que a pose joga para fora.
@@ -130,9 +163,8 @@ PF_Err Tamanho(PF_InData* in_data, PF_OutData* out, PF_ParamDef* params[]) {
   const PF_LayerDef* e = &params[P_ENTRADA]->u.ld;
   const auto c = contas(in_data, params, true);
   if (!c) return PF_Err_NONE;
-  // Um pino longe demais não pode pedir um quadro gigante: até um quadro a mais de cada lado.
   const int w = int(e->width), h = int(e->height);
-  const int l = std::min(c->folga.e, w), t = std::min(c->folga.c, h), r = std::min(c->folga.d, w), b = std::min(c->folga.b, h);
+  const auto [l, t, r, b] = pedida(c->folga, w, h);
   anotar("cpu tamanho %dx%d dados %d folga %d,%d,%d,%d", w, h, e->data != nullptr, l, t, r, b);
   if (!(l | t | r | b)) return PF_Err_NONE;
   out->width = w + l + r;
@@ -145,13 +177,17 @@ PF_Err Tamanho(PF_InData* in_data, PF_OutData* out, PF_ParamDef* params[]) {
 PF_Err Desenhar(PF_InData* in_data, PF_ParamDef* params[], PF_LayerDef* saida) {
   PF_EffectWorld* e = &params[P_ENTRADA]->u.ld;
   const Quadro in = quadroDe(in_data, e), out = quadroDe(in_data, saida);
+  const auto c = contas(in_data, params, true);
   int ox = 0, oy = 0; // canto da saída no plano da imagem
   if (in.larg != out.larg || in.alt != out.alt) {
-    ox = -(out.larg - in.larg) / 2; oy = -(out.alt - in.alt) / 2;
+    // Origem 0,0 pode ser a certa (a pose só passa à direita e embaixo) ou o Premiere que não a disse: se o tamanho é o que se pediu em
+    // Tamanho(), vale o canto de lá. Supor o meio andava a imagem inteira.
+    const Folga f = c ? pedida(c->folga, in.larg, in.alt) : Folga{};
     if (in_data->output_origin_x || in_data->output_origin_y) { ox = -int(in_data->output_origin_x); oy = -int(in_data->output_origin_y); }
+    else if (in.larg + f.e + f.d == out.larg && in.alt + f.c + f.b == out.alt) { ox = -f.e; oy = -f.c; }
+    else { ox = -(out.larg - in.larg) / 2; oy = -(out.alt - in.alt) / 2; }
   }
-  const auto c = contas(in_data, params, true);
-  anotar("cpu %dx%d -> %dx%d em %d,%d %s t=%d/%u", in.larg, in.alt, out.larg, out.alt, ox, oy, c ? "deforma" : "copia", int(in_data->current_time), unsigned(in_data->time_scale));
+  anotar("cpu %dx%d (imagem em %d,%d) -> %dx%d em %d,%d %s t=%d/%u", in.larg, in.alt, int(in_data->pre_effect_source_origin_x), int(in_data->pre_effect_source_origin_y), out.larg, out.alt, ox, oy, c ? "deforma" : "copia", int(in_data->current_time), unsigned(in_data->time_scale));
   if (c) desenhar(*c->desenho(out.larg, out.alt, ox, oy), in, out);
   else copiar(in, out, ox, oy);
   return PF_Err_NONE;

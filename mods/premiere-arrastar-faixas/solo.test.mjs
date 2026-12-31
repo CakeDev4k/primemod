@@ -14,9 +14,9 @@ function monta(casa = fs.mkdtempSync(path.join(os.tmpdir(), 'solo-')), ...outro)
   const P = { surda: false, lidas: 0, app: { project: { activeSequence: null } }, seq, ditos: [], agora: 1e6 };
   const jsx = vm.createContext({ $: {}, app: P.app }); vm.runInContext(ler('./solo.jsx'), jsx);
   let bate, faz;
-  const A = { pid: () => '7', escrever: (f, t) => fs.writeFileSync(path.join(dados, f), t), parenting: outro.length ? outro[0] : { estado: () => ({ seq: (P.app.project.activeSequence || {}).sequenceID || '' }) },
+  const A = { pid: () => '7', relogio: (ms, f) => { bate = f; }, escrever: (f, t) => fs.writeFileSync(path.join(dados, f), t), parenting: outro.length ? outro[0] : { estado: () => ({ seq: (P.app.project.activeSequence || {}).sequenceID || '' }) },
     script: () => async (nome, d) => { P.lidas++; const r = JSON.parse(vm.runInContext(`$.thresholdSolo.${nome}(${JSON.stringify(d || {})})`, jsx)); if (!r.ok) throw new Error(r.erro); return r; } };
-  vm.runInNewContext(ler('./agente.js'), { require, process: { env: { LOCALAPPDATA: casa } }, console: { log: (t) => P.ditos.push(t) }, Date: { now: () => P.agora }, setInterval: (f) => { bate = f; }, Agente: { mod: (id, f) => { faz = f(A); } } });
+  vm.runInNewContext(ler('./agente.js'), { require, process: { env: { LOCALAPPDATA: casa } }, console: { log: (t) => P.ditos.push(t) }, Date: { now: () => P.agora }, Agente: { mod: (id, f) => { faz = f(A); } } });
   P.casa = casa; P.pede = (t) => faz['solo-video'](t).catch((e) => P.ditos.push(e.message)); P.diz = () => fs.readFileSync(path.join(dados, 'solo-video-7.txt'), 'utf8');
   P.passa = async (ms) => { P.agora += ms; bate(); await new Promise((f) => setTimeout(f, 20)); };
   P.abre = (s) => (P.app.project.activeSequence = s);

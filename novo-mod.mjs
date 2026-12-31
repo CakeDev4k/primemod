@@ -89,4 +89,4 @@ async function principal(args) {
   const r = criar(o);
   console.log(`Criei mods/${r.id} com ${r.arquivos.join(', ')}.\n\nAgora:\n  1. Escreva o mod em mods/${r.id}/mod.cpp\n  2. pwsh build.ps1 -So ${r.id}      monta (na primeira vez, sem -So)\n  3. node conferir.mjs ${r.id}       diz o que falta para mandar`);
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) principal(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) principal(process.argv.slice(2)).catch((e) => { console.error(e.message); process.exit(1); });

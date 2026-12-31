@@ -1,18 +1,23 @@
-// A tela do Parenting. Quem liga, solta e acompanha é o agente (seguidor.js).
+// A tela do Parenting, uma parte do painel do Mac (mac/painel.html). Quem liga, solta e acompanha é o agente (seguidor.js).
 'use strict';
 (function () {
-  const { el, dica, recado, host, $ } = Base;
+  const { t: tr, el, dica, recado, host, $, cep } = Base;
+  // Só existe no Mac: segue o idioma do Premiere.
+  Idioma.usar(Idioma.de(JSON.parse(cep.getHostEnvironment()).appUILocale));
+  document.documentElement.lang = Idioma.qual();
+  document.querySelectorAll('small, button, h3, #sem').forEach((x) => { if (!x.children.length) x.textContent = tr(x.textContent); });
+  const dela = (tag, texto) => { const x = el(tag); x.textContent = texto; return x; };  // nome de clipe não se traduz
   let pai = null, ocupado = false, E = { pronto: false, linhas: [] };
 
   function desenhar() {
-    $('#pai').textContent = pai ? pai.nome : 'Nenhum';
-    $('#escolher').textContent = pai ? 'Trocar' : 'Usar o selecionado';
+    $('#pai').textContent = pai ? pai.nome : tr('Nenhum');
+    $('#escolher').textContent = tr(pai ? 'Trocar' : 'Usar o selecionado');
     $('#atualizar').disabled = !E.pronto || ocupado; $('#vincular').disabled = !E.pronto || !pai || ocupado; $('#escolher').disabled = !E.pronto || ocupado;
     const c = $('#lista');
     c.textContent = '';
     for (const v of E.linhas) {
       const a = el('article', 'mod'), t = el('div', 'topo'), n = el('div', 'cresce'), b = el('button', 'menor', 'Soltar');
-      n.append(el('b', '', v.nome), el('small', '', 'segue ' + v.pai));
+      n.append(dela('b', v.nome), el('small', '', 'segue ' + v.pai));
       b.disabled = ocupado; b.onclick = () => fazer(() => soltar(v));
       t.append(n, b); a.append(t);
       if (v.aviso) a.append(el('p', 'aviso', v.aviso));
@@ -28,7 +33,9 @@
     const ruim = e.falta || e.problema, era = E.falta || E.problema;
     if (pai && e.seq && pai.seq !== e.seq) pai = null;
     E = e;
-    if (ruim !== era && !ocupado) recado(ruim, 'ruim');
+    // Junto dos botões que ela trava: no pé do painel pareceria um defeito dos outros.
+    const f = $('#falta');
+    if (ruim !== era && f) { f.textContent = tr(ruim || ''); f.hidden = !ruim; } else if (ruim !== era && !ocupado) recado(ruim, 'ruim');
     desenhar();
   }
   const pede = Elo.chamar(chegou);
@@ -67,5 +74,5 @@
       await new Promise((f) => setTimeout(f, E.pronto ? 5000 : 1500));
     }
   })();
-  $('h3').append(dica('Os filhos acompanham sozinhos quando você muda o pai, mesmo com este painel fechado. O movimento herdado fica num efeito Transform do filho, e o vínculo é salvo no projeto'));
+  ($('#ajuda') || $('h3')).append(dica('Os filhos acompanham sozinhos quando você muda o pai, mesmo com este painel fechado. O movimento herdado fica num efeito Transform do filho, e o vínculo é salvo no projeto'));
 })();

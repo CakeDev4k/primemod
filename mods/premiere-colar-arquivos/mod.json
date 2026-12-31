@@ -1,0 +1,13 @@
+{
+  "nome": "Colar arquivos",
+  "resumo": "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "colar",
+  "grupo": "edicao",
+  "ordem": 58,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "user32", "gdiplus", "ole32", "shell32"],
+  "agente": ["agente.js"],
+  "opcoes": []
+}

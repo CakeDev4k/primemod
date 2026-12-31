@@ -118,6 +118,19 @@ export function erros(id, m, arquivos, fonte) {
   return r;
 }
 
+// mods/<id>/idiomas.json: { "en": { "texto em português": "em inglês" }, ... }. Mod da comunidade pode não ter, ou ter só parte.
+export const LINGUAS = createRequire(import.meta.url)('./js/idioma.js').LINGUAS.map((l) => l[0]).filter((l) => l !== 'pt');
+export function errosDosIdiomas(m, t) {
+  const r = [], vaos = (s) => s.split('{}').length;
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return ['idiomas.json precisa ser um objeto'];
+  for (const [l, d] of Object.entries(t)) {
+    if (!LINGUAS.includes(l)) { r.push(`idiomas.json: idioma desconhecido "${l}"`); continue; }
+    for (const [k, v] of Object.entries(d)) if (typeof v !== 'string' || !v || vaos(v) !== vaos(k)) r.push(`idiomas.json: ${l}: "${k}" precisa de um texto com os mesmos {}`);
+  }
+  if (!m.comunidade) for (const l of LINGUAS) for (const k of [m.nome, m.resumo, ...m.opcoes.flatMap((o) => [o.nome, o.dica, ...(o.valores || []).map((v) => v[1])])]) if (k && !Object.hasOwn(t[l] || {}, k)) r.push(`idiomas.json: ${l}: falta "${k}"`);
+  return r;
+}
+
 // O que vai para a DLL. "painel" são as opções que só os scripts do mod leem.
 const doMotor = (m) => Object.fromEntries(m.opcoes.filter((o) => o.chave && !o.painel).map((o) => [o.chave, o.padrao]));
 
@@ -130,7 +143,10 @@ export function ler(pasta = PASTA) {
     let m = null;
     try { m = JSON.parse(fs.readFileSync(path.join(aqui, 'mod.json'), 'utf8')); } catch (e) { ruins.push(`${d.name}: mod.json: ${e.code === 'ENOENT' ? 'não existe' : e.message}`); continue; }
     ruins.push(...erros(d.name, m, arquivos, arquivos.includes('mod.cpp') ? fs.readFileSync(path.join(aqui, 'mod.cpp'), 'utf8') : undefined).map((e) => `${d.name}: ${e}`));
-    r.push({ id: d.name, ...m });
+    let idiomas;
+    if (arquivos.includes('idiomas.json')) { try { idiomas = JSON.parse(fs.readFileSync(path.join(aqui, 'idiomas.json'), 'utf8')); } catch (e) { ruins.push(`${d.name}: idiomas.json: ${e.message}`); } }
+    if (idiomas && Array.isArray(m.opcoes)) ruins.push(...errosDosIdiomas(m, idiomas).map((e) => `${d.name}: ${e}`));
+    r.push({ id: d.name, ...m, ...(idiomas && { idiomas }) });
   }
   if (ruins.length) throw new Error(ruins.join('\n'));
   return r.sort((a, b) => (a.ordem ?? 1000) - (b.ordem ?? 1000) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -153,7 +169,7 @@ export function gravar(saida, pasta = PASTA, so = '') {
   return mods;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [oque, pasta, so] = process.argv.slice(2);
   try {
     if (oque === '--efeito') console.log(marcaDoEfeito(pasta));

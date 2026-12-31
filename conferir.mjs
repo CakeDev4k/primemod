@@ -96,4 +96,4 @@ function principal(args) {
   if (rs.some((r) => r.erro.length)) process.exit(1);
   if (!base) console.log('Falta montar e testar: pwsh build.ps1 -So <id> e pwsh testar.ps1 -So <id>');
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) try { principal(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(1); }
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) try { principal(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(1); }

@@ -1,16 +1,43 @@
 // Roda escondido: põe os mods no Premiere quando ele abre e atende o menu da timeline.
 'use strict';
 (async function () {
+  const local = JSON.parse(Base.cep.getHostEnvironment()).appUILocale || '';
+  for (const m of Mods.CATALOGO) Idioma.por(m.idiomas);
+  Idioma.usar(Idioma.de(local));
   if (Mods.MAC) return; // o Parenting já começou, em agente-parenting.js
   const fs = require('fs'), path = require('path');
   const pedidos = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'pedidos');
   try { fs.mkdirSync(pedidos, { recursive: true }); } catch (e) { return; }
   const reg = await Sistema.ler();
+  // As DLLs dos mods leem daqui em que idioma escrever (nativo/compat/fala.h).
+  if (local && (reg.Motor || {}).Idioma !== local) await Sistema.gravar({ Motor: { Idioma: local } });
+  if (!['pt', 'en', 'es'].includes(Idioma.qual())) try {
+    const f = path.join(path.dirname(pedidos), 'fala.txt');
+    fs.writeFileSync(f + '.novo', Idioma.tudo(Idioma.qual()).map(([k, v]) => k + '\x1f' + v + '\x1e').join('')); fs.renameSync(f + '.novo', f);
+  } catch (e) { console.log('fala: ' + e.message); }
   await Sistema.primeiraVez(reg);
-  try { await Sistema.verQuedas(); } catch (e) { console.log('quedas: ' + e.message); }
+  let laco = false, caiu = [];
+  try { laco = Quedas.emLaco(caiu = await Sistema.verQuedas(), Sistema.quedas(), Date.now()); } catch (e) { console.log('quedas: ' + e.message); }
   const agora = await Sistema.ler();
   // Sem mod ligado, nada entra no Premiere: o painel chama o carregador ao ligar o primeiro.
-  if (Mods.CATALOGO.some((c) => (agora['Config\\' + c.id] || {}).Ligado === '1')) for (let i = 0; i < 5 && (await Sistema.carregar()); i++) await new Promise((f) => setTimeout(f, 4000));
+  // Duas quedas seguidas logo ao abrir, sem se saber de quem: esta abertura fica sem os mods, para a pessoa chegar ao projeto dela.
+  if (laco) Base.cep.evalScript('app.setSDKEventMessage(' + JSON.stringify(Idioma.t('O Premiere caiu duas vezes seguidas ao abrir. Desta vez, abriu sem os mods. Na próxima eles voltam')).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4)) + ', "warning")', () => {});
+  else if (Mods.CATALOGO.some((c) => (agora['Config\\' + c.id] || {}).Ligado === '1')) for (let i = 0; i < 5 && (await Sistema.carregar()); i++) await new Promise((f) => setTimeout(f, 4000));
+
+  // O Windows disse em que mod o Premiere caiu: uma janela avisa e oferece relatar. Só nesta abertura, e depois de o projeto aparecer.
+  if (Relato.deUmMod(caiu, Sistema.relatos.vistos(), Date.now(), Mods.CATALOGO.map((c) => c.id))) setTimeout(() => Base.cep.requestOpenExtension('com.threshold.modspremiere.queda', ''), 5000);
+
+  // Só com o envio ligado pela pessoa no painel. Espera os mods entrarem, e cada problema vai uma vez.
+  setTimeout(async () => {
+    try {
+      const r = await Sistema.ler(), c = r.Config || {}, R = Sistema.relatos;
+      if (c.Relatos !== '1') return;
+      const host = JSON.parse(Base.cep.getHostEnvironment()).appVersion || '', v = R.vistos();
+      const l = caiu.map((q) => [Relato.chaveQueda(q), Relato.daQueda(q)]).concat(Relato.falhas(r, Mods.CATALOGO, Sistema.pid(), host, R.versaoApp()).map((f) => [Relato.chaveMod(f), f])).filter((x) => !v[x[0]]).slice(0, 5);
+      const pc = l.length && c.RelatosPc === '1' ? await R.pc() : null;
+      for (const [chave, base] of l) if ((await R.mandar(Relato.montar(base, { id: R.novoId(), mensagem: '', contato: '', pc }))) === 'ok') R.marcar(chave, 'enviado');
+    } catch (e) { console.log('relato: ' + e.message); }
+  }, 30000);
 
   const raiz = decodeURIComponent(Base.cep.getSystemPath('extension').replace(/^file:\/\/\/?/, '')), dados = path.dirname(pedidos);
   const escapado = (v) => JSON.stringify(v).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4));
@@ -18,7 +45,7 @@
   const onde = (m, arquivo) => { if (!m.pasta) return path.join(raiz, 'mods', m.id, arquivo); Instalados.arquivo(Instalados.ferramentas, m, arquivo); return path.join(m.pasta, arquivo); };
   // O que cada mod recebe em Agente.mod(id, (A) => ...). Descrito em mods/LEIA.md.
   const kit = (m) => ({
-    pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo, ferramentas: window.Oficina,
+    t: Idioma.t, lingua: Idioma.qual, pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo, ferramentas: window.Oficina,
     opcoes: async () => Object.assign(Object.fromEntries(m.opcoes.filter((o) => o.chave).map((o) => [o.chave, o.padrao])), (await Sistema.ler())['Config\\' + m.id + '\\Opcoes']),
     // Por outro nome e trocado no fim: quem lê nunca pega metade.
     escrever: (nome, texto) => { const f = path.join(dados, nome); fs.writeFileSync(f + '.novo', texto); fs.renameSync(f + '.novo', f); },
@@ -29,8 +56,12 @@
       if (v.ok) ok(v); else ruim(new Error(v.erro));
     })),
   });
+  let saiu = false; // a página vai recarregar: nada dela continua
+  // O relógio do Node: o do navegador anda a um passo por segundo numa página escondida, como esta.
+  const pulso = Pulso.criar({ pergunta: () => Base.host('pulso'), depois: (f, ms) => (saiu ? 0 : require('timers').setTimeout(f, ms)), avisa: (id, e) => console.log(id + ': ' + (e.message || e)) });
+  Vivo.ritmo(pulso);
   const mods = window.Agente = AgenteMods.criar({
-    catalogo: Mods.CATALOGO, kit, avisa: (t) => console.log(t),
+    pulso,    catalogo: Mods.CATALOGO, kit, avisa: (t) => console.log(t),
     carregar: (id, arquivo) => new Promise((ok, ruim) => {
       const s = document.createElement('script'), m = Mods.CATALOGO.find((c) => c.id === id);
       if (m.pasta) { s.textContent = Instalados.arquivo(Instalados.ferramentas, m, arquivo).toString('utf8'); document.body.append(s); return ok(); }
@@ -53,26 +84,32 @@
     fs.writeFileSync(s + '.novo', JSON.stringify({ ligado: (r['Config\\' + p.id] || {}).Ligado || '0', motor: String(st.Pid) === Sistema.pid() ? st.Motor : '' })); fs.renameSync(s + '.novo', s);
   }
 
-  let ocupado = false;
+  let ocupado = false, denovo = false;
   async function atender() {
-    if (ocupado) return;
-    ocupado = true;
+    // Um pedido que chega no meio de outro não pode esperar o próximo aviso do Windows, que pode não vir.
+    if (ocupado) { denovo = true; try { mods.anotar(); } catch (e) { /* a pasta sumiu: o próximo aviso cria */ } return; }
+    ocupado = true; denovo = false;
     try {
       const l = fs.readdirSync(pedidos);
-      // Script de um mod mudou (trocar.mjs): a página escondida começa de novo. O cano antigo prenderia o lugar do novo.
-      if (l.includes('recarregar')) { fs.unlinkSync(path.join(pedidos, 'recarregar')); vigia.close(); if (cano) cano.destroy(); location.reload(); return; }
+      // Script de um mod mudou (trocar.mjs): a página escondida começa de novo. O cano antigo prenderia o lugar do novo,
+      // e no CEP os relógios da página velha seguem andando depois da recarga: sem o "saiu", ela se ligaria de novo e calaria o gráfico.
+      if (l.includes('recarregar')) { fs.unlinkSync(path.join(pedidos, 'recarregar')); saiu = true; vigia.close(); if (cano) cano.destroy(); location.reload(); return; }
       for (const f of l) if (/^troca-\d+$/.test(f)) await trocar(f);
       if (!Sistema.pid() && l.length) await Sistema.carregar();
       if (l.includes('acordar')) { fs.unlinkSync(path.join(pedidos, 'acordar')); await Sistema.carregar(); ligarCano(); await iniciar(); }
+      // O motor avisa quando um mod entra ou sai: os relógios de quem saiu param.
+      const mudou = 'mudou-' + Sistema.pid() + '-0';
+      if (l.includes(mudou)) { fs.unlinkSync(path.join(pedidos, mudou)); await iniciar(); }
       await mods.atender(Sistema.pid(), iniciar);
     } catch (e) { /* o próximo aviso tenta de novo */ }
     ocupado = false;
+    if (denovo && !saiu) setTimeout(atender, 0);
   }
   // Diz ao script onde está o motor: o PrimeSearch grava as alças dos presets por ele.
   let avisado = '';
   async function avisarMotor() {
     const pid = Sistema.pid();
-    if (!pid || pid === avisado) return;
+    if (saiu || !pid || pid === avisado) return;
     avisado = pid;
     try { await Base.host('motor', { dll: path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'exec', 'motor-' + pid + '.dll') }); } catch (e) { avisado = ''; }
   }
@@ -81,16 +118,18 @@
   // O gráfico do Effect Controls vive no Premiere e pede tudo por aqui.
   let cano = null, resto = '', fila = Promise.resolve(), vivo = null;
   const responder = (s) => { if (cano) cano.write(s + '\n.\n'); };
+  // Uma resposta que se perde não pode calar os pedidos seguintes: a fila é uma só. Gravar em projeto grande demora mais.
+  const noPrazo = (p, ms) => { let t; return Promise.race([p, new Promise((_, ruim) => { t = setTimeout(() => ruim(new Error('O Premiere não respondeu')), ms); })]).finally(() => clearTimeout(t)); };
   async function pedido(l) {
     if (l[0] === 'V') { if (vivo !== l) return; vivo = null; }
     const dll = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'exec', 'motor-' + Sistema.pid() + '.dll');
     try {
-      const r = await Base.host('grafico', { linha: l, dll });
-      if (r.texto) responder(r.texto);
-    } catch (e) { responder((l[0] === 'L' ? 'A\t' : 'E\t') + String(e.message || e).replace(/[\r\n\t]/g, ' ')); }
+      const r = await noPrazo(Base.host('grafico', { linha: l, dll }), l[0] === 'G' ? 60000 : 6000);
+      if (r.texto) responder(r.texto.replace(/^([AE]\t)([^\n\t]+)/gm, (_, a, b) => a + Idioma.t(b)));
+    } catch (e) { responder((l[0] === 'L' ? 'A\t' : 'E\t') + Idioma.t(String(e.message || e)).replace(/[\r\n\t]/g, ' ')); }
   }
   async function ligarCano() {
-    if (cano || !Sistema.pid()) return;
+    if (saiu || cano || !Sistema.pid()) return;
     const c = cano = require('net').connect('\\\\.\\pipe\\ThresholdMods-curvas-' + Sistema.pid());
     c.setEncoding('utf8');
     c.on('data', (d) => {

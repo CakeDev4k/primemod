@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
 const ID = 'mod-a';
 class El {
@@ -14,18 +15,19 @@ class El {
   *todos() { yield this; for (const f of this.filhos) if (f instanceof El) yield* f.todos(); }
 }
 async function painel() {
+  const foi = [], tem = { vale: false };
   const reg = { Ligado: '1' }, relogios = [], ids = {}, $ = (s) => (ids[s] ||= new El('div')), el = (...a) => new El(...a);
   const Mods = { PAINEIS: [], CATALOGO: [{ id: ID, nome: 'A', resumo: '', grupo: 'edicao', opcoes: [] }], montar: () => [{ id: ID, nome: 'A', resumo: '', grupo: 'edicao', ligado: reg.Ligado === '1', valores: {}, aviso: '', nota: '' }] };
-  const Sistema = { ler: async () => ({}), primeiraVez: async () => false, carregar: async () => 0, acordar() {}, pid: () => '7', quedas: () => [], verQuedas: async () => [], gravar: async (m) => { Object.assign(reg, m['Config\\' + ID]); return true; } };
-  const c = { console, Mods, Sistema, Base: { el, $, dica: el, recado() {}, cep: {} }, Icones: { icone: () => el('svg'), GRUPOS: [['edicao', 'Edição', 'x']], doMod: () => ({ grupo: 'edicao' }) }, Cor: { fechar() {} }, Explica: { MODS: {}, CENAS: {} },
-    addEventListener() {}, clearTimeout() {}, setTimeout: (f) => relogios.push(f), document: { body: el('body') } };
+  const Sistema = { ler: async () => ({}), primeiraVez: async () => false, temExtensao: () => tem.vale, site: (u) => foi.push(u), carregar: async () => 0, acordar() {}, pid: () => '7', quedas: () => [], verQuedas: async () => [], gravar: async (m) => { Object.assign(reg, m['Config\\' + ID]); return true; } };
+  const c = { console, Parceiros: createRequire(import.meta.url)('../js/parceiros.js'), Mods, Sistema, Idioma: createRequire(import.meta.url)('../js/idioma.js'), Base: { t: (s) => s, el, $, dica: el, recado() {}, cep: { requestOpenExtension: (i) => foi.push(i) } }, Icones: { icone: () => el('svg'), GRUPOS: [['edicao', 'Edição', 'x']], doMod: () => ({ grupo: 'edicao' }) }, Cor: { fechar() {} }, Explica: { MODS: {}, CENAS: {} },
+    addEventListener() {}, clearTimeout() {}, setTimeout: (f) => relogios.push(f), document: { body: el('body'), documentElement: {} } };
   c.window = c;
   vm.runInNewContext(fs.readFileSync(new URL('../js/painel.js', import.meta.url), 'utf8'), c);
   // Deixa correr as leituras que o painel faz sozinho depois de cada mudança.
   const assentar = async () => { for (let i = 0; i < 12; i++) { await new Promise(setImmediate); for (const f of relogios.splice(0)) f(); } };
   const achar = (f) => [...$('#corpo').todos()].find(f), chave = () => achar((e) => e.at.role === 'switch');
   await assentar();
-  return { reg, assentar, chave, abrir: () => achar((e) => e.className.includes('abre') && e.onclick).onclick() };
+  return { foi, tem, assentar, textos: () => [...$('#corpo').todos()].map((e) => e.t), voltar: () => $('#voltar').onclick(), clicar: (t) => achar((e) => e.onclick && [...e.todos()].some((f) => f.t === t)).onclick(), reg, chave, abrir: () => achar((e) => e.className.includes('abre') && e.onclick).onclick() };
 }
 
 for (const pagina of [false, true]) test((pagina ? 'na página do mod' : 'na lista') + ', cada clique muda a tela e o que está gravado', async () => {
@@ -37,4 +39,18 @@ for (const pagina of [false, true]) test((pagina ? 'na página do mod' : 'na lis
     assert.equal(p.reg.Ligado, quer, 'gravado');
     assert.equal(p.chave().at['aria-checked'], String(quer === '1'), 'na tela');
   }
+});
+
+test('extensão de outra pessoa: o crédito aparece, baixa do autor e, instalada, abre', async () => {
+  const p = await painel();
+  p.clicar('Créditos');
+  for (const n of ['Better Premiere', '@noaeditor', 'Zen Mods', '@Zengane_', 'Timeline Tweaks', '@hugoeditor_', 'Sinuosa', '@Felyxeditor']) p.clicar(n);
+  assert.deepEqual(p.foi.splice(0), ['https://plugins.noaeditor.pro/', 'https://x.com/noaeditor', 'https://zengane.gumroad.com/l/zenmods', 'https://x.com/Zengane_', 'https://github.com/mechugo/timeline-tweaks', 'https://x.com/hugoeditor_', 'https://github.com/FelyxArk/sinuosa', 'https://x.com/Felyxeditor']);
+  p.voltar();
+  p.clicar('MultiCam Switch');
+  assert.ok(p.textos().includes('Criado por GPiason'));
+  p.clicar('@GuiPiason'); p.clicar('GitHub: GPiason/MultiCam-Switch'); p.clicar('Baixar');
+  assert.deepEqual(p.foi.splice(0), ['https://x.com/GuiPiason', 'https://github.com/GPiason/MultiCam-Switch', 'https://github.com/GPiason/MultiCam-Switch/releases/tag/v5.0.0']);
+  p.tem.vale = true; await p.assentar(); p.voltar(); p.clicar('MultiCam Switch'); p.clicar('Abrir');
+  assert.deepEqual(p.foi, ['br.gpiason.duocam.panel']);
 });

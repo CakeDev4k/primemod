@@ -99,7 +99,7 @@ template <bool F> void silhueta(const Quadro& q, Silhueta& s) {
       for (int c = 0; c < s.cols; ++c) {
         if (tem[c]) continue;
         for (int x = xs[size_t(c) * 2]; x < xs[size_t(c) * 2 + 1]; ++x)
-          if (Pix<F>::alfa(p + ptrdiff_t(x) * Pix<F>::tam, q.alfa) > PUP_CORTE * (F ? 1 : 0.9f)) { tem[c] = 1; break; }
+          if (Pix<F>::alfa(p + ptrdiff_t(x) * Pix<F>::tam, q.alfa) > PUP_CORTE) { tem[c] = 1; break; }
       }
     }
   });

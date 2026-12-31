@@ -1,0 +1,24 @@
+{
+  "nome": "Texto animado",
+  "resumo": "No texto, em Animar: presets que animam letra por letra, com keyframes e ajustes no Effect Controls",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "linhas",
+  "grupo": "edicao",
+  "ordem": 26,
+  "premiere": {
+    "de": "14.9",
+    "ate": "27.0"
+  },
+  "bibliotecas": [
+    "gdi32",
+    "user32",
+    "comctl32"
+  ],
+  "agente": [
+    "presets.js",
+    "agente.js"
+  ],
+  "efeito": "texto/TextMotion",
+  "opcoes": []
+}

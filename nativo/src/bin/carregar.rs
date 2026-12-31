@@ -1,5 +1,7 @@
 //! Põe o motor no Premiere que abriu este programa (ou no do pid dado) e sai.
-//! Usa o gancho de mensagens do próprio Windows; não precisa de administrador.
+//! Não precisa de administrador. Com `--copia`, só confere e deixa a cópia pronta: quem a põe para dentro é o script do Premiere.
+//! Sem isso, usa o gancho de mensagens do Windows. É a reserva: a tabela de ganchos é curta, vale para todos os programas da sessão, e
+//! cheia recusa qualquer arquivo novo (erro 126) até a pessoa sair da conta. Aconteceu nesta máquina em 31/12/2026.
 #![windows_subsystem = "windows"]
 use motor::ficha::sha256;
 use motor::registro::{gravar, w, RAIZ};
@@ -44,10 +46,10 @@ fn main() {
     std::process::exit(codigo);
 }
 
-// 0 pronto, 2 não achou o Premiere, 3 sem janela, 4 o Windows recusou, 5 o motor não entrou, 6 motor.dll incompleto ou trocado.
+// 0 pronto, 2 não achou o Premiere, 3 sem janela, 4 o Windows recusou, 5 o motor não entrou, 6 motor.dll incompleto ou trocado, 7 a cópia está pronta.
 unsafe fn rodar() -> i32 {
     let ps = processos();
-    let mut pid = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(0u32);
+    let mut pid = std::env::args().skip(1).find_map(|a| a.parse().ok()).unwrap_or(0u32);
     if pid == 0 {
         let mut p = GetCurrentProcessId();
         for _ in 0..8 {
@@ -78,6 +80,7 @@ unsafe fn rodar() -> i32 {
     let (Ok(dll), Ok(certo)) = (std::fs::read(pasta.join("motor.dll")), std::fs::read_to_string(pasta.join("motor.sha256"))) else { return 6 };
     if sha256(&dll).as_deref() != Some(certo.trim()) { return 6; }
     let _ = std::fs::write(&copia, &dll);
+    if std::env::args().any(|a| a == "--copia") { return 7; }
     let dll = LoadLibraryW(w(&copia.to_string_lossy()).as_ptr());
     if dll.is_null() { return 4; }
     let Some(f) = GetProcAddress(dll, c"th_entrada".as_ptr() as *const u8) else { return 4 };

@@ -64,14 +64,14 @@ $.thresholdAninhar = (function () {
   // clipe, e os controles do template ficam de fora, porque vao para dentro.
   function tempos(k, de) { var r = [], i; for (i = 0; i < k.length; i++) r.push(de === null ? k[i].ticks : Math.round((num(k[i].ticks) - de) / 254016000)); return r.join("/"); }
   function retrato(c, solto) {
-    var de = solto ? num(c.inPoint.ticks) : null, r = solto ? [c.start.ticks, c.end.ticks, c.getSpeed()] : [c.start.ticks, c.end.ticks, c.inPoint.ticks, c.outPoint.ticks, c.getSpeed(), c.isSpeedReversed()], i, j, p, x;
+    var de = solto ? num(c.inPoint.ticks) : null, r = solto ? [c.start.ticks, c.end.ticks, c.getSpeed()] : [c.start.ticks, c.end.ticks, c.inPoint.ticks, c.outPoint.ticks, c.getSpeed(), c.isSpeedReversed()], i, j, k, p, x;
     for (i = 0; i < c.components.numItems; i++) {
       x = c.components[i];
       if (solto && String(x.matchName) === CAPSULA) continue;
       r.push(String(x.matchName));
       for (j = 0; j < x.properties.numItems; j++) {
         p = x.properties[j];
-        try { r.push(p.isTimeVarying() ? "k" + tempos(p.getKeys(), de) : String(p.getValue())); } catch (e) { r.push("?"); }
+        try { k = p.isTimeVarying() && p.getKeys(); r.push(k && k.length ? "k" + tempos(k, de) : String(p.getValue())); } catch (e) { r.push("?"); }
       }
     }
     return r;
@@ -110,6 +110,8 @@ $.thresholdAninhar = (function () {
   function deixar(q) {
     var s = sequencia(), l = videos(s), nao = impede(l, s), c = l[0], item, antes, t, n, d, era, erro = "", falta, nome, ini, volta;
     if (nao) throw new Error(nao);
+    // soDireto: no Mac nao ha a janela nativa que da os comandos de menu da copia.
+    if (templo(c) && q.soDireto) throw new Error("Texto e template s\u00f3 com o Nest do pr\u00f3prio Premiere");
     if (templo(c)) return copiar(q, s, c);
     item = c.projectItem; t = tamanho(c); era = retrato(c); antes = ids(); nome = q.nome || sugestao(q.prefixo);
     ini = c.inPoint.seconds;
@@ -127,7 +129,9 @@ $.thresholdAninhar = (function () {
       if (num(d.inPoint.ticks) && d.inPoint.seconds !== 3600) throw new Error("A origem n\u00e3o come\u00e7a do zero");
       // O corte do clipe conta a partir do comeco da origem. Imagem parada pode comecar em 1 h: ela e esticada ate la.
       falta = num(c.outPoint.ticks) - num(d.end.ticks);
-      if (falta > 0) { d.end = tempo(num(c.outPoint.ticks)); if (num(d.end.ticks) < num(c.outPoint.ticks) - num(n.timebase)) throw new Error("A origem \u00e9 mais curta que o clipe"); }
+      if (falta > 0) { $.thresholdMods.porFim(n, d, num(c.outPoint.ticks)); if (num(d.end.ticks) < num(c.outPoint.ticks) - num(n.timebase)) throw new Error("A origem \u00e9 mais curta que o clipe");
+        // Esticar nao acerta a saida, e a copia desta sequencia (Desfazer nest) sairia com ela antes da entrada.
+        if (d.outPoint) $.thresholdMods.porSaida(d, num(d.inPoint.ticks) + num(d.end.ticks) - num(d.start.ticks)); }
       trocar(c, n.projectItem, ini, true);
       if (String(c.projectItem.nodeId) !== String(n.projectItem.nodeId)) erro = "O Premiere n\u00e3o trocou a origem do clipe";
       else if ((erro = mudou(era, retrato(c)))) erro = "A troca mudaria " + erro + " do clipe";
@@ -178,6 +182,8 @@ $.thresholdAninhar = (function () {
     for (t = 0; t < n.audioTracks.numTracks; t++) for (x = n.audioTracks[t].clips, i = x.numItems - 1; i >= 0; i--) x[i].remove(false, false);
     v = dentro(n);
     if (v.length !== 1) throw new Error("O Premiere copiou " + v.length + " clipes em vez de um");
+    // O comando copia o que estiver selecionado na hora: se a pessoa clicou em outro clipe, e ele que veio.
+    if (String(v[0].c.name) !== String(A.c.name) || Math.abs(num(v[0].c.end.ticks) - num(v[0].c.start.ticks) - num(A.era[1]) + num(A.era[0])) > num(A.s.timebase)) throw new Error("A sele\u00e7\u00e3o mudou");
     ajustar(n, A.t);
     app.project.openSequence(n.sequenceID);
     limpar(v[0].c, naQE(v[0].v, v[0].c));
@@ -205,16 +211,19 @@ $.thresholdAninhar = (function () {
   // Depois de o foco voltar para a timeline: antes disso, abrir uma sequencia nao a poe na frente.
   function terminar() { if (A && A.abrir) app.project.openSequence(A.n.sequenceID); A = null; return {}; }
   function monitor() { try { if (A.fonte) app.sourceMonitor.openProjectItem(A.fonte); else app.sourceMonitor.closeClip(); } catch (e) {} }
+  // Desfaz ate o historico voltar a un. Se o numero nao anda, para: com ele travado, repetir apagaria o trabalho da pessoa.
+  function desfazerAte(un, max) { var i, h = num(qe.project.undoStackIndex()), x; for (i = 0; i < max && h > un; i++) { qe.project.undo(); x = num(qe.project.undoStackIndex()); if (x >= h) return; h = x; } }
+  function emUso(s, n) { var t, i, x; for (t = 0; t < s.videoTracks.numTracks; t++) for (x = s.videoTracks[t].clips, i = 0; i < x.numItems; i++) if (x[i].projectItem && String(x[i].projectItem.nodeId) === String(n.projectItem.nodeId)) return true; return false; }
   // Volta tudo: desfaz o que foi feito no clipe e tira a sequencia nova.
   function desistir() {
-    var i;
     if (!A) return {};
     devolverMarcas();
     app.project.openSequence(A.s.sequenceID);
-    if (A.un >= 0) for (i = 0; i < 40 && num(qe.project.undoStackIndex()) > A.un; i++) qe.project.undo();
+    if (A.un >= 0) desfazerAte(A.un, 40);
     if (A.un >= 0) monitor();
     A.n = A.n || nova(A.antes);
-    if (A.n) app.project.deleteSequence(A.n);
+    // Se o desfazer nao pegou, o clipe da pessoa ainda usa a sequencia nova: apagar levaria ele junto.
+    if (A.n && !emUso(A.s, A.n)) app.project.deleteSequence(A.n);
     app.project.openSequence(A.s.sequenceID);
     A = null;
     return {};
@@ -243,7 +252,7 @@ $.thresholdAninhar = (function () {
       zerar(movimento(c), B.m);
       if (valores(movimento(c)).split("|").slice(0, B.m.length).join("|") !== B.m.join("|")) throw new Error("O Movimento n\u00e3o passou igual");
     } catch (e) {
-      for (i = 0; i < 80 && num(qe.project.undoStackIndex()) > B.un; i++) qe.project.undo();
+      desfazerAte(B.un, 80);
       B = null;
       throw e;
     }

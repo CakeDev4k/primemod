@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { ler as doProjeto } from '../catalogo.mjs';
 import { porEfeito } from './efeito-falso.mjs';
-import { empacotar, publica, novaChave } from '../empacotar.mjs';
+import { empacotar, empacotarMac, publica, novaChave } from '../empacotar.mjs';
 const require = createRequire(import.meta.url), I = require('../js/instalados.js');
 const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url))), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-inst-'));
 const par = () => crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey, k = par(), chave = publica(k), AN = 'premiere-aninhar', TEMA = 'premiere-pro-theme';
@@ -69,7 +69,7 @@ test('efeito: vai no lacre do mod e na lista, e só se saiu deste código', () =
   const P = 'premiere-puppet', d = path.join(pac, 'mods', P), l = I.lerLacre(fs.readFileSync(path.join(d, 'lacre.txt'), 'utf8')), lista = JSON.parse(fs.readFileSync(path.join(pac, 'lista.json'), 'utf8'));
   assert.deepEqual(fs.readFileSync(path.join(d, 'PuppetPrime.aex')), fs.readFileSync(AEX));
   assert.equal(l.arquivos['PuppetPrime.aex'], I.sha(crypto, fs.readFileSync(AEX)));
-  assert.deepEqual(lista.mods.filter((m) => m.efeito).map((m) => [m.id, m.efeito]), [[P, 'PuppetPrime']]);
+  assert.deepEqual(lista.mods.filter((m) => m.efeito).map((m) => [m.id, m.efeito]), [['premiere-texto-animado', 'TextMotion'], [P, 'PuppetPrime']]);
   let n = 0; const faz = () => empacotar(path.join(tmp, 'e' + ++n), k, { bin, chave });
   com(AEX, vira, () => assert.throws(faz, /não é deste código/));
   com(MARCA, (b) => { b[0] ^= 1; return b; }, () => assert.throws(faz, /não é deste código/));
@@ -100,6 +100,29 @@ test('painel assinado: só passa se é o mesmo, mais a assinatura; e o app entra
   assert.deepEqual(l.app, { versao: '0.2.0', arquivo: path.basename(app), sha256: I.sha(crypto, 'app') });
   fs.writeFileSync(path.join(s, 'a-mais.js'), ''); assert.throws(() => faz(), /a mais/); fs.unlinkSync(path.join(s, 'a-mais.js'));
   com(path.join(s, 'js', 'painel.js'), vira, () => assert.throws(() => faz(), /diferente/));
+});
+
+test('Mac: o painel do Parenting e os efeitos que houver, e nenhum mod do Windows', () => {
+  const m = path.join(tmp, 'mac'), dele = path.join(m, 'com.threshold.modspremiere'), por = (f, b) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); }; let n = 0;
+  const faz = (o) => { const d = path.join(tmp, 'mac' + ++n); empacotarMac(d, k, { pasta: m, chave, ...o }); return [d, JSON.parse(fs.readFileSync(path.join(d, 'lista.json'), 'utf8'))]; };
+  por(path.join(dele, 'CSXS', 'manifest.xml'), '<ExtensionManifest ExtensionBundleVersion="0.9.1">'); assert.throws(() => faz(), /gravador\.ccx/);
+  por(path.join(dele, 'gravador.ccx'), 'z'); por(path.join(dele, '.DS_Store'), 'x');
+  assert.deepEqual(faz()[1].mods, [], 'sem nenhum efeito, vai só o painel');
+  por(path.join(dele, 'mac', 'catalogo.js'), 'window.CATALOGO = [{"nome":"Alinhar","idiomas":{"en":{"Alinhar":"Align","outro":"x"}}}];\n');
+  // Um .plugin com os dois processadores, no formato que o Mac usa.
+  const gordo = (...tipos) => { const b = Buffer.alloc(8 + tipos.length * 20); b.writeUInt32BE(0xcafebabe, 0); b.writeUInt32BE(tipos.length, 4); tipos.forEach((t, i) => b.writeUInt32BE(t, 8 + i * 20)); return b; };
+  const p = path.join(m, 'efeitos', 'PuppetPrime.plugin', 'Contents'), bin = path.join(p, 'MacOS', 'PuppetPrime');
+  por(path.join(p, 'Info.plist'), '<key>CFBundleShortVersionString</key><string>0.1.0</string>'); por(bin, gordo(0x0100000c)); assert.throws(() => faz(), /Intel/);
+  por(bin, gordo(0x01000007, 0x0100000c)); assert.throws(() => faz(), /assinatura simples/);
+  por(path.join(p, '_CodeSignature', 'CodeResources'), 'c'); por(path.join(m, 'PrimeMod_0.2.0_universal.dmg'), 'd');
+  const [d, l] = faz({ app: path.join(m, 'PrimeMod_0.2.0_universal.dmg') }), lacre = fs.readFileSync(path.join(d, 'mods', 'efeito-puppet', 'lacre.txt'), 'utf8');
+  assert.equal(l.tipo, 'primemod-lista-mac'); assert.deepEqual(l.mods.map((x) => [x.id, x.efeito, x.versao, x.lacre]), [['efeito-puppet', 'PuppetPrime', '0.1.0', I.sha(crypto, lacre)]]);
+  assert.match(lacre, /^primemod-mod 1\nid=efeito-puppet\nversao=0\.1\.0\nsistema=mac\narquivo:PuppetPrime\.plugin\/Contents\/Info\.plist=/);
+  assert.equal(lacre.match(/^arquivo:/gm).length, 3); assert.deepEqual(Object.keys(l.painel.arquivos).sort(), ['CSXS/manifest.xml', 'gravador.ccx', 'mac/catalogo.js']);
+  assert.deepEqual(l.painel.ferramentas, [{ nome: 'Alinhar', idiomas: { en: { Alinhar: 'Align' } } }]);
+  assert.equal(l.app.arquivo, 'PrimeMod_0.2.0_universal.dmg'); assert.throws(() => faz({ app: path.join(p, 'Info.plist') }), /PrimeMod_/);
+  // O painel do Windows não aceita a lista do Mac: cada sistema tem a dele.
+  assert.throws(() => { const r = I.lerLista(crypto, chave, fs.readFileSync(path.join(d, 'lista.json')), fs.readFileSync(path.join(d, 'lista.assinatura')), 0); if (!r) throw new Error('nada'); });
 });
 
 test('chave nova: com senha, fora do projeto e nunca por cima', () => {

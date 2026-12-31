@@ -53,6 +53,35 @@ static HRGN Rodar(LONG modo, const std::function<void()>& f) {
     return r;
 }
 static int g_falhas = 0;
+/*
+    A dvaui.dll dos Premieres instalados, só lida. O mod acredita que tudo que tira área da fila passa
+    pelos ganchos dele; se uma versão usar outra função para isso, um pedaço da timeline ficaria velho.
+*/
+static void FilaDoPremiere(const wchar_t* ano) {
+    wchar_t arq[MAX_PATH];
+    swprintf(arq, MAX_PATH, L"C:\\Program Files\\Adobe\\Adobe Premiere Pro %ls\\dvaui.dll", ano);
+    HMODULE m = LoadLibraryExW(arq, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!m) return printf("pulado: sem %ls\n", ano), void();
+    const BYTE* b = (const BYTE*)((ULONG_PTR)m & ~(ULONG_PTR)3);
+    const auto* nt = (const IMAGE_NT_HEADERS*)(b + ((const IMAGE_DOS_HEADER*)b)->e_lfanew);
+    const auto* i = (const IMAGE_IMPORT_DESCRIPTOR*)(b + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    bool pede = false, atende = false, outro = false;
+    for (; i->Name; i++) {
+        if (_stricmp((const char*)b + i->Name, "USER32.dll")) continue;
+        for (auto* t = (const IMAGE_THUNK_DATA*)(b + i->OriginalFirstThunk); t->u1.AddressOfData; t++) {
+            if (IMAGE_SNAP_BY_ORDINAL(t->u1.Ordinal)) continue;
+            const char* n = ((const IMAGE_IMPORT_BY_NAME*)(b + t->u1.AddressOfData))->Name;
+            pede |= !strcmp(n, "InvalidateRect");
+            atende |= !strcmp(n, "BeginPaint");
+            for (const char* x : {"ExcludeUpdateRgn", "ScrollDC", "EndDeferWindowPos", "SetWindowRgn", "LockWindowUpdate", "PrintWindow"})
+                if (!strcmp(n, x)) outro = true, printf("       %ls usa %s\n", ano, n);
+        }
+    }
+    FreeLibrary(m);
+    const bool ok = pede && atende && !outro;
+    printf("%s a fila do Premiere %ls so muda por onde o mod ve\n", ok ? "ok   " : "FALHA", ano);
+    g_falhas += !ok;
+}
 static LONG64 g_marca = 0;
 static void Caso(const char* nome, bool devePular, const std::function<void()>& f) {
     HRGN a = Rodar(kDesligado, f);
@@ -187,7 +216,8 @@ int main() {
     };
     const auto conferir = [&](const char* nome, bool ok) { printf("%s %s\n", ok ? "ok   " : "FALHA", nome); g_falhas += !ok; };
     RegDeleteTreeW(HKEY_CURRENT_USER, g_chave);
-    conferir("versao: do 2024 em diante", VersaoAceita(24) && VersaoAceita(27) && VersaoAceita(30) && !VersaoAceita(23) && !VersaoAceita(0));
+    conferir("versao: do 2020 em diante", VersaoAceita(14) && VersaoAceita(24) && VersaoAceita(27) && VersaoAceita(30) && !VersaoAceita(13) && !VersaoAceita(0));
+    for (const wchar_t* ano : {L"2020", L"2024"}) FilaDoPremiere(ano);
     conferir("versao errada nao liga", !PodeLigar(false) && !wcscmp(estado(), L"versao"));
     g_prazo = 150;
     conferir("versao certa liga depois", PodeLigar(true) && !wcscmp(estado(), L"carregando"));

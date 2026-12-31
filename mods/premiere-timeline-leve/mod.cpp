@@ -2,7 +2,7 @@
 // @id              premiere-timeline-leve
 // @name            Premiere: timeline leve
 // @description     Pula os pedidos de redesenho repetidos da timeline e junta os giros da roda que estão em fila.
-// @version         0.3.0
+// @version         0.3.1
 // @author          Threshold Editor
 // @include         Adobe Premiere Pro.exe
 // @architecture    x86-64
@@ -349,8 +349,11 @@ static void Anotar(const wchar_t* nome, const wchar_t* valor) {
     RegSetKeyValueW(HKEY_CURRENT_USER, g_chave, nome, REG_SZ, valor, (DWORD)((wcslen(valor) + 1) * sizeof(wchar_t)));
 }
 
-// Só usa funções do Windows, iguais em toda versão. Antes do 2024 nunca foi conferido.
-static bool VersaoAceita(DWORD maior) { return maior >= 24; }
+// Só usa funções do Windows, iguais em toda versão. O que ele supõe do Premiere foi conferido nas DLLs
+// do 14.9 (2020) e do 24.0, e é a mesma coisa: a dvaui pede o redesenho com InvalidateRect sem apagar o
+// fundo, só o BeginPaint atende a fila, e a roda anda em passos inteiros de 120 (30 px por passo de lado,
+// 15 na vertical, 10% de zoom). Antes do 14.9 ninguém conferiu.
+static bool VersaoAceita(DWORD maior) { return maior >= 14; }
 
 static bool VersaoDoPrograma(DWORD (&v)[3]) {
     wchar_t exe[1024];

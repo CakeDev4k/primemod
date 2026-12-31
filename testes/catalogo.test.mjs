@@ -14,7 +14,7 @@ const liga = (o) => ({ tipo: 'liga', chave: 'x', nome: 'X', padrao: 'true', ...o
 const de = (o, fonte) => erros('meu-mod', base(o), ['mod.cpp', 'agente.js'], fonte).join('\n');
 
 test('os mods do projeto estão certos, na ordem do painel', () => {
-  assert.deepEqual(ler().filter((m) => !m.comunidade).map((m) => m.nome), ['Tema', 'Ícones nas faixas', 'Curvas', 'Puppet', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Gestos do mouse', 'Tocar sem parar', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest']);
+  assert.deepEqual(ler().filter((m) => !m.comunidade).map((m) => m.nome), ['Tema', 'Cor automática', 'Ícones nas faixas', 'Selos do Parent', 'Menus', 'Curvas', 'Expressões', 'Texto animado', 'Puppet', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Minimapa', 'Miniatura ao passar o mouse', 'J-Cut e L-Cut', 'Gestos do mouse', 'Alinhar e distribuir', 'Tocar sem parar', 'Colar arquivos', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest', 'Desfazer nest', 'Raio-X do peso']);
 });
 
 test('uma pasta nova aparece sozinha; o modelo, não', () => {
@@ -65,7 +65,7 @@ test('agente: cada pedido vai para o mod dele, e um mod quebrado não leva os ou
   await iniciar(); await iniciar();
   assert.deepEqual(abriu, ['ruim', 'mudo', 'a', 'igual'], 'desligado não entra; quem falhou não é tentado de novo');
   assert.deepEqual(ditos, ['ruim: quebrou', 'mudo: agente.js não chamou Agente.mod', 'igual: o pedido "um" já é de outro mod']);
-  por('um-7-1', 'x'); por('um-dois-7-2', 'y'); por('um-8-3', 'de outro Premiere'); por('um-8-4', 'velho', 20000); por('falha-7-5', ''); por('sem-dono-7-6', ''); por('anotação.txt', '');
+  por('um-7-1', 'x'); por('um-dois-7-2', 'y'); por('um-8-3', 'de outro Premiere'); por('um-8-4', 'velho', 130000); por('falha-7-5', ''); por('sem-dono-7-6', ''); por('anotação.txt', '');
   await A.atender('7', iniciar);
   assert.deepEqual(feito, ['um x', 'um-dois y']);
   assert.deepEqual([...pasta.keys()], ['um-8-3', 'falha-7-5', 'sem-dono-7-6', 'anotação.txt'], 'pedido velho sai, pedido sem dono espera');

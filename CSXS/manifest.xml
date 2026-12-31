@@ -3,6 +3,7 @@
   <ExtensionList>
     <Extension Id="com.threshold.modspremiere.panel" Version="0.3.0" />
     <Extension Id="com.threshold.modspremiere.agente" Version="0.3.0" />
+    <Extension Id="com.threshold.modspremiere.queda" Version="0.3.0" />
   </ExtensionList>
   <ExecutionEnvironment>
     <HostList><Host Name="PPRO" Version="[14.0,99.9]" /></HostList>
@@ -31,10 +32,16 @@
             <Size><Height>560</Height><Width>360</Width></Size>
             <MinSize><Height>260</Height><Width>280</Width></MinSize>
           </Geometry>
+          <Icons><Icon Type="Normal">./styles/icone.png</Icon></Icons>
         </UI>
       </DispatchInfo>
     </Extension>
-    <!-- Invisivel: carrega os mods quando o Premiere abre e atende o menu da timeline. -->
+    <!-- Invisivel: carrega os mods quando o Premiere abre e atende o menu da timeline.
+         Sem disable-software-rasterizer de proposito: com ele nao ha processo de video, quem compoe a tela e o processo principal,
+         e no Chromium do 2020 o Display::Resize as vezes chega antes da tela existir. O processo caia em 1 abertura de cada 12,
+         e os mods ficavam mudos ate fechar o Premiere. O processo de video custa 11 MB no 2020 e uns 13 MB de memoria fisica no 2027 (la reserva mais 108 MB, quase tudo sem uso).
+         Nao acrescente disable-features (para tirar o processo reserva, 16 MB): no 2020 toma o lugar da lista da Adobe
+         e os dois paineis morrem ao abrir, 5 em 5. No 2024 funciona, mas aqui nao ha como separar por versao. -->
     <Extension Id="com.threshold.modspremiere.agente">
       <DispatchInfo>
         <Resources>
@@ -45,7 +52,6 @@
             <Parameter>--mixed-context</Parameter>
             <Parameter>--disable-gpu</Parameter>
             <Parameter>--disable-gpu-compositing</Parameter>
-            <Parameter>--disable-software-rasterizer</Parameter>
           </CEFCommandLine>
         </Resources>
         <Lifecycle>
@@ -58,6 +64,28 @@
         <UI>
           <Type>Custom</Type>
           <Geometry><Size><Height>100</Height><Width>100</Width></Size></Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+    <!-- So abre quando o Windows, ou o motor dos mods, viu que o Premiere caiu dentro de um mod, e fecha sozinha. O Mac nao tem: la nenhum mod roda dentro do Premiere. -->
+    <Extension Id="com.threshold.modspremiere.queda">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./queda.html</MainPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+            <Parameter>--mixed-context</Parameter>
+            <Parameter>--disable-gpu</Parameter>
+            <Parameter>--disable-gpu-compositing</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle><AutoVisible>true</AutoVisible></Lifecycle>
+        <UI>
+          <Type>Modeless</Type>
+          <Geometry>
+            <Size><Height>280</Height><Width>380</Width></Size>
+            <MinSize><Height>240</Height><Width>320</Width></MinSize>
+          </Geometry>
         </UI>
       </DispatchInfo>
     </Extension>

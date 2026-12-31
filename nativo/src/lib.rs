@@ -4,6 +4,7 @@ pub mod alcas;
 pub mod ficha;
 pub mod gancho;
 pub mod lacre;
+pub mod queda;
 pub mod registro;
 pub mod sessao;
 
@@ -14,9 +15,10 @@ use sessao::Sessao;
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_void};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
 use windows_sys::Win32::System::LibraryLoader::*;
 use windows_sys::Win32::System::Registry::*;
@@ -148,6 +150,7 @@ fn ler_opcoes(padroes: &str, id: &str) -> BTreeMap<String, String> {
 
 impl Mod {
     unsafe fn ligar(&mut self, aqui: &Aqui) -> &'static str {
+        if SAINDO.load(Ordering::SeqCst) { return "desligado"; } // o Premiere está fechando
         if pelo_windhawk(&self.id) { return "windhawk"; }
         let Some(ficha) = self.onde.ficha(&self.id) else { return "arquivo" };
         if !ficha.aceita(aqui.versao) {
@@ -180,8 +183,12 @@ impl Mod {
         // Mod sem trava própria: a queda logo depois de ele entrar é anotada aqui.
         let sem_trava = funcao(base, "Th_SemTrava").is_some();
         let chave = format!("{RAIZ}\\{}", self.id);
-        if sem_trava { gravar(&chave, "Estado", "carregando"); }
+        // Na lista da saída antes do "carregando": procurar as funções do Premiere leva até meio segundo, e fechar nesse meio não é queda.
+        let na_saida: &'static [u16] = Box::leak(w(&chave).into_boxed_slice());
+        NO_AR.lock().unwrap_or_else(|e| e.into_inner()).push(na_saida);
+        if sem_trava && !SAINDO.load(Ordering::SeqCst) { gravar(&chave, "Estado", "carregando"); }
         if init() == 0 {
+            NO_AR.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| *c != na_saida);
             if sem_trava { gravar(&chave, "Estado", "recusado"); }
             com_motor(|m| m.soltar(self.dono));
             aqui.sessao.saiu(&self.id);
@@ -203,16 +210,77 @@ impl Mod {
         // A DLL fica na memória de propósito: uma thread pode estar no meio de
         // uma função dela, e tirá-la derrubaria o Premiere.
         self.base = 0;
+        let chave = w(&format!("{RAIZ}\\{}", self.id));
+        NO_AR.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| **c != chave[..]);
         aqui.sessao.saiu(&self.id);
         if self.prova.take().is_some() { gravar(&format!("{RAIZ}\\{}", self.id), "Estado", "desligado"); }
         anotar(&format!("{}: desligado", self.id));
     }
 }
 
+/// Os mods que estão no Premiere, pela chave de cada um no registro: o que a saída precisa, já pronto.
+/// O texto de cada uma fica na memória para sempre (uns 80 bytes por mod ligado): quem está saindo o lê sem segurar a trava.
+static NO_AR: Mutex<Vec<&'static [u16]>> = Mutex::new(Vec::new());
+/// O Premiere está se encerrando: nenhum mod começa mais.
+static SAINDO: AtomicBool = AtomicBool::new(false);
+
+/// Fechar o Premiere logo depois de abrir não é queda: sem isto, quem o abrisse e fechasse em menos de 20 s acharia todos os mods no modo
+/// seguro. Numa queda, ou encerrado à força, o Windows não passa por aqui, e o "carregando" fica para a próxima abertura.
+/// As outras threads já podem ter morrido: nada de esperar uma trava para sempre, nem de pedir memória.
+/// Ou o contrário: duas pedem para encerrar juntas, e a que chega ao fim primeiro mata a outra. Por isso a trava só cobre a cópia da lista, e
+/// cada uma marca todos os mods. Com a trava segura até o fim, a segunda desistia e matava o programa com a lista pela metade: em 31/12/2026
+/// doze mods voltaram no modo seguro sem queda nenhuma.
+unsafe fn saida_normal() {
+    SAINDO.store(true, Ordering::SeqCst);
+    let (mut l, mut n) = ([&[] as &[u16]; 64], 0);
+    for _ in 0..50 {
+        if let Ok(v) = NO_AR.try_lock() { n = v.len().min(l.len()); l[..n].copy_from_slice(&v[..n]); break; }
+        Sleep(1);
+    }
+    const NOME: [u16; 7] = [b'E' as u16, b's' as u16, b't' as u16, b'a' as u16, b'd' as u16, b'o' as u16, 0];
+    const CARREGANDO: [u16; 10] = [b'c' as u16, b'a' as u16, b'r' as u16, b'r' as u16, b'e' as u16, b'g' as u16, b'a' as u16, b'n' as u16, b'd' as u16, b'o' as u16];
+    const LIGADO: [u16; 7] = [b'l' as u16, b'i' as u16, b'g' as u16, b'a' as u16, b'd' as u16, b'o' as u16, 0];
+    for chave in &l[..n] {
+        let mut b = [0u16; 16];
+        let mut t = 32u32;
+        if RegGetValueW(HKEY_CURRENT_USER, chave.as_ptr(), NOME.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), b.as_mut_ptr() as _, &mut t) == 0 && b.starts_with(&CARREGANDO) {
+            RegSetKeyValueW(HKEY_CURRENT_USER, chave.as_ptr(), NOME.as_ptr(), REG_SZ, LIGADO.as_ptr() as _, 14);
+        }
+    }
+}
+/// O Premiere, ao fechar, se encerra com TerminateProcess e código 0, com a janela ainda na tela, e o Windows não avisa as DLLs. Quem cai
+/// também pode terminar assim, mas de dentro do tratamento do erro: aí o "carregando" fica.
+static ENCERRAR: AtomicUsize = AtomicUsize::new(0);
+unsafe fn num_erro() -> bool {
+    let Some(f) = GetProcAddress(GetModuleHandleW(w("ntdll.dll").as_ptr()), c"KiUserExceptionDispatcher".as_ptr() as _) else { return true };
+    let mut q = [std::ptr::null_mut::<c_void>(); 62];
+    let n = RtlCaptureStackBackTrace(0, 62, q.as_mut_ptr(), std::ptr::null_mut()) as usize;
+    q[..n].iter().any(|a| (*a as usize).wrapping_sub(f as usize) < 0x200)
+}
+unsafe extern "system" fn encerrar(p: HANDLE, codigo: u32) -> i32 {
+    if codigo == 0 && GetProcessId(p) == GetCurrentProcessId() { let _ = std::panic::catch_unwind(|| if !num_erro() { saida_normal(); }); }
+    std::mem::transmute::<usize, unsafe extern "system" fn(HANDLE, u32) -> i32>(ENCERRAR.load(Ordering::SeqCst))(p, codigo)
+}
+unsafe fn vigiar_saida() {
+    let k = GetModuleHandleW(w("kernelbase.dll").as_ptr());
+    let Some(alvo) = GetProcAddress(k, c"TerminateProcess".as_ptr() as _) else { return };
+    com_motor(|m| if let Ok(o) = m.preparar(0, alvo as usize, encerrar as *const () as usize) { ENCERRAR.store(o, Ordering::SeqCst); m.aplicar(); });
+}
+#[cfg(not(test))]
+#[no_mangle]
+unsafe extern "system" fn DllMain(_: HMODULE, motivo: u32, fim: *mut c_void) -> i32 {
+    // 0 com "fim": o processo está saindo por conta própria.
+    if motivo == 0 && !fim.is_null() { saida_normal(); }
+    1
+}
+
 fn estado(id: &str) -> String { ler(&format!("{RAIZ}\\{id}"), "Estado").unwrap_or_default() }
 
-unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) {
+/// Devolve se algum mod entrou ou saiu.
+unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) -> bool {
+    let mut mudou = false;
     for m in lista.iter_mut() {
+        let antes = m.base != 0;
         let quer = ler(&format!("{RAIZ}\\Config\\{}", m.id), "Ligado").as_deref() == Some("1");
         let chave = format!("{RAIZ}\\{}", m.id);
         if quer && !m.queria {
@@ -240,7 +308,9 @@ unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) {
         }
         gravar(&chave, "Motor", m.motivo);
         gravar(&chave, "Pid", &GetCurrentProcessId().to_string());
+        mudou |= antes != (m.base != 0);
     }
+    mudou
 }
 
 /// Os da pasta do painel vêm primeiro: quem desenvolve vê o que montou, e não o instalado.
@@ -265,11 +335,13 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
         // Curvas e Aninhar seguem as cores do Tema, que pode estar num lugar ou no outro.
         let cores = std::iter::once(mods.join("paletas.js")).chain(lista.iter().filter_map(|m| match &m.onde { Onde::Instalado(p) => Some(p.join("paletas.js")), _ => None })).find(|f| f.is_file());
         gravar(&format!("{RAIZ}\\Motor"), "Paletas", &cores.unwrap_or_default().to_string_lossy());
+        let outro = outro_abrindo();
         for m in &lista {
             // O Premiere fechou logo depois de um mod entrar, da outra vez: esse mod espera alguém religar.
             let e = estado(&m.id);
             // O Windhawk põe os dele mais cedo, e "carregando" então é desta abertura, não uma queda.
-            if (e == "carregando" && !pelo_windhawk(&m.id)) || e == "seguro" { gravar(&format!("{RAIZ}\\{}", m.id), "Estado", "seguro"); }
+            // E, com outro Premiere aberto agora há pouco, é dele.
+            if (e == "carregando" && !outro && !pelo_windhawk(&m.id)) || e == "seguro" { gravar(&format!("{RAIZ}\\{}", m.id), "Estado", "seguro"); }
             // Sem isto, o aviso falaria de uma queda antiga.
             if e == "carregando" { gravar(&format!("{RAIZ}\\{}", m.id), "Motivo", ""); }
         }
@@ -281,10 +353,15 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
         let ev = CreateEventW(std::ptr::null(), 0, 0, std::ptr::null());
         gravar(&format!("{RAIZ}\\Motor"), "Pid", &GetCurrentProcessId().to_string());
         gravar(&format!("{RAIZ}\\Motor"), "Versao", env!("CARGO_PKG_VERSION"));
+        vigiar_saida();
+        if let Some(f) = aqui.sessao.arquivo() { queda::vigiar(f); }
+        let mut primeira = true;
         loop {
             // O aviso é pedido antes de ler: mudança no meio do caminho não se perde.
             if RegNotifyChangeKeyValue(chave, 1, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, ev, 1) != 0 { return; }
-            sincronizar(&mut lista, &aqui);
+            // O agente para os relógios de quem saiu e começa os de quem entrou. Na abertura ele já leu o registro.
+            if sincronizar(&mut lista, &aqui) && !primeira { let _ = std::fs::write(pasta_dados().join("pedidos").join(format!("mudou-{}-0", GetCurrentProcessId())), ""); }
+            primeira = false;
             while lista.iter().any(|m| m.prova.is_some()) {
                 if WaitForSingleObject(ev, 1000) == WAIT_OBJECT_0 { SetEvent(ev); break; }
                 for m in lista.iter_mut() {
@@ -298,16 +375,35 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
     0
 }
 
-/// Chamado pelo Windows dentro do Premiere, na primeira mensagem depois do `carregar.exe`.
-#[no_mangle]
-pub unsafe extern "system" fn th_entrada(codigo: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+/// O último Premiere em que o motor entrou continua aberto, e sem ter caído: o "carregando" que está no registro é dele, e não de uma queda.
+/// Um que caiu pode seguir aberto atrás do aviso do Windows; esse já tem a queda escrita no diário da sessão.
+unsafe fn outro_abrindo() -> bool {
+    let Some(pid) = ler(&format!("{RAIZ}\\Motor"), "Pid").and_then(|p| p.parse::<u32>().ok()) else { return false };
+    let ev = OpenEventW(SYNCHRONIZATION_SYNCHRONIZE, 0, w(&nome_evento(pid)).as_ptr());
+    if ev.is_null() { return false; }
+    CloseHandle(ev);
+    let comeco = format!("{pid}-");
+    let Ok(d) = std::fs::read_dir(pasta_dados().join("sessoes")) else { return false };
+    let mut diarios = d.flatten().filter(|f| f.file_name().to_string_lossy().starts_with(&comeco)).peekable();
+    diarios.peek().is_some() && diarios.all(|f| std::fs::read(f.path()).is_ok_and(|b| !String::from_utf8_lossy(&b).lines().any(|l| l.starts_with("caiu\t"))))
+}
+fn nome_evento(pid: u32) -> String { format!("Local\\ThresholdMods-motor-{pid}") }
+
+/// Começa uma vez só, venha do script do Premiere (alcas.rs, "entrar") ou do gancho do Windows.
+pub(crate) unsafe fn comecar() {
     if !ENTROU.swap(true, Ordering::SeqCst) {
         let mut eu: HMODULE = std::ptr::null_mut();
-        // Presa: o `carregar.exe` sai logo, e a DLL não pode sair com ele.
+        // Presa: quem a pôs aqui sai logo, e a DLL não pode sair junto.
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, th_entrada as *const () as _, &mut eu);
-        CreateEventW(std::ptr::null(), 1, 1, w(&format!("Local\\ThresholdMods-motor-{}", GetCurrentProcessId())).as_ptr());
+        CreateEventW(std::ptr::null(), 1, 1, w(&nome_evento(GetCurrentProcessId())).as_ptr());
         let t = CreateThread(std::ptr::null(), 0, Some(principal), std::ptr::null(), 0, std::ptr::null_mut());
         if !t.is_null() { CloseHandle(t); }
     }
+}
+
+/// A reserva: chamado pelo Windows dentro do Premiere, na primeira mensagem depois do `carregar.exe`.
+#[no_mangle]
+pub unsafe extern "system" fn th_entrada(codigo: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    comecar();
     CallNextHookEx(std::ptr::null_mut(), codigo, wp, lp)
 }

@@ -1,0 +1,29 @@
+{
+  "nome": "Miniatura ao passar o mouse",
+  "resumo": "Pare o mouse em cima de um clipe da timeline e veja o quadro daquele ponto, sem mexer na agulha",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "miniatura",
+  "grupo": "edicao",
+  "ordem": 53,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "user32", "gdiplus", "ole32"],
+  "agente": ["agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "nada", "nome": "Não mostrar nada", "padrao": "false", "dica": "Nem a miniatura nem o aviso do Premiere aparecem ao parar o mouse num clipe" },
+    { "tipo": "faixa", "chave": "espera", "nome": "Tempo parado", "padrao": "500", "min": 200, "max": 2000, "un": "ms", "dica": "Quanto o mouse precisa ficar parado. Mais baixo, aparece mais vezes sem querer" },
+    { "tipo": "faixa", "chave": "tamanho", "nome": "Tamanho", "padrao": "320", "min": 160, "max": 640, "un": "px", "dica": "A largura da miniatura. Em vídeo de pé, é a altura" },
+    { "tipo": "escolha", "chave": "lado", "nome": "Onde aparece", "padrao": "cima", "valores": [["cima", "Acima do mouse"], ["baixo", "Abaixo do mouse"]], "dica": "Sem espaço desse lado, ela vai para o outro" },
+    { "tipo": "liga", "chave": "suave", "nome": "Aparecer suave", "padrao": "true", "dica": "Surge subindo de leve, em vez de pular na tela" },
+    { "tipo": "titulo", "nome": "Informações do clipe" },
+    { "tipo": "liga", "chave": "info", "nome": "Nome e tempos na miniatura", "padrao": "true", "dica": "O nome do clipe embaixo do mouse, a duração, e onde ele começa e termina" },
+    { "tipo": "liga", "chave": "aviso", "nome": "Esconder o aviso do Premiere", "padrao": "true", "dica": "A caixinha com Start, End e Duration deixa de aparecer na timeline enquanto o mouse está parado" },
+    { "tipo": "titulo", "nome": "Aparência" },
+    { "tipo": "faixa", "chave": "cantos", "nome": "Cantos arredondados", "padrao": "12", "min": 0, "max": 40, "un": "px", "dica": "Em 0, os cantos ficam retos" },
+    { "tipo": "faixa", "chave": "moldura", "nome": "Moldura", "padrao": "4", "min": 0, "max": 20, "un": "px", "dica": "A grossura da borda em volta do quadro. Em 0, só a imagem" },
+    { "tipo": "cor", "chave": "cor", "nome": "Cor da moldura", "padrao": "#18181B", "dica": "Vale também para a faixa do tempo, quando ele fica embaixo" },
+    { "tipo": "faixa", "chave": "sombra", "nome": "Sombra", "padrao": "60", "min": 0, "max": 100, "un": "%", "dica": "Destaca a miniatura da timeline. Em 0, sem sombra" },
+    { "tipo": "faixa", "chave": "opacidade", "nome": "Opacidade", "padrao": "100", "min": 30, "max": 100, "un": "%", "dica": "Mais baixa, deixa ver a timeline atrás" },
+    { "tipo": "escolha", "chave": "relogio", "nome": "Tempo do quadro", "padrao": "dentro", "valores": [["dentro", "Sobre a imagem"], ["embaixo", "Embaixo dela"], ["nao", "Não mostrar"]], "dica": "O tempo do ponto em que o mouse parou" }
+  ]
+}

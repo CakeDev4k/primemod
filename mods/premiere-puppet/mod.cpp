@@ -6,6 +6,7 @@
 // "ThPuppetNovos" (um bit por pino recém-criado, para o script ligar o cronômetro dele).
 //
 // O Premiere só entrega o monitor ao efeito escolhido no Effect Controls: o mod abre o painel e escolhe, clicando no nome dele.
+#include "../../nativo/compat/fala.h"
 #include <windhawk_utils.h>
 #include <windowsx.h>
 #include <gdiplus.h>
@@ -32,9 +33,11 @@ SIZE g_tam{};
 int g_estado = DESLIGADO, g_vez = 0;
 bool g_sobre = false;
 ULONGLONG g_olhou = 0, g_pediu = 0;
+int g_falhou = 0;  // leituras seguidas em que a coluna não foi reconhecida
 std::wstring g_texto;
 FILETIME g_visto{};
 lista::Lista g_lista;               // a do último desenho do Effect Controls
+lista::Lista g_vista;               // a última mandada para g_lista
 ULONGLONG g_listou = 0, g_clicou = 0, g_escolhe = 0, g_sumiu = 0, g_tirou = 0;
 int g_tentou = 0;
 bool g_abriu = false, g_anima = true;
@@ -116,7 +119,7 @@ bool vivo(DWORD ms) { const INT_PTR v = doEfeito(L"ThPuppetVivo"); return v && G
 HWND comMenu() { for (HWND h = g_raiz; h; h = GetWindow(h, GW_OWNER)) if (GetMenu(h)) return h; return nullptr; }
 bool listaVale() {
     if (g_lista.pai && lista::legivel(g_lista.este, 8) && *(void**)g_lista.este == g_lista.vt && IsWindow(g_lista.pai) && IsWindowVisible(g_lista.pai)) return true;
-    g_lista = {};
+    g_lista = {}; g_vista = {};
     return false;
 }
 const lista::Lista::Efeito* nosso() {
@@ -248,18 +251,19 @@ bool serve(HWND h, barra::Lugar& l) {
     RECT r;
     GetClientRect(h, &r);
     const double e = GetDpiForWindow(h) / 96.;
-    if (std::min(r.right, r.bottom) > 110 * e || std::max(r.right, r.bottom) < 200 * e) return false;
+    if (std::min(r.right, r.bottom) > barra::kLargo * e || std::max(r.right, r.bottom) < 200 * e) return false;
     bool tem = false;
     EnumChildWindows(h, temFilha, (LPARAM)&tem);
     if (tem) return false;
-    // A foto para antes do nosso botão: ele não pode contar como uma ferramenta.
-    int w = r.right, a = r.bottom;
-    if (h == g_painel && g_botao) (w > a ? w : a) = g_lugar.centro - g_lugar.passo / 2;
     barra::Foto f;
-    if (!barra::fotografar(h, w, a, f)) return false;
+    if (!barra::fotografar(h, r.right, r.bottom, f)) return false;
+    // O nosso botão não pode contar como uma ferramenta: na foto, o lugar dele fica vazio.
+    if (RECT b; h == g_painel && g_botao && GetWindowRect(g_botao, &b)) {
+        MapWindowPoints(nullptr, h, (POINT*)&b, 2);
+        const DWORD fundo = f.em(2, 2);
+        for (int y = std::max(0L, b.top); y < std::min<int>(f.h, b.bottom); y++) for (int x = std::max(0L, b.left); x < std::min<int>(f.w, b.right); x++) f.px[(size_t)y * f.w + x] = fundo;
+    }
     l = barra::achar(f, e);
-    const int longo = l.deitada ? r.right : r.bottom;
-    if (h == g_painel && g_botao && l.quantas == g_lugar.quantas) l.ok = l.centro + 13 * e < longo;
     return l.ok;
 }
 struct Busca { HWND h = nullptr; barra::Lugar l; };
@@ -280,7 +284,10 @@ void procurar() {
     if (g_raiz && IsWindow(g_raiz) && IsIconic(g_raiz)) return;  // minimizado nada se desenha: a foto sairia vazia
     Busca b;
     if (g_painel && IsWindow(g_painel) && serve(g_painel, b.l)) b.h = g_painel;
+    // Uma foto tirada no meio de um redesenho não reconhece a coluna, e o botão sumia por segundos. Só acredita na terceira seguida.
+    else if (g_botao && IsWindow(g_painel) && IsWindowVisible(g_painel) && ++g_falhou < 3) { g_olhou = GetTickCount64() - 3500; return; }
     else { tirarBotao(); EnumWindows(olharJanela, (LPARAM)&b); }
+    g_falhou = 0;
     if (!b.h) return;
     g_painel = b.h;
     g_raiz = GetAncestor(b.h, GA_ROOT);
@@ -316,7 +323,7 @@ void esperar() {
         KillTimer(g_ctl, 2);
         if (t.empty()) { g_estado = ESCOLHENDO; g_escolhe = GetTickCount64(); g_tentou = 0; g_abriu = false; g_sumiu = 0; avisarEfeito(); repintar(); SetTimer(g_ctl, 5, 60, nullptr); }
         else { desligar(); dizer(t); }
-    } else if (GetTickCount64() - g_pediu > 10000) { desligar(); dizer(L"O Premiere não respondeu. Tente de novo"); }
+    } else if (GetTickCount64() - g_pediu > 10000) { desligar(); dizer(fala::em(L"Premiere did not respond. Try again", L"O Premiere não respondeu. Tente de novo", L"Premiere no respondió. Inténtalo de nuevo")); }
 }
 // Com a ferramenta ligada: mantém o efeito escolhido e liga o cronômetro dos pinos novos.
 void cuidar() {
@@ -334,7 +341,7 @@ void cuidar() {
         return;
     }
     if (g_estado == ESCOLHENDO) {
-        if (t - g_escolhe > 5000) { g_estado = LIGADO; g_sumiu = t; repintar(); dizer(L"Clique em Puppet Prime, no Effect Controls, para mexer nos pinos"); }
+        if (t - g_escolhe > 5000) { g_estado = LIGADO; g_sumiu = t; repintar(); dizer(fala::em(L"Click Puppet Prime in Effect Controls to move the pins", L"Clique em Puppet Prime, no Effect Controls, para mexer nos pinos", L"Haz clic en Puppet Prime, en Effect Controls, para mover los pines")); }
         else escolherEfeito();
         return;
     }
@@ -351,12 +358,12 @@ LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
         else if (w == 2) esperar();
         else if (w == 5) cuidar();
         else if (w == 3) { KillTimer(h, 3); calar(); }
-        else if (w == 4) { KillTimer(h, 4); if (g_sobre && !g_recado) dizer(L"Puppet: clique na imagem para criar pinos e puxe. Alt + clique tira um pino. Esc sai"); }
+        else if (w == 4) { KillTimer(h, 4); if (g_sobre && !g_recado) dizer(fala::em(L"Puppet: click the image to add pins and drag. Alt + click removes a pin. Esc exits", L"Puppet: clique na imagem para criar pinos e puxe. Alt + clique tira um pino. Esc sai", L"Puppet: haz clic en la imagen para crear pines y arrastra. Alt + clic quita un pin. Esc sale")); }
         return 0;
     }
     if (m == kListou) {
         auto* n = (lista::Lista*)l;
-        if (!g_fim && IsWindow(n->pai)) { g_lista = std::move(*n); g_listou = GetTickCount64(); }
+        if (!g_fim && IsWindow(n->pai)) { g_lista = std::move(*n); g_listou = GetTickCount64(); } else g_vista = {};
         delete n;
         return 0;
     }
@@ -409,9 +416,13 @@ size_t Lista_Hook(void* este, void* dc, void* c, void* d) {
     HWND h = t_pintando, ctl = g_ctl;
     RECT cli;
     if (!h || !ctl || g_fim || !GetClientRect(h, &cli)) return r;
-    auto* n = new lista::Lista;
-    n->pai = h; n->este = este; n->vt = *(void**)este;
-    if (!lista::lugarDe(este, cli, n->r) || !lista::ler(este, *n) || !PostMessageW(ctl, kListou, 0, (LPARAM)n)) delete n;
+    lista::Lista n;
+    n.pai = h; n.este = este; n.vt = *(void**)este;
+    if (!lista::lugarDe(este, cli, n.r) || !lista::ler(este, n)) return r;
+    // Tocando, a mesma lista é desenhada a cada quadro. Com a ferramenta desligada só interessa a última, e ela já foi.
+    if (g_estado == DESLIGADO && n == g_vista) return r;
+    auto* p = new lista::Lista(n);
+    if (PostMessageW(ctl, kListou, 0, (LPARAM)p)) g_vista = std::move(n); else delete p;
     return r;
 }
 // Sem a lista, o resto funciona: a pessoa é que clica no efeito.

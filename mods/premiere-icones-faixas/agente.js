@@ -6,8 +6,7 @@
 Agente.mod('premiere-icones-faixas', (A) => {
   const T = (typeof window !== 'undefined' ? window : globalThis).IconesTipos, chama = A.script('faixas.jsx', 'thresholdIcones');
   const fs = require('fs'), GUARDADO = 'icones-faixas.json', arquivo = require('path').join(process.env.LOCALAPPDATA, 'ThresholdMods', GUARDADO);
-  const falhou = (e) => console.log('icones: ' + e.message);
-  let escolhas = {}, seq = null, resumo = '', lingua = '', faixas = [[], []], versao = 0, livre = 0, rever = 0, dito = '', ocupado = false;
+  let escolhas = {}, seq = null, resumo = '', lingua = '', faixas = [[], []], versao = 0, livre = 0, rever = 0, dito = '';
   try { escolhas = JSON.parse(fs.readFileSync(arquivo, 'utf8')) || {}; } catch (e) { /* nada escolhido ainda */ }
 
   function guardar() {
@@ -46,14 +45,11 @@ Agente.mod('premiere-icones-faixas', (A) => {
     dizer();
   }
   async function passo() {
-    if (ocupado) return;
-    ocupado = true;
-    try {
-      const e = await chama('estado'), agora = Date.now();
-      lingua = /^[a-z]{2}/i.test(e.lingua) ? e.lingua.slice(0, 2).toLowerCase() : 'en';
-      if (!e.seq) { if (seq !== '') { seq = ''; faixas = [[], []]; resumo = ''; dizer(); } return; }
-      if (e.seq !== seq || (agora >= livre && (e.resumo !== resumo || agora >= rever))) await lerTudo(e);
-    } finally { ocupado = false; }
+    const e = await chama('estado'), agora = Date.now();
+    lingua = /^[a-z]{2}/i.test(e.lingua) ? e.lingua.slice(0, 2).toLowerCase() : 'en';
+    if (!e.seq) { if (seq !== '') { seq = ''; faixas = [[], []]; resumo = ''; dizer(); } return; }
+    if (e.seq !== seq || (agora >= livre && (e.resumo !== resumo || agora >= rever))) await lerTudo(e);
+    else if (e.resumo !== resumo) ja();  // ainda no descanso: a mudança não pode esperar a folga
   }
   function escolher(texto) {
     const m = /^(\d+) ([VA])(\d+) ([a-z]|-)$/.exec(texto.trim());
@@ -66,10 +62,11 @@ Agente.mod('premiere-icones-faixas', (A) => {
     delete escolhas[seq]; escolhas[seq] = g;  // a mais nova vai para o fim
     guardar(); dizer();
   }
-  setInterval(() => { passo().catch(falhou); }, 700);
+  // Olhar todas as faixas só quando o projeto muda. A folga é para o que o histórico não conta.
+  const ja = A.relogio(700, passo, 5000);
   return {
     'icones-faixas-tipo': escolher,
     // O mod ligou agora: ele ainda não sabe nada.
-    'icones-faixas-tudo': () => { seq = null; dito = ''; },
+    'icones-faixas-tudo': () => { seq = null; dito = ''; ja(); },
   };
 });

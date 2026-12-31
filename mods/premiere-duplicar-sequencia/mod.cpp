@@ -2,6 +2,7 @@
 //
 // O mod só acrescenta os itens e avisa o painel, por um arquivo de pedido. Quem
 // duplica é o próprio Premiere, pela API de script.
+#include "../../nativo/compat/fala.h"
 #include <windhawk_utils.h>
 #include <stdlib.h>
 #include <string>
@@ -9,8 +10,6 @@
 
 extern "C" __declspec(dllexport) void Th_SemTrava() {}
 
-static const wchar_t* g_rotulo = L"Duplicate Sequence";
-static const wchar_t* g_nest = L"Duplicate Nest";
 static std::vector<std::wstring> g_vizinhos;  // "Reveal Sequence in Project", em cada idioma instalado
 static std::vector<std::wstring> g_aninhar;   // "Nest...", idem
 constexpr UINT kComando = 0xE7D5, kComandoNest = 0xE7D6;
@@ -31,7 +30,7 @@ static std::wstring Limpo(const std::wstring& s) {
     return r;
 }
 
-static void LerIdioma(const std::wstring& arquivo, const std::wstring& idioma) {
+static void LerIdioma(const std::wstring& arquivo) {
     HANDLE f = CreateFileW(arquivo.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
     std::string b(GetFileSize(f, nullptr), 0);
@@ -41,23 +40,14 @@ static void LerIdioma(const std::wstring& arquivo, const std::wstring& idioma) {
     b.resize(lidos);
     auto guarda = [&](const char* chave, std::vector<std::wstring>& onde) {
         const size_t i = b.find(chave);
-        if (i == std::string::npos) return false;
+        if (i == std::string::npos) return;
         const size_t ini = i + strlen(chave), fim = b.find('"', ini);
-        if (fim == std::string::npos || fim == ini || fim - ini > 200) return false;
+        if (fim == std::string::npos || fim == ini || fim - ini > 200) return;
         onde.push_back(Limpo(Largo(&b[ini], fim - ini)));
-        return true;
     };
-    const bool pt = idioma.starts_with(L"pt"), es = idioma.starts_with(L"es");
-    if (guarda("/TimelinePanelMenu/RevealSequenceInProject=", g_vizinhos)) {
-        if (pt) g_rotulo = L"Duplicar sequência";
-        else if (es) g_rotulo = L"Duplicar secuencia";
-    }
+    guarda("/TimelinePanelMenu/RevealSequenceInProject=", g_vizinhos);
     // Os três menus de clipe da timeline: vídeo, áudio e os dois juntos.
-    for (const char* c : {"/Menu/5500/Nest=", "/Menu/5501/Nest=", "/Menu/5502/Nest="}) {
-        if (!guarda(c, g_aninhar)) continue;
-        if (pt) g_nest = L"Duplicar nest";
-        else if (es) g_nest = L"Duplicar anidamiento";
-    }
+    for (const char* c : {"/Menu/5500/Nest=", "/Menu/5501/Nest=", "/Menu/5502/Nest="}) guarda(c, g_aninhar);
 }
 
 static void LerIdiomas() {
@@ -73,7 +63,7 @@ static void LerIdiomas() {
     do {
         const std::wstring i = a.cFileName;
         if ((a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && i[0] != L'.') {
-            LerIdioma(d + i + L"\\zdictionary_PPRO_" + i + L".dat", i);
+            LerIdioma(d + i + L"\\zdictionary_PPRO_" + i + L".dat");
         }
     } while (FindNextFileW(h, &a));
     FindClose(h);
@@ -124,7 +114,7 @@ static BOOL Mostrar(HMENU menu, UINT flags, HWND dono, F original) {
     item.cbSize = sizeof(item);
     item.fMask = MIIM_ID | MIIM_STRING | MIIM_FTYPE;
     item.wID = comando;
-    item.dwTypeData = const_cast<wchar_t*>(nest ? g_nest : g_rotulo);
+    item.dwTypeData = const_cast<wchar_t*>(nest ? fala::em(L"Duplicate Nest", L"Duplicar nest", L"Duplicar anidamiento") : fala::em(L"Duplicate Sequence", L"Duplicar sequência", L"Duplicar secuencia"));
     if (!InsertMenuItemW(menu, pos, TRUE, &item)) return original(flags);
     SetLastError(0);
     const BOOL escolhido = original(flags | TPM_RETURNCMD);

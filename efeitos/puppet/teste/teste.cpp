@@ -1,8 +1,12 @@
 // A malha, a pose e o desenho na CPU, sem Premiere: teste.exe [pasta para as imagens]
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <new>
 #include <string>
+#include "../src/args.h"
+#include "../src/pool.h"
 #include "cena.h"
 using namespace pup;
 static int g_ruim = 0;
@@ -100,6 +104,26 @@ int main(int argc, char** argv) {
   certo(furos == 0, "sem furos entre os triangulos");
   Pinos longe; longe.n = 1; longe.v[0] = {5000, 5000, 5000, 5000};
   certo(!Malha::criar(s, longe, 40), "pino longe da imagem nao vale");
+  { // O mesmo pixel conta, ou não, igual em 8 bits e em float (a placa lê float): senão a prévia dobra diferente da exportação.
+    bool igual = true, limite = true;
+    for (int nivel = 0; nivel < 5; ++nivel) {
+      Cena f{320, 180, std::vector<float>(size_t(320) * 180 * 4)}; std::vector<uint8_t> b(f.p.size());
+      for (size_t i = 3; i < b.size(); i += 4) { b[i] = uint8_t(nivel); f.p[i] = nivel / 255.f; }
+      Silhueta sf, sb; lerSilhueta(quadro(f), sf); lerSilhueta({b.data(), 320 * 4, 320, 180, false, 3}, sb);
+      const bool tem = std::count(sf.tem.begin(), sf.tem.end(), uint8_t(1)) > 0;
+      igual &= sf.tem == sb.tem; limite &= tem == (nivel > 1);
+    }
+    certo(igual, "a silhueta em 8 bits e a do float, em qualquer alfa"); certo(limite, "alfa de 1 em 255 e sujeira, 2 ja e imagem");
+  }
+  { // Falta de memória numa thread do pool volta para quem pediu, depois de todas pararem. Solta, derrubava o Premiere.
+    int pegou = 0; std::atomic<int> dentro{0}, fez{0}; bool sobrou = false;
+    for (int k = 0; k < 200; ++k) {
+      try { thr::pool().run(400, [&](int a, int) { ++dentro; if (a % 3 == 0) { --dentro; throw std::bad_alloc(); } for (volatile int z = 0; z < 2000; z = z + 1) {} --dentro; }); } catch (const std::bad_alloc&) { ++pegou; }
+      sobrou |= dentro != 0;
+    }
+    thr::pool().run(400, [&](int a, int b) { fez += b - a; });
+    certo(pegou == 200 && !sobrou && fez == 400, "falta de memoria no pool vira um erro so, e ele continua servindo");
+  }
   encerrar();
   return g_ruim;
 }

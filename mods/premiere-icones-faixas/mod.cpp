@@ -3,6 +3,7 @@
 // O que há em cada faixa vem do script (agente.js), pelo número dela. Onde cada uma está na tela sai da imagem: o ícone de sync
 // diz a altura, e o nome (V3, A1), o número (letras.h). Faixa que não se sabe qual é fica sem ícone. Nada muda no projeto: a
 // troca de um ícone pelo menu é só daqui.
+#include "../../nativo/compat/fala.h"
 #include <windhawk_utils.h>
 #include <windowsx.h>
 #include <stdio.h>
@@ -120,7 +121,7 @@ constexpr Tipo kTipos[] = {
     {'o', 0x9FB4C0, L"Som em geral", L"Other audio", L"Otro audio"}};
 constexpr char kDeVideo[] = "vitan", kDeAudio[] = "zueon";
 const Tipo* tipoDe(char c) { for (auto& t : kTipos) if (t.c == c) return &t; return nullptr; }
-const wchar_t* naLingua(const wchar_t* pt, const wchar_t* en, const wchar_t* es) { return !strcmp(g_tipos.lingua, "pt") ? pt : !strcmp(g_tipos.lingua, "es") ? es : en; }
+const wchar_t* naLingua(const wchar_t* pt, const wchar_t* en, const wchar_t* es) { return fala::em(en, pt, es); }
 
 DWORD misturar(DWORD a, DWORD b, float k) {
     DWORD r = 0;
@@ -160,17 +161,20 @@ void pintar(HWND j, HDC d) {
 int sync(float e) { return (int)(achar::kMedidas[achar::g_medida].sync * e); }
 int centro(float e) { return (int)((achar::kMedidas[achar::g_medida].faixas - kCentro) * e); }
 // O pedaço do cabeçalho que se fotografa: do nome da faixa até antes do nosso botão, que assim nunca sai na foto.
-RECT cabecalho(const achar::Linha& l) { return {std::max(0L, (LONG)(sync(l.e) - 20 * l.e)), 0, (LONG)(centro(l.e) - (kMeio + 1) * l.e), l.fundo}; }
+RECT cabecalho(const achar::Linha& l) { return {std::max(0L, (LONG)(sync(l.e) - (achar::g_medida ? 27 : 20) * l.e)), 0, (LONG)(centro(l.e) - (kMeio + 1) * l.e), l.fundo}; }
 
 // O "C1" das faixas de legenda: letras.h só conhece o V e o A. Sem ler o C, uma delas passaria pela faixa de vídeo escondida atrás.
 constexpr const char* kLetraC[letras::kAlto] = {"016999", "068200", "293000", "491000", "491000", "293000", "069200", "016999"};
+// No visual antigo o nome fica mais à esquerda e é mais fino. Tirado do 24.0; o 2020 não tem faixa de legenda.
+constexpr const char* kLetraCAntiga[letras::kAlto] = {"04999", "49500", "78000", "87000", "88000", "49500", "05999", "00000"};
 bool ehLegenda(const achar::Foto& f, int s, int y, double e) {
-    const letras::Corte c = letras::cortar(f, s + (int)std::lround(-19 * e), y - (int)std::lround(7 * e), s + (int)std::lround(3 * e), y + (int)std::lround(8 * e));
+    const bool antigo = achar::g_medida == 1;
+    const letras::Corte c = letras::cortar(f, s + (int)std::lround((antigo ? -26 : -19) * e), y - (int)std::lround(7 * e), s + (int)std::lround((antigo ? -2 : 3) * e), y + (int)std::lround(8 * e));
     int a = -1, cima = -1;
     for (int j = 0; j < c.h; j++) for (int x = 0; x < c.w; x++) if (c.em(x, j) > 55) { if (a < 0 || x < a) a = x; if (cima < 0) cima = j; }
     if (a < 0) return false;
     float v = 0, o = 0;
-    for (double k : {-1., -.5, 0., .5, 1.}) { v = std::max(v, letras::parecido(c, a + k * e, cima, e, kLetraC)); o = std::max({o, letras::parecido(c, a + k * e, cima, e, letras::kLetraV), letras::parecido(c, a + k * e, cima, e, letras::kLetraA)}); }
+    for (double k : {-1., -.5, 0., .5, 1.}) { v = std::max(v, letras::parecido(c, a + k * e, cima, e, antigo ? kLetraCAntiga : kLetraC)); o = std::max({o, letras::parecido(c, a + k * e, cima, e, antigo ? letras::kLetraVAntiga : letras::kLetraV), letras::parecido(c, a + k * e, cima, e, antigo ? letras::kLetraAAntiga : letras::kLetraA)}); }
     return v > .8f && v - o > .15f;
 }
 // As faixas à vista, de cima para baixo. nv: quantas de vídeo a sequência tem; as que passam disso, em cima, são de legenda.
@@ -240,6 +244,26 @@ void largar() {
     g_sobre = nullptr;
     for (auto& b : bs) DestroyWindow(b.h);
 }
+// De onde até onde o botão cabe, com o meio na linha meio. O fundo da faixa muda nas linhas que a separam das vizinhas, e o botão não
+// passa delas. O nome de uma faixa de legenda vem até junto do botão: por isso o fundo é a cor que mais aparece, e só separa a linha
+// pintada quase de ponta a ponta (o S do Ouvir só esta faixa tapa um pedaço dela). Com uma coluna só, no 26.5 a última letra do nome
+// tirava o ícone.
+struct Vaga { int topo, fim; DWORD fundo; };
+Vaga vaga(const achar::Foto& f, int meio, int lado, int regua) {
+    const int x1 = f.w - 1, x0 = std::max(0, x1 - lado), perto = lado / 3;
+    std::vector<std::pair<DWORD, int>> cores;
+    for (int y = std::max(0, meio - perto); y <= std::min(f.h - 1, meio + perto); y++) for (int x = x0; x < x1; x++) {
+        const DWORD c = f.em(x, y) & 0xFFFFFF;
+        auto it = std::find_if(cores.begin(), cores.end(), [&](auto& k) { return k.first == c; });
+        if (it == cores.end()) cores.push_back({c, 1}); else it->second++;
+    }
+    const DWORD fundo = cores.empty() ? 0 : std::max_element(cores.begin(), cores.end(), [](auto& a, auto& b) { return a.second < b.second; })->first;
+    auto separa = [&](int y) { int n = 0; for (int x = 0; x < x1; x++) n += achar::dif(f.em(x, y), fundo) > 4; return n * 3 > x1 * 2; };
+    Vaga v{meio - lado / 2, meio - lado / 2 + lado, fundo};
+    for (int y = meio; y >= v.topo; y--) if (y < regua + 2 || separa(y)) { v.topo = y + 1; break; }
+    for (int y = meio; y < v.fim; y++) if (y >= f.h || separa(y)) { v.fim = y; break; }
+    return v;
+}
 void esconder() { largar(); g_painel = nullptr; g_foto = {}; g_fileiras.clear(); }
 // Põe cada ícone no lugar. Roda no fim de cada pintura do Premiere: com a imagem igual à de antes, sai logo.
 void arrumar() {
@@ -249,13 +273,19 @@ void arrumar() {
     if (c.right != g_lugar.tam.cx || c.bottom != g_lugar.tam.cy) { g_procurou = 0; if (c.bottom < g_lugar.fundo) return; }
     achar::Foto f;
     if (!achar::fotografar(g_painel, cabecalho(g_lugar), f)) return;
-    const bool igual = f.w == g_foto.w && f.px == g_foto.px;
-    if (igual && !g_denovo) return;
+    // Só da régua para baixo: em cima dela está o relógio da timeline, que tocando muda a cada quadro.
+    const size_t de = (size_t)f.w * std::clamp(g_lugar.regua + 1, 0, f.h);
+    const bool igual = f.w == g_foto.w && f.px.size() == g_foto.px.size() && std::equal(f.px.begin() + de, f.px.end(), g_foto.px.begin() + de);
+    if (igual && !g_denovo) {
+        // Sem esta marca, a pintura da janela passa por cima dos botões dela.
+        if (!(GetWindowLongW(g_painel, GWL_STYLE) & WS_CLIPCHILDREN)) for (auto& b : g_bs) InvalidateRect(b.h, nullptr, FALSE);
+        return;
+    }
     g_foto = std::move(f);
     g_fileiras = fileiras(g_foto, g_lugar, (int)g_tipos.v.size());
     g_denovo = false;
     const float e = g_lugar.e;
-    const int x = centro(e) - (int)(kMeio * e), lado = (int)(2 * kMeio * e + .5f), beira = g_foto.w - 2;  // uma coluna sempre vazia, junto do botão
+    const int x = centro(e) - (int)(kMeio * e), lado = (int)(2 * kMeio * e + .5f);
     size_t k = 0;
     // A pessoa pode estreitar o cabeçalho: sem lugar, o ícone ficaria em cima dos clipes.
     const bool cabe = g_lugar.esq >= x + lado;
@@ -264,11 +294,7 @@ void arrumar() {
         const char t = tipoDaFaixa(r.n);
         const int meio = (int)(r.y + e);  // os desenhos do Premiere ficam um ponto abaixo do meio do de sync
         if (!tipoDe(minuscula(t)) || meio >= g_foto.h) continue;
-        // O fundo da faixa muda nas linhas que a separam das vizinhas: o botão não passa delas.
-        const DWORD fundo = g_foto.em(beira, meio) & 0xFFFFFF;
-        int topo = meio - lado / 2, fim = topo + lado;
-        for (int y = meio; y >= topo; y--) if (y < g_lugar.regua + 2 || achar::dif(g_foto.em(beira, y), fundo) > 4) { topo = y + 1; break; }
-        for (int y = meio; y < fim; y++) if (y >= g_foto.h || achar::dif(g_foto.em(beira, y), fundo) > 4) { fim = y; break; }
+        const auto [topo, fim, fundo] = vaga(g_foto, meio, lado, g_lugar.regua);
         if (fim - topo < lado * .55f) continue;  // cortada pela borda: um pedaço de ícone não diz nada
         if (k == g_bs.size()) {
             HWND h = CreateWindowExW(WS_EX_NOACTIVATE, classe(L"ThIcone").c_str(), L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1, g_painel, nullptr, eu(), nullptr);
@@ -423,7 +449,9 @@ BOOL WINAPI EndPaint_Hook(HWND h, const PAINTSTRUCT* p) {
     const BOOL r = EndPaint_Original(h, p);
     if (!g_fim && g_linha == GetCurrentThreadId() && h == g_painel && g_painel) {
         static bool dentro = false;
-        if (!dentro) { dentro = true; arrumar(); dentro = false; }
+        // Desenho só nos clipes, ou só no relógio: as faixas continuam onde estavam. Na dúvida, passo() ainda olha.
+        const bool longe = p && !IsRectEmpty(&p->rcPaint) && (p->rcPaint.left >= cabecalho(g_lugar).right || p->rcPaint.bottom <= g_lugar.regua);
+        if (!dentro && !longe) { dentro = true; arrumar(); dentro = false; }
     }
     return r;
 }

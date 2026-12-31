@@ -3,6 +3,9 @@ import { abrir, pede, dormir, require } from './ponte.mjs';
 export const Parenting = require('../../js/parenting.js'), V = require('../../js/vinculo.js');
 export const P = abrir();
 
+// Outra prova pode ter deixado a sequência dela aberta, com menos faixas. A desta bancada volta para a frente antes de qualquer leitura.
+await P.js('var l=app.project.sequences,i;if(app.project.activeSequence&&app.project.activeSequence.name==="Parent bancada")return 0;for(i=0;i<l.numSequences;i++)if(l[i].name==="Parent bancada"){app.project.openSequence(l[i].sequenceID);return 1;}return 2;');
+
 // Antes do 25.6 o Premiere não aceita o gravador: não há vínculo para limpar.
 export const semGravador = async () => { const [a, b] = String(await P.js('return String(app.version);')).split('.').map(Number); return a < 25 || (a === 25 && b < 6); };
 

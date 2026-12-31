@@ -1,0 +1,74 @@
+{
+  "en": {
+    "Memória leve": "Light Memory",
+    "Menos RAM parada e menos engasgos": "Less idle RAM and fewer stutters",
+    "Desfazer limpezas de RAM": "Undo RAM cleanups",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "Programs that \"clean\" memory empty Premiere while you edit. The mod gives back what was in use right away",
+    "Adormecer o que está parado": "Put idle parts to sleep",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "Unused panels and the hidden After Effects that Premiere opens release their RAM. They wake up on their own when used"
+  },
+  "es": {
+    "Memória leve": "Memoria ligera",
+    "Menos RAM parada e menos engasgos": "Menos RAM parada y menos tirones",
+    "Desfazer limpezas de RAM": "Deshacer limpiezas de RAM",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "Los programas que \"limpian\" la memoria vacían Premiere en plena edición. El mod devuelve al momento lo que estaba en uso",
+    "Adormecer o que está parado": "Dormir lo que está parado",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "Los paneles sin uso y el After Effects que Premiere abre oculto liberan la RAM. Se despiertan solos al usarlos"
+  },
+  "fr": {
+    "Memória leve": "Mémoire légère",
+    "Menos RAM parada e menos engasgos": "Moins de RAM inactive et moins de saccades",
+    "Desfazer limpezas de RAM": "Annuler les nettoyages de RAM",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "Des programmes qui « nettoient » la mémoire vident Premiere en plein montage. Le mod rend aussitôt ce qui servait",
+    "Adormecer o que está parado": "Mettre l'inactif en veille",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "Les panneaux inutilisés et l'After Effects caché ouvert par Premiere libèrent leur RAM. Ils se réveillent à l'usage"
+  },
+  "de": {
+    "Memória leve": "Leichter Speicher",
+    "Menos RAM parada e menos engasgos": "Weniger ungenutzter RAM, weniger Ruckler",
+    "Desfazer limpezas de RAM": "RAM-Bereinigungen rückgängig",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "Programme, die den Speicher \"säubern\", leeren Premiere mitten im Schnitt. Der Mod gibt das Genutzte sofort zurück",
+    "Adormecer o que está parado": "Ruhendes schlafen legen",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "Ungenutzte Bedienfelder und das von Premiere verborgen geöffnete After Effects geben RAM frei. Beim Benutzen wachen sie von selbst auf"
+  },
+  "it": {
+    "Memória leve": "Memoria leggera",
+    "Menos RAM parada e menos engasgos": "Meno RAM inattiva e meno scatti",
+    "Desfazer limpezas de RAM": "Annulla le pulizie della RAM",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "I programmi che \"puliscono\" la memoria svuotano Premiere mentre monti. La mod restituisce subito ciò che era in uso",
+    "Adormecer o que está parado": "Metti a dormire ciò che è fermo",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "I pannelli non usati e l'After Effects nascosto che Premiere apre liberano la RAM. Si svegliano da soli quando li usi"
+  },
+  "ja": {
+    "Memória leve": "軽いメモリ",
+    "Menos RAM parada e menos engasgos": "待機中のRAMとカクつきを軽減",
+    "Desfazer limpezas de RAM": "RAM解放の取り消し",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "メモリを「掃除」するソフトは編集中のPremiereを空にします。このModは使用中の分をすぐ戻します",
+    "Adormecer o que está parado": "未使用部分を休止",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "未使用パネルとPremiereが隠れて開くAfterのRAMを解放。使うと自動で復帰"
+  },
+  "ko": {
+    "Memória leve": "가벼운 메모리",
+    "Menos RAM parada e menos engasgos": "유휴 RAM과 버벅임 감소",
+    "Desfazer limpezas de RAM": "RAM 정리 취소",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "메모리를 \"정리\"하는 프로그램은 편집 중에 Premiere를 비웁니다. 이 모드는 사용 중이던 것을 바로 돌려줍니다",
+    "Adormecer o que está parado": "유휴 항목 절전",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "안 쓰는 패널과 Premiere가 숨겨서 여는 After Effects가 RAM을 반환합니다. 사용하면 알아서 깨어납니다"
+  },
+  "ru": {
+    "Memória leve": "Лёгкая память",
+    "Menos RAM parada e menos engasgos": "Меньше простаивающей RAM и рывков",
+    "Desfazer limpezas de RAM": "Отменять очистку RAM",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "Программы для «очистки» памяти опустошают Premiere посреди монтажа. Мод сразу возвращает то, чем пользовались",
+    "Adormecer o que está parado": "Усыплять простаивающее",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "Неиспользуемые панели и After Effects, скрыто открытый Premiere, освобождают RAM. При работе просыпаются сами"
+  },
+  "zh": {
+    "Memória leve": "轻量内存",
+    "Menos RAM parada e menos engasgos": "减少闲置 RAM，减少卡顿",
+    "Desfazer limpezas de RAM": "撤销 RAM 清理",
+    "Programas que \"limpam\" a memória esvaziam o Premiere no meio da edição. O mod devolve na hora o que estava em uso": "\"清理\"内存的程序会在编辑时掏空 Premiere。本模组立即归还正在使用的部分",
+    "Adormecer o que está parado": "让闲置部分休眠",
+    "Painéis sem uso e o After que o Premiere abre escondido soltam a RAM. Acordam sozinhos quando usados": "未使用的面板和 Premiere 在后台打开的 After Effects 释放 RAM。使用时自动唤醒"
+  }
+}

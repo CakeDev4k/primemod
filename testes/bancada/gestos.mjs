@@ -11,6 +11,8 @@ const passos = (...l) => ps('-passos', JSON.stringify(l));
 const MOVE = 0x200, APERTA = 0x201, SOLTA = 0x202, MEIO = 0x207, MEIOSOLTA = 0x208, RODA = 0x20a, SHIFT = 4;
 const giro = (d, k = 0) => (((d & 0xffff) << 16) >>> 0) + k;
 let ruim = 0;
+// O zoom com a roda é uma opção do mod. Desligada, a roda tem de continuar sendo a do Premiere.
+const semZoom = /\bzoom\s+REG_SZ\s+false/.test(spawnSync('reg', ['query', 'HKCU\\Software\\ThresholdMods\\Config\\premiere-gestos-mouse\\Opcoes'], { encoding: 'utf8', windowsHide: true }).stdout || '');
 const confere = (nome, ok, n) => { if (!ok) ruim++; console.log(`${ok ? 'ok    ' : 'FALHOU'} ${nome}  ${n}`); };
 const perto = (a, b, t) => Math.abs(a - b) <= t;
 let antes = 0, minimizado = false;
@@ -23,15 +25,21 @@ try {
   await por(0);
   await dormir(500);
   const seq = await P.js('return app.project.activeSequence.sequenceID;');
-  const [, w, h] = j.t, y = Math.round(h * 0.25), A = Math.round(w * 0.5), B = Math.round(w * 0.8);
+  const [, w, h] = j.t, y = Math.round(h * 0.25), A = Math.round(w * 0.5); let B = Math.round(w * 0.8);
   const clica = async (x, yy = y) => { passos(['t', MOVE, x, yy, 0], ['t', APERTA, x, yy, 1], ['t', SOLTA, x, yy, 0]); return agora(); };
   const volta = [];
-  const a0 = await clica(A), b0 = await clica(B), px0 = (b0 - a0) / (B - A);
+  // Do começo da timeline: o Premiere só rola até um pouco depois do fim da sequência, e a que já estava rolada quase não tinha para onde ir.
+  passos(['t', MEIO, A, y, 0x10], ...[1, 2, 3, 4, 5].map((i) => ['t', MOVE, A + Math.round(i * w * 0.09), y, 0x10]), ['t', MEIOSOLTA, A + Math.round(w * 0.45), y, 0]);
+  const a0 = await clica(A); let b0 = await clica(B);
+  // Na beirada de um clipe o clique é de quem corta, e a agulha fica: conforme o zoom, o ponto B cai em cima de uma.
+  if (b0 === a0) { B = Math.round(w * 0.71); b0 = await clica(B); }
+  const px0 = (b0 - a0) / (B - A);
   confere('clique leva a agulha', b0 > a0 && a0 >= 0, `${a0.toFixed(2)} s e ${b0.toFixed(2)} s`);
 
   passos(['t', RODA, A, y, giro(120)]); volta.push(['t', RODA, A, y, giro(-120)]);
   const a1 = await clica(A), b1 = await clica(B), px1 = (b1 - a1) / (B - A);
-  confere('roda da zoom', px1 < px0 * 0.95, `${(px0 / px1).toFixed(2)}x`);
+  if (semZoom) confere('zoom com a roda desligado nas opções: o mod não mexe', perto(px1, px0, px0 * 0.01), `${(px0 / px1).toFixed(2)}x`);
+  else confere('roda da zoom', px1 < px0 * 0.95, `${(px0 / px1).toFixed(2)}x`);
   confere('zoom fica sob o mouse', perto(a1, a0, px0 * 6 + 0.05), `${a0.toFixed(2)} e ${a1.toFixed(2)} s, ${((a1 - a0) / px0).toFixed(1)} pontos`);
   passos(...volta);
 

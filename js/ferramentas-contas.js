@@ -17,7 +17,7 @@
   // e depois só nome e entrada, se não houver dúvida. Uma camada nunca responde por duas.
   function minhas(guardadas, l) {
     const usadas = new Set(), acha = (f) => { const x = l.filter((c) => !usadas.has(c.id) && f(c)); return x.length === 1 ? x[0] : null; }, r = guardadas.map(() => null);
-    for (const f of [(g) => (c) => c.id === g.id && c.v === g.v && c.ini === g.ini, (g) => (c) => c.nome === g.nome && c.v === g.v && c.ini === g.ini && c.inp === g.inp, (g) => (c) => c.id === g.id && c.nome === g.nome, (g) => (c) => c.fora && c.nome === g.nome && c.inp === g.inp]) {
+    for (const f of [(g) => (c) => c.id === g.id && c.v === g.v && c.ini === g.ini, (g) => (c) => c.nome === g.nome && c.v === g.v && c.ini === g.ini && c.inp === g.inp, (g) => (c) => c.id === g.id && c.nome === g.nome, (g) => (c) => c.fora !== false && c.nome === g.nome && c.inp === g.inp]) {
       guardadas.forEach((g, i) => { if (r[i]) return; const c = acha(f(g)); if (c) { usadas.add(c.id); r[i] = c; } });
     }
     return { achadas: r.filter(Boolean), sumidas: guardadas.filter((_, i) => !r[i]) };

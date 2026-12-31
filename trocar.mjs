@@ -70,4 +70,4 @@ async function principal(id) {
     console.log(`${mod.nome} trocado em ${ms} ms (${((Date.now() - t0) / 1000).toFixed(0)} s com teste e montagem). Prove com: node testar-premiere.mjs --pular-fora`);
   } finally { P.fechar(); }
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) principal(process.argv[2]).then(() => process.exit(0), (e) => { console.error(e.message); process.exit(1); });
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) principal(process.argv[2]).then(() => process.exit(0), (e) => { console.error(e.message); process.exit(1); });

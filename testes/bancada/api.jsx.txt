@@ -1,0 +1,11 @@
+app.enableQE();
+var fora={},s=app.project.activeSequence,c=null,t,i,q=qe.project.getActiveSequence();
+function poe(n,o){var r=[],i,p;if(!o)return;try{p=o.reflect.properties;for(i=0;i<p.length;i++)if(p[i].name!=="__proto__")r.push(p[i].name);p=o.reflect.methods;for(i=0;i<p.length;i++)r.push(p[i].name+"()");}catch(e){r.push("erro "+e);}fora[n]=r.sort().join(" ");}
+function grava(n,o,k){var v;try{v=o[k];o[k]=v;return n+"."+k+" sim";}catch(e){return n+"."+k+" NAO";}}
+for(t=0;t<s.videoTracks.numTracks&&!c;t++)if(s.videoTracks[t].clips.numItems)c=s.videoTracks[t].clips[0];
+poe("app",app);poe("project",app.project);poe("sequence",s);poe("track",s.videoTracks[0]);poe("trackItem",c);poe("component",c.components[0]);poe("param",c.components[0].properties[0]);poe("projectItem",c.projectItem);poe("time",new Time());poe("markers",s.markers);poe("sequences",app.project.sequences);poe("encoder",app.encoder);
+poe("qe",qe);poe("qeProject",qe.project);poe("qeSequence",q);poe("qeTrack",q.getVideoTrackAt(0));for(i=0;i<q.getVideoTrackAt(1).numItems;i++)if(String(q.getVideoTrackAt(1).getItemAt(i).type)==="Clip"){poe("qeItem",q.getVideoTrackAt(1).getItemAt(i));poe("qeComponent",q.getVideoTrackAt(1).getItemAt(i).getComponentAt(0));break;}
+try{poe("qePlayer",q.player);}catch(e){}
+fora.grava=[grava("clip",c,"start"),grava("clip",c,"end"),grava("clip",c,"inPoint"),grava("clip",c,"outPoint"),grava("clip",c,"name"),grava("clip",c,"projectItem"),grava("clip",c,"disabled"),grava("seq",s,"name"),grava("projectItem",c.projectItem,"name"),grava("project",app.project,"activeSequence")].join(", ");
+fora.versao=String(app.version);
+return fora;

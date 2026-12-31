@@ -17,9 +17,9 @@ function monta(video, audio, { lento = 0, guardado } = {}) {
   const app = { project: { activeSequence: seq('s1', video, audio) } }; let hora = 0;
   class Relogio { getTime() { return (hora += lento); } }
   new Function('$', 'app', 'Date', texto('./faixas.jsx'))($, app, Relogio);
-  const A = { script: () => async (n, d) => { Q.chamadas++; const r = JSON.parse($.thresholdIcones[n](d)); if (!r.ok) throw new Error(r.erro); return r; }, pid: () => '7', espera: async (ms) => { Q.hora += ms; }, escrever: (n, t) => { Q.vezes++; Q.escritos[n] = t; } };
+  const A = { relogio: (ms, f) => { Q.passo = f; Q.pediu = 0; return () => { Q.pediu++; }; }, script: () => async (n, d) => { Q.chamadas++; const r = JSON.parse($.thresholdIcones[n](d)); if (!r.ok) throw new Error(r.erro); return r; }, pid: () => '7', espera: async (ms) => { Q.hora += ms; }, escrever: (n, t) => { Q.vezes++; Q.escritos[n] = t; } };
   const mod = { fs: { readFileSync: () => { if (!guardado) throw new Error('ENOENT'); return guardado; } }, path: { join: (...l) => l.join('/') } };
-  new Function('Agente', 'setInterval', 'Date', 'require', 'process', 'window', texto('./agente.js'))({ mod: (id, f) => { Q.p = f(A); } }, (f) => { Q.passo = f; }, { now: () => Q.hora }, (n) => mod[n], { env: { LOCALAPPDATA: 'x' } }, { IconesTipos: T });
+  new Function('Agente', 'Date', 'require', 'process', 'window', texto('./agente.js'))({ mod: (id, f) => { Q.p = f(A); } }, { now: () => Q.hora }, (n) => mod[n], { env: { LOCALAPPDATA: 'x' } }, { IconesTipos: T });
   Q.passa = async (ms = 700) => { Q.hora += ms; Q.passo(); await new Promise((f) => setTimeout(f, 5)); return Q.escritos['icones-faixas-7.txt']; };
   Q.escolhe = (t) => { Q.p['icones-faixas-tipo'](Q.escritos['icones-faixas-7.txt'].split(' ')[0] + ' ' + t); return Q.escritos['icones-faixas-7.txt']; };
   return Object.assign(Q, { app, seq, video, audio, guardado: () => Q.escritos['icones-faixas.json'] });
@@ -43,6 +43,10 @@ test('nada é escrito de novo sem mudança; clipe novo é visto sozinho, e a tro
   const v = VIDEO(), Q = monta(v, []); await Q.passa(); await Q.passa(); await Q.passa(); assert.equal(Q.vezes, 1);
   v[5] = faixa('Video 6', texto_(0, 3)); assert.match(await Q.passa(), /^2 pt\nVvitantt\n/);
   v[1] = faixa('Video 2', clipe(midia('C:\\v\\c.mov'))); assert.match(await Q.passa(), /^2 /); assert.match(await Q.passa(21000), /^3 pt\nVvvtantt\n/);
+});
+test('mudou logo depois de uma leitura: espera o descanso e pede outra vez', async () => {
+  const v = [faixa('Video 1', ...Array.from({ length: 40 }, () => clipe(midia('C:\\v\\a.mp4'), 0, 9)))], Q = monta(v, [], { lento: 3 });
+  await Q.passa(); v.push(faixa('Video 2', texto_(0, 3))); await Q.passa(1); assert.equal(Q.vezes, 1); assert.equal(Q.pediu, 1); assert.match(await Q.passa(9000), /^2 pt\nVvt\n/);
 });
 test('faixa com milhares de clipes: só uma amostra, em pedaços, e o tipo certo', async () => {
   const it = midia('C:\\v\\a.mp4'), Q = monta([faixa('Video 1', ...Array.from({ length: 5000 }, (_, i) => clipe(it, i, i + 1))), faixa('Video 2', ...Array.from({ length: 30 }, (_, i) => texto_(i, i + 1)))], [], { lento: 3 });

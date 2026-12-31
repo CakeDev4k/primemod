@@ -1,5 +1,5 @@
 //! Quais mods estavam ligados neste Premiere, num arquivo que sobrevive à queda.
-//! Quem sabe se houve queda é o Windows; o agente cruza os dois na abertura seguinte (js/quedas.js).
+//! Quem sabe se houve queda é o Windows, ou o próprio motor (queda.rs); o agente cruza tudo na abertura seguinte (js/quedas.js).
 use std::io::Write;
 use std::path::PathBuf;
 use windows_sys::Win32::Foundation::FILETIME;
@@ -22,6 +22,7 @@ impl Sessao {
         s.linha(&format!("premiere\t{premiere}\t{}", env!("CARGO_PKG_VERSION")));
         s
     }
+    pub fn arquivo(&self) -> Option<&std::path::Path> { self.0.as_deref() }
     fn linha(&self, t: &str) {
         let Some(f) = &self.0 else { return };
         if let Ok(mut a) = std::fs::OpenOptions::new().create(true).append(true).open(f) { let _ = writeln!(a, "{t}"); }

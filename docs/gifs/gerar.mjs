@@ -15,13 +15,14 @@ const P = 'premiere-', G = P + 'gestos-mouse/';
 export const GIFS = {
   'timeline-suave': ['MODS', P + 'timeline-suave'], 'timeline-leve': ['MODS', P + 'timeline-leve'], 'memoria-leve': ['MODS', P + 'memoria-leve'],
   'solo-de-video': ['CENAS', P + 'arrastar-faixas/solo', 'Para ver uma faixa, esconda as outras', 'Um S mostra só aquela faixa'],
+  'jl-cut': ['MODS', P + 'jl-cut'],
   'arrastar-nas-faixas': ['MODS', P + 'arrastar-faixas'],
   'zoom-na-roda': ['CENAS', G + 'zoom', 'A roda só anda pela timeline', 'A roda dá zoom onde está o mouse'],
   'arrastar-no-meio': ['CENAS', G + 'meio', 'O botão do meio não faz nada', 'Ele arrasta a timeline com a mão'],
   'agulha-no-clique': ['CENAS', G + 'clique', 'Clicar no clipe não leva a agulha', 'A agulha vai para onde você clicou'],
   'quadro-a-quadro': ['CENAS', G + 'quadro', 'A roda no monitor não anda o vídeo', 'Um quadro por giro da roda'],
   'tocar-sem-parar': ['MODS', P + 'tocar-sempre'], 'curvas': ['MODS', P + 'curvas'], 'parenting': ['MODS', 'parenting'],
-  'aninhar': ['MODS', P + 'aninhar'], 'expressoes': ['MODS', P + 'expressoes'], 'puppet': ['MODS', P + 'puppet'], 'null-e-ajuste': ['MODS', P + 'null-ajuste'], 'duplicar': ['MODS', P + 'duplicar-sequencia'], 'tema': ['MODS', P + 'pro-theme'],
+  'aninhar': ['MODS', P + 'aninhar'], 'expressoes': ['MODS', P + 'expressoes'], 'puppet': ['MODS', P + 'puppet'], 'texto-animado': ['MODS', P + 'texto-animado'], 'null-e-ajuste': ['MODS', P + 'null-ajuste'], 'duplicar': ['MODS', P + 'duplicar-sequencia'], 'desfazer-nest': ['MODS', P + 'desfazer-nest'], 'tema': ['MODS', P + 'pro-theme'],
   'cor-automatica': ['MODS', P + 'cor-automatica'], 'icones-nas-faixas': ['MODS', P + 'icones-faixas'], 'minimapa': ['MODS', P + 'minimapa'], 'miniatura': ['MODS', P + 'miniatura'],
   'selos-do-parent': ['MODS', P + 'selos-parent'], 'alinhar': ['MODS', P + 'alinhar'], 'colar-arquivos': ['MODS', P + 'colar-arquivos'], 'raio-x': ['MODS', P + 'raio-x'], 'menus': ['MODS', P + 'menus'],
 };

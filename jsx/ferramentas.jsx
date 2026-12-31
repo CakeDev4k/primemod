@@ -36,7 +36,9 @@ $.thresholdFerramentas = (function () {
     for (var i = 0; i < c.components.numItems; i++) if (String(c.components[i].matchName) === MOV) return c.components[i].properties;
     throw new Error("\"" + c.name + "\" n\u00e3o tem Movimento");
   }
-  function animado(p) { try { return !!p.isTimeVarying(); } catch (e) { return false; } }
+  // Ate o 2023 o volume de um clipe se diz animado mesmo sem keyframe nenhum, e a lista deles vem undefined.
+  var ANTIGO = parseInt(app.version, 10) < 24;
+  function animado(p) { var k; try { return !!p.isTimeVarying() && (!ANTIGO || (!!(k = p.getKeys()) && k.length > 0)); } catch (e) { return false; } }
   function par(v) { return v instanceof Array ? [num(v[0]), num(v[1])] : num(v); }
   // O instante da agulha no relogio do clipe, preso dentro dele.
   function agora(s, c) {
@@ -85,11 +87,32 @@ $.thresholdFerramentas = (function () {
     for (i = 0; i < x.m.length; i++) if (longe(x.m[i], y.m[i])) return true;
     return false;
   }
+  // Sem o motor (no Mac), a gravacao e direta. Trocar o valor de um keyframe que existe guarda a curva dele, e por isso aqui nada sai
+  // antes de entrar. Mudanca por script nao entra no Ctrl+Z: antes: devolve os itens que poem tudo como estava, para quem chamou
+  // oferecer o proprio desfazer. so: vale apenas se o clipe ainda esta assim, para nao apagar o que a pessoa fez depois.
+  function porPosicao(p, r) { var i; if (r.v) p.setValue(r.v, true); else for (i = 0; i < r.k.length; i++) p.setValueAtKey(tempo(r.k[i][0]), r.k[i][1], i === r.k.length - 1); }
+  function ancDireto(q) {
+    var s = seq(q.seq), l = [], r = [], i, x, p, e, erro = null, torto = false;
+    for (i = 0; i < q.itens.length; i++) {
+      x = q.itens[i]; p = movimento(achar(s, x.id).c); e = { anc: par(p[5].getValue()), pos: posicoes(p[0]) };
+      if (x.so && (longe(e.anc, x.so.anc) || difere(e.pos, x.so.pos))) throw new Error("O clipe mudou depois disso, e desfazer apagaria a mudan\u00e7a");
+      l.push({ p: p, era: e, anc: x.anc, pos: x.pos || somada(e.pos, x.d) });
+      r.push({ id: x.id, anc: e.anc, pos: e.pos, so: { anc: x.anc, pos: l[i].pos } });
+    }
+    try {
+      for (i = 0; i < l.length; i++) { l[i].p[5].setValue(l[i].anc, true); porPosicao(l[i].p[0], l[i].pos); }
+      for (i = 0; i < l.length; i++) if (longe(par(l[i].p[5].getValue()), l[i].anc) || difere(posicoes(l[i].p[0]), l[i].pos)) torto = true;
+    } catch (y) { erro = y; }
+    if (erro || torto) for (i = 0; i < l.length; i++) { l[i].p[5].setValue(l[i].era.anc, true); porPosicao(l[i].p[0], l[i].era.pos); }
+    if (erro) throw erro;
+    return { torto: torto, antes: r };
+  }
   // itens: [{ id, anc: ancora nova, d: quanto somar na Posicao }]. Pelo motor (nativo/src/alcas.rs), tudo vira um Ctrl+Z so:
   // as gravacoes ficam seguras e entram no lugar de uma troca de nome, que volta ao que era.
-  // torto: o Premiere mudou a curva no caminho, e quem chamou precisa desfazer.
+  // torto: o Premiere mudou a curva no caminho, e a mudanca ja foi desfeita aqui.
   function ancPor(q) {
     var s = seq(q.seq), l = [], i, x, c, p, al, nome, guardou = 0, levou = 0, erro = null, torto = false;
+    if (q.direto) return ancDireto(q);
     if (!$.thresholdMotor) throw new Error("O motor dos mods n\u00e3o respondeu. Reabra o Premiere");
     al = new ExternalObject("lib:" + $.thresholdMotor);
     for (i = 0; i < q.itens.length; i++) { x = q.itens[i]; c = achar(s, x.id).c; p = movimento(c); l.push({ c: c, p: p, anc: x.anc, quer: somada(posicoes(p[0]), x.d) }); }
@@ -105,6 +128,8 @@ $.thresholdFerramentas = (function () {
     if (erro) throw erro;
     if (!levou) throw new Error("O Premiere n\u00e3o aceitou a mudan\u00e7a. Nada mudou");
     for (i = 0; i < l.length; i++) if (longe(par(l[i].p[5].getValue()), l[i].anc) || difere(posicoes(l[i].p[0]), l[i].quer)) torto = true;
+    // Aqui dentro nada passa na frente: pedido depois, este Ctrl+Z podia cair no que a pessoa fez nesse meio tempo.
+    if (torto) { app.enableQE(); qe.project.undo(); }
     return { torto: torto };
   }
   // O nome do Movimento muda com o idioma: a grade de ancora procura por ele no Effect Controls.
@@ -117,8 +142,17 @@ $.thresholdFerramentas = (function () {
 
   // ------------------------------------------------------------ null
   function projeto() { return { caminho: String(app.project.path || "") }; }
+  // A busca do Premiere responde na hora; olhar item por item, num projeto grande, levava segundos. O percurso fica so para conferir
+  // depois de importar.
+  function igual(a) { return String(a).replace(/^\\\\\?\\/, "").replace(/\\/g, "/").toLowerCase(); }
+  function itemRapido(arquivo) {
+    var l, i;
+    try { l = app.project.rootItem.findItemsMatchingMediaPath(arquivo, 1); } catch (e) { return itemDe(app.project.rootItem, arquivo, 0); }
+    for (i = 0; l && i < l.length; i++) try { if (igual(l[i].getMediaPath()) === igual(arquivo)) return l[i]; } catch (e2) {}
+    return null;
+  }
   function itemDe(no, arquivo, nivel) {
-    var i, x, r, igual = function (a) { return String(a).replace(/^\\\\\?\\/, "").replace(/\\/g, "/").toLowerCase(); };
+    var i, x, r;
     for (i = 0; no && no.children && i < no.children.numItems; i++) {
       x = no.children[i];
       if (num(x.type) === 2) { if (nivel < 20 && (r = itemDe(x, arquivo, nivel + 1))) return r; continue; }
@@ -147,16 +181,25 @@ $.thresholdFerramentas = (function () {
       g = achar(s, q.ids[i]); p = em(movimento(g.c)[0], agora(s, g.c));
       ini = Math.min(ini, num(g.c.start.ticks)); fim = Math.max(fim, num(g.c.end.ticks)); topo = Math.max(topo, g.v); x += p[0] / q.ids.length; y += p[1] / q.ids.length;
     }
-    item = itemDe(app.project.rootItem, q.arquivo, 0);
-    if (!item) { app.project.importFiles([q.arquivo], true, app.project.rootItem, false); item = itemDe(app.project.rootItem, q.arquivo, 0); }
+    item = itemRapido(q.arquivo);
+    if (!item) {
+      g = {}; cl = app.project.rootItem.children;
+      for (i = 0; i < cl.numItems; i++) g["_" + cl[i].nodeId] = 1;
+      app.project.importFiles([q.arquivo], true, app.project.rootItem, false); item = itemRapido(q.arquivo) || itemDe(app.project.rootItem, q.arquivo, 0);
+      // No Mac o caminho pode voltar com o acento escrito de outro jeito: vale o item que acabou de entrar.
+      for (i = 0; !item && i < cl.numItems; i++) if (!g["_" + cl[i].nodeId] && num(cl[i].type) !== 2) item = cl[i];
+    }
     if (!item) throw new Error("O Premiere n\u00e3o importou a imagem do null");
     t = faixaLivre(s, topo, ini);
     s.videoTracks[t].overwriteClip(item, String(ini));
     for (cl = s.videoTracks[t].clips, i = 0; i < cl.numItems; i++) if (Math.abs(num(cl[i].start.ticks) - ini) < num(s.timebase) / 2) c = cl[i];
     if (!c) throw new Error("O Premiere n\u00e3o p\u00f4s o null na timeline");
     try {
-      c.end = tempo(fim);
+      $.thresholdMods.porFim(s, c, fim);
       if (Math.abs(num(c.end.ticks) - fim) > num(s.timebase) / 2) throw new Error("O Premiere n\u00e3o deixou o null do tamanho dos clipes");
+      // Esticar nao acerta a saida: aninhado e copiado depois, o null sairia com ela antes da entrada.
+      $.thresholdMods.porSaida(c, num(c.inPoint.ticks) + fim - ini);
+      if (Math.abs(num(c.end.ticks) - fim) > num(s.timebase) / 2) $.thresholdMods.porFim(s, c, fim);
       c.name = "Null"; movimento(c)[0].setValue([x, y], true);
     } catch (e) { c.remove(false, false); throw e; }
     return { id: String(c.nodeId), v: t };
@@ -169,21 +212,35 @@ $.thresholdFerramentas = (function () {
   }
 
   // ------------------------------------------------------------ camadas de ajuste
+  // sabe: do 2021 em diante o script le e muda se o clipe esta ligado. No 2020 nao, e "fora" sai null: quem responde e o menu dele.
   function camadas(q) {
-    var s = seq(q.seq), r = [], t, i, j, cl, c, n, sel = false;
+    var s = seq(q.seq), r = [], t, i, j, cl, c, n, sel = false, sabe = true;
     for (t = 0; t < s.videoTracks.numTracks; t++) for (cl = s.videoTracks[t].clips, i = 0; i < cl.numItems; i++) {
       c = cl[i]; sel = false;
       try { if (!c.isAdjustmentLayer()) continue; } catch (e) { continue; }
       for (n = 0, j = 0; j < c.components.numItems; j++) if (!FIXOS[String(c.components[j].matchName)]) n++;
       try { sel = !!c.isSelected(); } catch (e2) {}
-      r.push({ id: String(c.nodeId), nome: String(c.name), v: t, ini: String(c.start.ticks), inp: String(c.inPoint.ticks), n: n, fora: !!c.disabled, sel: sel });
+      sabe = $.thresholdMods.sabeDesligar(c);
+      r.push({ id: String(c.nodeId), nome: String(c.name), v: t, ini: String(c.start.ticks), inp: String(c.inPoint.ticks), n: n, fora: sabe ? !!c.disabled : null, sel: sel });
     }
-    return { seq: String(s.sequenceID), projeto: String(app.project.path || ""), l: r };
+    return { seq: String(s.sequenceID), projeto: String(app.project.path || ""), sabe: sabe, l: r };
+  }
+  function escolhidos(q) {
+    var l = seq(q.seq).getSelection(), r = [], i;
+    for (i = 0; l && i < l.length; i++) r.push(String(l[i].nodeId));
+    return { ids: r };
+  }
+  // Troca o que esta escolhido na timeline. Um clipe que sumiu nao impede os outros.
+  function escolher(q) {
+    var s = seq(q.seq), l = s.getSelection(), falta = {}, n = q.ids.length, d = [s.videoTracks, s.audioTracks], i, k, t, cl;
+    for (i = 0; l && i < l.length; i++) l[i].setSelected(false, false);
+    for (i = 0; i < n; i++) falta[q.ids[i]] = 1;
+    for (k = 0; k < 2; k++) for (t = 0; n && t < d[k].numTracks; t++) for (cl = d[k][t].clips, i = 0; n && i < cl.numItems; i++) if (falta[String(cl[i].nodeId)]) { cl[i].setSelected(true, false); n--; }
   }
   function desligar(q) {
     var s = seq(q.seq), i, c, n = 0;
-    for (i = 0; i < q.ids.length; i++) { c = achar(s, q.ids[i]).c; if (!!c.disabled !== !!q.fora) c.disabled = !!q.fora; if (!!c.disabled === !!q.fora) n++; }
+    for (i = 0; i < q.ids.length; i++) { c = achar(s, q.ids[i]).c; if (!$.thresholdMods.sabeDesligar(c)) continue; if (!!c.disabled !== !!q.fora) c.disabled = !!q.fora; if (!!c.disabled === !!q.fora) n++; }
     return { n: n };
   }
-  return { ancLer: publica(ancLer), ancPor: publica(ancPor), nomeMovimento: publica(nomeMovimento), avisar: publica(avisar), projeto: publica(projeto), nullPor: publica(nullPor), nullTira: publica(nullTira), selecionar: publica(selecionar), camadas: publica(camadas), desligar: publica(desligar) };
+  return { ancLer: publica(ancLer), ancPor: publica(ancPor), nomeMovimento: publica(nomeMovimento), avisar: publica(avisar), projeto: publica(projeto), nullPor: publica(nullPor), nullTira: publica(nullTira), selecionar: publica(selecionar), camadas: publica(camadas), escolhidos: publica(escolhidos), escolher: publica(escolher), desligar: publica(desligar) };
 })();

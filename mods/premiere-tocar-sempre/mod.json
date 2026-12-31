@@ -6,7 +6,7 @@
   "icone": "tocar",
   "grupo": "edicao",
   "ordem": 57,
-  "premiere": { "de": "24.0" },
+  "premiere": { "de": "14.9" },
   "bibliotecas": ["gdi32"],
   "agente": ["agente.js"],
   "opcoes": []

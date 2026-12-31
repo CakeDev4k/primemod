@@ -49,7 +49,8 @@ if ('aex' -in $Alvo) {
     'cl /nologo /DMSWindows /EP %S%\obj\Puppet.rrc > %S%\obj\Puppet.rc',
     'rc /nologo /fo%S%\obj\Puppet.res %S%\obj\Puppet.rc',
     "cl $c $inc /DPRWIN_ENV /LD /I%S%\gen $nucleo src\gpu.cpp src\gpu_api.cpp src\Puppet.cpp src\PuppetGPU.cpp %S%\obj\Puppet.res /Fo%S%\obj\ /Fe%S%\PuppetPrime.aex /link $l user32.lib /DLL /IMPLIB:%S%\obj\Puppet.lib",
-    "cl $c $inc teste\host.cpp $nucleo /Fo%S%\obj\ /Fe%S%\host.exe /link $l user32.lib")
+    "cl $c $inc teste\host.cpp $nucleo /Fo%S%\obj\ /Fe%S%\host.exe /link $l user32.lib",
+    "cl $c $inc /DPRWIN_ENV /I%S%\gen teste\filtro.cpp $nucleo src\gpu.cpp src\PuppetGPU.cpp /Fo%S%\obj\ /Fe%S%\filtro.exe /link $l user32.lib")
   # De que codigo ele saiu: o empacotar.mjs so leva o efeito se ainda for este.
   $marca = node "$aqui\..\..\catalogo.mjs" --efeito puppet
   if ($LASTEXITCODE) { throw 'Nao consegui marcar o efeito' }

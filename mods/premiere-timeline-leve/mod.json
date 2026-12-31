@@ -2,11 +2,11 @@
   "nome": "Timeline leve",
   "resumo": "Rolagem e zoom mais rápidos em sequências pesadas",
   "autor": "Threshold Editor",
-  "versao": "0.3.0",
+  "versao": "0.3.1",
   "icone": "raio",
   "grupo": "desempenho",
   "ordem": 30,
-  "premiere": { "de": "24.0", "firme": true },
+  "premiere": { "de": "14.9", "firme": true },
   "bibliotecas": ["gdi32", "version", "advapi32"],
   "opcoes": [
     { "tipo": "escolha", "chave": "modo", "nome": "Modo", "padrao": "pular", "valores": [["pular", "Rápido"], ["conferir", "Conferir"]], "dica": "Conferir não acelera: compara cada pedido com o Windows e serve para achar erro" },

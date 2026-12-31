@@ -3,10 +3,10 @@
   "resumo": "Cada faixa mostra um ícone do que tem dentro: vídeo, imagem, texto, ajuste, voz, música, efeito sonoro. Clique nele para trocar",
   "autor": "Threshold Editor",
   "versao": "0.1.0",
-  "icone": "faixas",
+  "icone": "linhas",
   "grupo": "aparencia",
   "ordem": 14,
-  "premiere": { "de": "24.0" },
+  "premiere": { "de": "14.9" },
   "bibliotecas": ["gdi32", "user32"],
   "agente": ["tipos.js", "agente.js"],
   "opcoes": [

@@ -29,6 +29,7 @@ enum Coluna { kCadeado, kAlvo, kSync, kOlho, kSolo, kColunas };
 constexpr int kLugares[2][kColunas] = {{48, 72, 96, 120, 144}, {54, 80, 110, 137, 164}};
 const int* kX = kLugares[0];
 constexpr int kLargura = 178, kMeio = 9;              // até onde ler; meia altura de um botão
+constexpr int kRelogio = 40;                          // daqui para cima só há o relógio da timeline (y 9 a 18) e os botões dela; a régua acaba em 43 ou 56, e as faixas vêm depois
 constexpr WPARAM kNosso = 0x54480000;                 // marca os nossos cliques; sai antes de o Premiere ver
 
 std::atomic<bool> g_fim{false};
@@ -66,7 +67,7 @@ void reduzir(const DWORD* p, int w, int a, float e, Foto& f) {
         f.px[(size_t)y * f.w + x] = (DWORD)(s[0] / tot) | (DWORD)(s[1] / tot) << 8 | (DWORD)(s[2] / tot) << 16;
     }
 }
-// cru: a última imagem, ponto a ponto. Se for a mesma, *igual diz isso e f fica como está.
+// cru: a última imagem, ponto a ponto. Se for a mesma, *igual diz isso e f fica como está. O relógio não conta: tocando, ele muda a cada quadro.
 bool fotografar(HWND h, Foto& f, std::vector<DWORD>* cru = nullptr, bool* igual = nullptr) {
     RECT r;
     if (!GetClientRect(h, &r) || r.bottom < 40) return false;
@@ -83,8 +84,8 @@ bool fotografar(HWND h, Foto& f, std::vector<DWORD>* cru = nullptr, bool* igual 
         HGDIOBJ v = SelectObject(d, b);
         ok = BitBlt(d, 0, 0, w, a, o, 0, 0, SRCCOPY);
         GdiFlush();
-        const size_t n = (size_t)w * a;
-        if (ok && cru && cru->size() == n && !memcmp(cru->data(), p, n * 4)) *igual = true;
+        const size_t n = (size_t)w * a, de = std::min(n, (size_t)w * (int)(kRelogio * e));
+        if (ok && cru && cru->size() == n && !memcmp(cru->data() + de, (DWORD*)p + de, (n - de) * 4)) *igual = true;
         else if (ok) { if (cru) cru->assign((DWORD*)p, (DWORD*)p + n); reduzir((DWORD*)p, w, a, e, f); }
         SelectObject(d, v);
         DeleteObject(b);
@@ -224,6 +225,10 @@ float parecido(const Foto& f, int y) { return std::max(parecido(f, kSync, y, kRi
 std::vector<Faixa> faixasEm(const Foto& f) {
     std::vector<Faixa> r;
     for (int y = 7; y < f.h - 7; y++) {
+        // Linha lisa é o vão entre uma faixa e outra, a maior parte da coluna: não é o meio de nenhum ícone.
+        bool lisa = true;
+        for (int x = -7; x < 8 && lisa; x++) lisa = dif(f.em(kX[kSync] + x, y), f.em(kX[kSync] - 8, y)) < 5;
+        if (lisa) continue;
         float s = parecido(f, y);
         if (s < .7f) continue;
         // O melhor encaixe por perto é o centro.
@@ -420,7 +425,7 @@ void apertou(HWND h, LPARAM l, WPARAM w) {
 // ------------------------------------------------------------------ o solo de vídeo
 
 struct Botao { HWND h; float y; bool aceso; };
-struct Painel { HWND h; Foto f; std::vector<DWORD> cru; std::vector<Botao> bs; bool sujo = true, linhas = false, ativo = false; float alto = 8; };  // alto: meia altura do botão
+struct Painel { HWND h; Foto f; std::vector<DWORD> cru; std::vector<Botao> bs; bool sujo = true, linhas = false, ativo = false, avisa = false; float alto = 8; };  // alto: meia altura do botão; avisa: o fim de cada pintura dele passa por aqui
 std::vector<Painel> g_ps;
 std::atomic<bool> g_comSolo{true};
 HWND g_ctl = nullptr;
@@ -487,6 +492,15 @@ DWORD misturar(DWORD a, DWORD b, float k) {
     for (int s = 0; s < 24; s += 8) r |= (DWORD)((a >> s & 255) * (1 - k) + (b >> s & 255) * k + .5f) << s;
     return r;
 }
+// O que o Premiere pinta logo ao lado do S, nesta altura: o fundo dali e a linha entre as faixas, que o botão cobre. A coluna de fundoDe
+// tem outro tom com o Tema ligado, e o botão parecia um remendo.
+DWORD aoLado(const Foto& f, float centro, float y, DWORD fundo) {
+    const int x = kX[kSolo] + kMetadeX + 1;
+    if (y < 0 || y > f.h - 1 || x >= f.w) return fundo;
+    // Na altura da letra só pode ser fundo: um nome comprido que chegue até ali não vira risco.
+    const DWORD c = f.em((float)x, y), meio = f.em((float)x, centro);
+    return std::abs(y - centro) > 7 ? c : dif(meio, fundo) > 14 ? fundo : meio;
+}
 // O mesmo desenho do S do áudio, na mesma medida.
 void pintarS(HWND h, HDC d) {
     Painel* p = nullptr;
@@ -499,7 +513,9 @@ void pintarS(HWND h, HDC d) {
     const bool sobre = g_sobreS == h;
     const DWORD chao = b->aceso ? (sobre ? 0xF2D85A : 0xE6C83C) : misturar(fundo, forte, sobre ? .16f : 0), letra = b->aceso ? 0x141414 : forte;
     std::vector<DWORD> px((size_t)r.right * r.bottom);
+    const int topo = (int)((b->y - p->alto) * e + .5f);
     for (int y = 0; y < r.bottom; y++) for (int x = 0; x < r.right; x++) {
+        const DWORD atras = aoLado(p->f, b->y, (topo + y + .5f) / e - .5f, fundo);
         // Cantos arredondados, com a beira suave.
         const float raio = 3 * e, cx = std::clamp(x + .5f, raio, r.right - raio), cy = std::clamp(y + .5f, raio, r.bottom - raio);
         const float dentro = std::clamp(raio + .5f - std::hypot(x + .5f - cx, y + .5f - cy), 0.f, 1.f);
@@ -507,7 +523,7 @@ void pintarS(HWND h, HDC d) {
         auto em = [](int i, int j) { return i < 0 || j < 0 || i > 15 || j > 13 ? 0.f : (kDesenhos[kEsseD][j][i] - '0') / 9.f; };
         const int i = (int)std::floor(u), j = (int)std::floor(v);
         const float a = u - i, c = v - j, tinta = (em(i, j) * (1 - a) + em(i + 1, j) * a) * (1 - c) + (em(i, j + 1) * (1 - a) + em(i + 1, j + 1) * a) * c;
-        px[(size_t)y * r.right + x] = misturar(misturar(fundo, chao, dentro), letra, tinta);
+        px[(size_t)y * r.right + x] = misturar(b->aceso || sobre ? misturar(atras, chao, dentro) : atras, letra, tinta);
     }
     BITMAPINFO bi{};
     bi.bmiHeader = {sizeof(BITMAPINFOHEADER), r.right, -r.bottom, 1, 32, BI_RGB};
@@ -668,6 +684,30 @@ void marcar() {
     if (!g_marcado) { g_marcado = g_ctl && PostMessageW(g_ctl, kArrumar, 0, 0); g_marca = t; }
     else if (t - g_marca >= 16) { g_marca = t; seguir(); }  // num arrasto o Premiere pode só buscar mensagens do mouse
 }
+// O Premiere muitas vezes pinta sem passar pela fila (UpdateWindow no meio da roda), e a thread segue ocupada por centenas
+// de ms: nem o gancho nem o relógio veem a tempo. O fim da pintura é o instante exato em que as faixas mudaram de lugar.
+std::atomic<int> g_emVoo{0};
+decltype(&EndPaint) EndPaint_Original;
+BOOL WINAPI EndPaint_Hook(HWND h, const PAINTSTRUCT* ps) {
+    g_emVoo++;
+    const BOOL r = EndPaint_Original(h, ps);
+    static bool dentro = false;  // só a thread da tela chega até ele
+    if (!g_fim && g_ctl && GetWindowThreadProcessId(g_ctl, nullptr) == GetCurrentThreadId() && !dentro) {
+        dentro = true;
+        for (auto& p : g_ps) if (p.h == h && p.linhas) {
+            p.avisa = true;
+            // Desenho só nos clipes, ou só no relógio: as faixas continuam onde estavam.
+            const float e = GetDpiForWindow(h) / 96.f;
+            const bool longe = ps && !IsRectEmpty(&ps->rcPaint) && (ps->rcPaint.left >= kLargura * e || ps->rcPaint.bottom <= kRelogio * e);
+            if (!longe && arrumar(p)) avivar();
+            else if (!g_rapido) SetTimer(g_ctl, 3, 60, nullptr);  // mais um olhar quando as pinturas sossegarem; tocando, ele é sempre adiado
+            break;
+        }
+        dentro = false;
+    }
+    g_emVoo--;
+    return r;
+}
 void rapida() {
     acompanhar();
     seguir();
@@ -678,13 +718,19 @@ void batida() {
     g_batida++;
     if (g_batida % 3 == 0) ouvirAgente();
     acompanhar();
-    if (g_batida % 30 == 1) procurarPaineis();
-    bool tem = false;
-    for (auto& p : g_ps) if (p.linhas) { tem = true; if (p.sujo || g_batida % 5 == 0) arrumar(p); }
+    // Cada aba da timeline é uma janela, e as escondidas ficam na lista: com dezenas de sequências abertas, contar com elas atrasava
+    // os S da sequência nova em um segundo por aba. Só vale o que está à vista, e sem timeline à vista a procura não espera.
+    bool tem = std::any_of(g_ps.begin(), g_ps.end(), [](const Painel& p) { return p.linhas && IsWindowVisible(p.h); });
+    if (g_batida % (tem ? 30 : 5) == 1) procurarPaineis();
+    for (auto& p : g_ps) if (p.linhas && (p.sujo || g_batida % 5 == 0)) arrumar(p);
     // Os outros painéis, um por vez: ler todos juntos daria um tranco.
     if (g_ps.empty() || (tem && g_batida % 10)) return;
-    auto& p = g_ps[++g_procura % g_ps.size()];
-    if (!p.linhas) arrumar(p);
+    for (size_t i = 0; i < g_ps.size(); i++) {
+        auto& p = g_ps[++g_procura % g_ps.size()];
+        if (p.linhas || !IsWindowVisible(p.h)) continue;
+        arrumar(p);
+        break;
+    }
 }
 void largar() {
     for (auto& p : g_ps) for (auto& b : p.bs) DestroyWindow(b.h);
@@ -693,10 +739,10 @@ void largar() {
     g_lote = {};
 }
 LRESULT CALLBACK procCtl(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == WM_TIMER) { if (!g_fim) { if (w == 2) rapida(); else batida(); } return 0; }
+    if (m == WM_TIMER) { if (!g_fim) { if (w == 2) rapida(); else if (w == 3) { KillTimer(h, 3); seguir(); } else batida(); } return 0; }
     if (m == kArrumar) { if (!g_fim) seguir(); return 0; }
     if (m == WM_APP) { for (auto& p : g_ps) p.cru.clear(); return 0; }  // a opção mudou: olhar tudo de novo
-    if (m == WM_CLOSE) { KillTimer(h, 1); KillTimer(h, 2); largar(); DestroyWindow(h); g_ctl = nullptr; UnregisterClassW(classe(L"ThSolo").c_str(), eu()); return 0; }
+    if (m == WM_CLOSE) { KillTimer(h, 1); KillTimer(h, 2); KillTimer(h, 3); largar(); DestroyWindow(h); g_ctl = nullptr; UnregisterClassW(classe(L"ThSolo").c_str(), eu()); return 0; }
     return DefWindowProcW(h, m, w, l);
 }
 void comecarSolo() {
@@ -723,6 +769,7 @@ LRESULT CALLBACK mensagens(int n, WPARAM w, LPARAM l) {
         // timeline pararia de se redesenhar: só vale o redesenho já entregue, e com um respiro entre um e outro.
         if (i == WM_PAINT) for (auto& p : g_ps) if (p.h == m->hwnd) {
             p.sujo = true;
+            if (p.avisa) break;  // já se olha no fim da pintura: olhar também antes e depois triplicava o custo de tocar
             if (p.linhas && tirou && GetTickCount64() - g_marca >= 10) marcar(); else if (p.linhas) avivar();
         }
     }
@@ -791,7 +838,9 @@ BOOL Wh_ModInit() {
     Wh_ModSettingsChanged();
     g_parar = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_espera = g_parar ? CreateThread(nullptr, 0, esperar, nullptr, 0, nullptr) : nullptr;
-    return g_espera != nullptr;
+    if (!g_espera) return FALSE;
+    Wh_SetFunctionHook((void*)EndPaint, (void*)EndPaint_Hook, (void**)&EndPaint_Original);  // sem ele o S só atrasa: o resto vale
+    return TRUE;
 }
 void Wh_ModBeforeUninit() {
     g_fim = true;
@@ -801,4 +850,6 @@ void Wh_ModBeforeUninit() {
     SetEvent(g_parar);
     WaitForSingleObject(g_espera, 3000);
 }
-void Wh_ModUninit() {}
+void Wh_ModUninit() {
+    for (int i = 0; i < 100 && g_emVoo.load(); i++) Sleep(10);
+}

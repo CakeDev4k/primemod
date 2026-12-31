@@ -3,6 +3,7 @@
 // A do Premiere abre e fica escondida embaixo. "Mover tudo" confirma nela, e quem aninha é
 // o Premiere. "Deixar os atributos" cancela nela, e quem faz é o script (aninhar.jsx).
 // Se a do Premiere não obedecer, ela reaparece e a pessoa segue por lá.
+#include "../../nativo/compat/fala.h"
 #include <windows.h>
 #include <cmath>
 #include <windowsx.h>
@@ -51,7 +52,6 @@ template <class T> void solta(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
 // ------------------------------------------------------------------ textos
 
-const wchar_t* tr(const wchar_t* pt, const wchar_t* en) { static const bool e = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_PORTUGUESE; return e ? pt : en; }
 
 std::wstring largo(const std::string& s) { std::wstring r(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0), 0); MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), r.data(), (int)r.size()); return r; }
 std::string estreito(const std::wstring& s) { std::string r(WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0, nullptr, nullptr), 0); WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), r.data(), (int)r.size(), nullptr, nullptr); return r; }
@@ -257,7 +257,7 @@ void pintar(HDC dc, const RECT& area) {
     auto texto = [&](const std::wstring& s, D2D1_RECT_F r, COLORREF c, IDWriteTextFormat* f) { g_rt->DrawText(s.c_str(), (UINT32)s.size(), f, r, k(c), D2D1_DRAW_TEXT_OPTIONS_CLIP); };
     g_rt->BeginDraw();
     g_rt->Clear(cor(g_fundo));
-    texto(tr(L"Nome da sequência:", L"Sequence name:"), {24, 25, 146, 46}, tinta(.78), g_txt);
+    texto(fala::em(L"Sequence name:", L"Nome da sequência:", L"Nombre de la secuencia:"), {24, 25, 146, 46}, tinta(.78), g_txt);
     D2D1_ROUNDED_RECT cx = {{kCampo.left + .5f, kCampo.top + .5f, kCampo.right - .5f, kCampo.bottom - .5f}, 4, 4};
     g_rt->FillRoundedRectangle(cx, k(g_dentro));
     g_rt->DrawRoundedRectangle(cx, k(GetFocus() == g.campo ? g_destaque : tinta(.3)), 1.5f);
@@ -271,11 +271,11 @@ void pintar(HDC dc, const RECT& area) {
         texto(t, {r.left + 30, r.top + 5, r.right, r.top + 22}, tinta(!ha ? .32 : sim || sobre ? .95 : .8), g_txt);
         texto(diz, {r.left + 30, r.top + 24, r.right - 4, r.bottom}, tinta(ha ? .55 : .38), g_txt);
     };
-    std::wstring nome = g.clipe.empty() ? tr(L"o clipe", L"the clip") : L"\"" + curto(g.clipe, 34) + L"\"";
-    opcao(kDeixar, g.deixar, tr(L"Deixar todos os atributos no clipe", L"Leave all attributes on the clip"),
-          !podeDeixar() ? g.impede : tr(L"A sequência nova fica do tamanho da mídia e leva só ", L"The new sequence gets the media size and holds only ") + nome + tr(L". Movimento, efeitos e keyframes continuam no clipe.", L". Motion, effects and keyframes stay on the clip."));
-    opcao(kMover, !g.deixar, tr(L"Mover todos os atributos para a nova sequência", L"Move all attributes into the new sequence"),
-          tr(L"A sequência nova fica do tamanho da atual. Os clipes selecionados vão juntos para dentro, com tudo o que têm.", L"The new sequence gets the current size. The selected clips go inside together, with everything they have."));
+    std::wstring nome = g.clipe.empty() ? fala::em(L"the clip", L"o clipe", L"el clip") : L"\"" + curto(g.clipe, 34) + L"\"";
+    opcao(kDeixar, g.deixar, fala::em(L"Leave all attributes on the clip", L"Deixar todos os atributos no clipe", L"Dejar todos los atributos en el clip"),
+          !podeDeixar() ? g.impede : fala::em(L"The new sequence gets the media size and holds only ", L"A sequência nova fica do tamanho da mídia e leva só ", L"La nueva secuencia toma el tamaño del medio y lleva solo ") + nome + fala::em(L". Motion, effects and keyframes stay on the clip.", L". Movimento, efeitos e keyframes continuam no clipe.", L". Movimiento, efectos y fotogramas clave siguen en el clip."));
+    opcao(kMover, !g.deixar, fala::em(L"Move all attributes into the new sequence", L"Mover todos os atributos para a nova sequência", L"Mover todos los atributos a la nueva secuencia"),
+          fala::em(L"The new sequence gets the current size. The selected clips go inside together, with everything they have.", L"A sequência nova fica do tamanho da atual. Os clipes selecionados vão juntos para dentro, com tudo o que têm.", L"La nueva secuencia toma el tamaño de la actual. Los clips seleccionados entran juntos, con todo lo que tienen."));
 
     g_rt->DrawLine({24, 220.5f}, {444, 220.5f}, k(tinta(.1)));
     auto a = onde(kAbrir);
@@ -286,7 +286,7 @@ void pintar(HDC dc, const RECT& area) {
         g_rt->DrawLine({a.left + 10.2f, a.top + 12.6f}, {a.left + 12.6f, a.top + 15}, k(v), 1.6f);
         g_rt->DrawLine({a.left + 12.6f, a.top + 15}, {a.left + 17, a.top + 9.8f}, k(v), 1.6f);
     } else g_rt->DrawRoundedRectangle(q, k(tinta(g.sobre == kAbrir ? .9 : .6)), 1.4f);
-    texto(tr(L"Abrir a nova sequência", L"Open the new sequence"), {a.left + 30, a.top + 4, a.right, a.bottom}, tinta(g.abrir || g.sobre == kAbrir ? .95 : .8), g_txt);
+    texto(fala::em(L"Open the new sequence", L"Abrir a nova sequência", L"Abrir la nueva secuencia"), {a.left + 30, a.top + 4, a.right, a.bottom}, tinta(g.abrir || g.sobre == kAbrir ? .95 : .8), g_txt);
 
     auto o = onde(kOk), c = onde(kCancelar);
     COLORREF bt = g.sobre == kOk ? mistura(g_destaque, RGB(255, 255, 255), .14) : g_destaque;
@@ -295,7 +295,7 @@ void pintar(HDC dc, const RECT& area) {
     D2D1_RECT_F cb = {c.left + 1, c.top + 1, c.right - 1, c.bottom - 1};
     if (g.sobre == kCancelar) g_rt->FillRoundedRectangle({cb, 13, 13}, k(tinta(.1)));
     g_rt->DrawRoundedRectangle({cb, 13, 13}, k(tinta(.4)), 1.6f);
-    texto(tr(L"Cancelar", L"Cancel"), c, tinta(.85), g_forte);
+    texto(fala::em(L"Cancel", L"Cancelar", L"Cancelar"), c, tinta(.85), g_forte);
     solta(b);
     if (g_rt->EndDraw() == D2DERR_RECREATE_TARGET) { solta(g_rt); InvalidateRect(g.h, nullptr, FALSE); }
 }
@@ -447,7 +447,7 @@ void abrir(HWND dela, const std::wstring& prefixo) {
     c.lpfnWndProc = proc; c.hInstance = eu(); c.lpszClassName = n.c_str(); c.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     RegisterClassW(&c);
     g = {};
-    g.h = CreateWindowExW(WS_EX_DLGMODALFRAME, n.c_str(), tr(L"Aninhar", L"Nest"), WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, 0, 0, 10, 10, dela, nullptr, eu(), nullptr);
+    g.h = CreateWindowExW(WS_EX_DLGMODALFRAME, n.c_str(), fala::em(L"Nest", L"Aninhar", L"Anidar"), WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN, 0, 0, 10, 10, dela, nullptr, eu(), nullptr);
     if (!g.h) return;
     g.dela = dela; g.prefixo = prefixo;
     g.deixar = reg(TH_ESTADO, L"Escolha") == L"deixar"; g.abrir = reg(TH_ESTADO, L"Abrir") == L"1";
@@ -474,7 +474,7 @@ void pintarRemover(HDC dc, const RECT& area) {
     auto k = [&](COLORREF c) { b->SetColor(cor(c)); return b; };
     const bool da = g_rem.n > 0;
     D2D1_ROUNDED_RECT q = {{1, 1, kRW - 1.f, kRH - 1.f}, 13, 13};
-    std::wstring t = g_rem.n < 0 ? tr(L"Procurando o Parent…", L"Looking for Parent…") : !g_rem.n ? tr(L"Sem Parent na seleção", L"No Parent in selection") : std::wstring(tr(L"Tirar só o Parent", L"Remove Parent only")) + L" (" + std::to_wstring(g_rem.n) + L")";
+    std::wstring t = g_rem.n < 0 ? fala::em(L"Looking for Parent…", L"Procurando o Parent…", L"Buscando el Parent…") : !g_rem.n ? fala::em(L"No Parent in selection", L"Sem Parent na seleção", L"Sin Parent en la selección") : std::wstring(fala::em(L"Remove Parent only", L"Tirar só o Parent", L"Quitar solo el Parent")) + L" (" + std::to_wstring(g_rem.n) + L")";
     g_rt->BeginDraw();
     g_rt->Clear(cor(g_fundo));
     if (da && g_rem.sobre) g_rt->FillRoundedRectangle(q, k(tinta(.1)));

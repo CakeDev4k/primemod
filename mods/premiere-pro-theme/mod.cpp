@@ -2,7 +2,7 @@
 // @id              premiere-pro-theme
 // @name            Premiere Pro Theme
 // @description     Recolors the Adobe Premiere Pro interface — panels, timeline, monitors, window frame and menu bar — with a choice of very dark palettes.
-// @version         1.3.0
+// @version         1.3.2
 // @author          Threshold Editor
 // @license         MIT
 // @include         Adobe Premiere Pro.exe
@@ -600,6 +600,7 @@ This mod is MIT as well.
 #include <new>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -666,8 +667,9 @@ constexpr COLORREF kInterfaceBlues[] = {
     RGB(0x8F, 0xCA, 0xFC),
 
     // Premiere 24's own, painted by the panels themselves: links, the
-    // playhead and the active icons, then the targeted-track buttons
-    RGB(0x2D, 0x8C, 0xEB), RGB(0x07, 0x56, 0x87),
+    // playhead and the active icons, the darker tips of the lit Snap magnet,
+    // then the targeted-track buttons
+    RGB(0x2D, 0x8C, 0xEB), RGB(0x19, 0x4F, 0x85), RGB(0x07, 0x56, 0x87),
 };
 
 constexpr size_t kInterfaceBlueCount = ARRAYSIZE(kInterfaceBlues);
@@ -684,6 +686,7 @@ struct Settings {
     bool gdiHook;
     bool uxpPanels;
     bool highlight;  // the palette carries one, and the setting is on
+    bool oldLook;    // see g_oldLook
 
     // What each of kInterfaceBlues becomes, computed with the palette.
     COLORREF highlightShades[kInterfaceBlueCount];
@@ -703,6 +706,18 @@ size_t g_nextSettingsCopy = 1;  // LoadSettings only
 
 static const Settings& CurrentSettings() {
     return *g_currentSettings.load(std::memory_order_acquire);
+}
+
+/*
+    Whether this Premiere draws the look it had until version 24, which leans on
+    thin gray lines and faint text and needs them kept readable; see
+    RaiseOldLine. Told by the version and never by a color. Set once, before the
+    first LoadSettings, which copies it into every set.
+*/
+bool g_oldLook = false;
+
+static bool HasOldLook(DWORD major) {
+    return major < 25;
 }
 
 // ============================================================================
@@ -1000,9 +1015,9 @@ static bool IsDisplaySurfaceCall(void* returnAddress) {
 }
 
 /*
-    Where that renderer is on a Premiere that ships no module for it: the
-    executable, which ProbeStaticDisplaySurface finds by name at init and
-    leaves here instead of publishing above.
+    Where that renderer is on a Premiere that ships no module for it: a
+    stretch of the executable, which ProbeStaticDisplaySurface finds by name at
+    init and leaves here instead of publishing above.
 
     It is held back because publishing it is what turns the band layer on, and
     at init nothing about Premiere's graphics has happened yet. Two things go
@@ -1047,10 +1062,10 @@ static void PublishStaticDisplaySurface() {
         g_staticDisplaySurfaceBegin.load(std::memory_order_relaxed), end);
 
     Wh_Log(L"this Premiere has no DisplaySurface.dll: the renderer that draws "
-           L"the monitors is linked into the executable, whose image stands in "
-           L"for it now that the interface is up. The band is told apart by "
-           L"the shape of the draw alone there, so turn \"Monitor band\" off if "
-           L"anything but the surround changes color.");
+           L"the monitors is linked into the executable, and the stretch of it "
+           L"that holds that renderer stands in for it now that the interface "
+           L"is up. Turn \"Monitor band\" off if anything but the surround "
+           L"changes color.");
 }
 
 /*
@@ -1446,6 +1461,66 @@ static COLORREF PickTarget(const Settings& s, float brightness) {
     return RGB(r, g, b);
 }
 
+static float Brightness(COLORREF c) {
+    return (GetRValue(c) + GetGValue(c) + GetBValue(c)) / 765.0f;
+}
+
+/*
+    The old look, up to Premiere 24, has its panels between #161616 and
+    #2A2A2A and nothing else down there. What comes above, still under the
+    ceiling, is drawn on them: dividers, borders and the zoom bar's handle at
+    #313131, then disabled text and controls at #454545. The ramp squeezes both
+    together, and they sank into the panels they are there to stand out from:
+    disabled text kept 23 of its 34 steps, the handle 10 of its 20.
+
+    So from the first line up the tone climbs from kOldLineLift above the zoom
+    bar's track to Premiere's own brightness at the faint text. The panels keep
+    the ramp's tone, and so does everything a palette already draws brighter.
+*/
+constexpr float kOldTrack = 29.0f / 255.0f;
+constexpr float kOldPanelTop = 42.0f / 255.0f;
+constexpr float kOldLine = 49.0f / 255.0f;
+constexpr float kOldFaintText = 69.0f / 255.0f;
+constexpr float kOldLineLift = 22.0f / 255.0f;
+
+static float OldLineBrightness(const Settings& s, float brightness) {
+    float line = Brightness(PickTarget(s, kOldTrack)) + kOldLineLift;
+
+    if (brightness < kOldLine) {
+        float panel = Brightness(PickTarget(s, kOldPanelTop));
+        return BlendWith((brightness - kOldPanelTop) / (kOldLine - kOldPanelTop),
+                         panel, line);
+    }
+
+    float t = (brightness - kOldLine) / (kOldFaintText - kOldLine);
+    return BlendWith(ClampFloat(t, 0.0f, 1.0f), line, brightness);
+}
+
+// Raised toward the palette's text, so a tinted palette keeps its tint.
+static COLORREF RaiseOldLine(const Settings& s, COLORREF tone, float brightness) {
+    if (!s.oldLook || brightness <= kOldPanelTop) {
+        return tone;
+    }
+
+    COLORREF text = s.palette.text;
+    float from = Brightness(tone);
+    float missing = OldLineBrightness(s, brightness) - from;
+    float room = Brightness(text) - from;
+
+    if (missing <= 0.0f || room <= 0.0f) {
+        return tone;
+    }
+
+    float f = ClampFloat(missing / room, 0.0f, 1.0f);
+    auto raise = [f](BYTE a, BYTE b) {
+        return static_cast<int>(BlendWith(f, a, b) + 0.5f);
+    };
+
+    return RGB(raise(GetRValue(tone), GetRValue(text)),
+               raise(GetGValue(tone), GetGValue(text)),
+               raise(GetBValue(tone), GetBValue(text)));
+}
+
 /*
     Saturated colors pass through untouched: selection, timeline clips, labels,
     warnings, color swatches. Darkening those would not make the interface darker —
@@ -1569,6 +1644,10 @@ static bool ConvertDvaColorWith(const Settings& s, const DvaColorRGBA& in,
         if (!(g_bluesRecolored & bit)) {
             InterlockedOr64(&g_bluesRecolored, bit);
         }
+    } else {
+        // Here and not in PickTarget: in the stylesheets of the UXP panels the
+        // same grays are backgrounds.
+        target = RaiseOldLine(s, target, (in.r + in.g + in.b) / 3.0f);
     }
 
     out->r = BlendWith(s.strength, in.r, GetRValue(target) / 255.0f);
@@ -1659,6 +1738,18 @@ static bool IsOurSlot(const void* address) {
     return p >= begin && p < begin + kSlotBytes;
 }
 
+// The slot an address of ours lies in, or null for any other address.
+static const ColorSlot* SlotAt(const void* address) {
+    if (!IsOurSlot(address)) {
+        return nullptr;
+    }
+
+    size_t offset = static_cast<size_t>(reinterpret_cast<const char*>(address) -
+                                        reinterpret_cast<const char*>(g_slots));
+
+    return &g_slots[offset / sizeof(ColorSlot)];
+}
+
 /*
     Whether an address is a color this table actually converted.
 
@@ -1669,20 +1760,18 @@ static bool IsOurSlot(const void* address) {
     switched off, even with "Direct fills" on.
 */
 static bool IsConvertedSlot(const void* address) {
-    if (!IsOurSlot(address)) {
+    const ColorSlot* slot = SlotAt(address);
+
+    if (!slot) {
         return false;
     }
 
-    size_t offset = static_cast<size_t>(reinterpret_cast<const char*>(address) -
-                                        reinterpret_cast<const char*>(g_slots));
-    const ColorSlot& slot = g_slots[offset / sizeof(ColorSlot)];
-
-    // Only &slot.dst is ever handed out; anything else in here is left alone.
-    if (address != &slot.dst) {
+    // Only &slot->dst is ever handed out; anything else in here is left alone.
+    if (address != &slot->dst) {
         return true;
     }
 
-    return !SameColor(slot.dst, slot.src);
+    return !SameColor(slot->dst, slot->src);
 }
 
 /*
@@ -1966,34 +2055,125 @@ using GenericColorFn = const DvaColorRGBA* (*)(uintptr_t, uintptr_t, uintptr_t,
 
     Only a version that ships dvaui.dll names that function. Where the toolkit
     is linked into the executable the same class is there and cannot be hooked,
-    so a stack about to run out gets the real colors too: the two agree, and
-    the recursion unwinds.
+    so the recursion is told by its shape: the same place asks again and again,
+    each time the same distance further down the stack. By then it gets the
+    real colors too: the two agree, and the recursion unwinds. A stack about to
+    run out gets them as well, for a shape this does not see.
 */
 using ChangeColor_t = bool (*)(void*, uintptr_t, uintptr_t, float);
 
 ChangeColor_t ChangeColor_Original = nullptr;
 thread_local int g_comparingColors = 0;
+thread_local uintptr_t g_comparingFrame = 0;  // frame of the outermost one
 constexpr uintptr_t kStackKeptBack = 256 * 1024;
 
 static bool ChangeColor_Hook(void* self, uintptr_t color, uintptr_t slider,
                              float value) {
-    g_comparingColors++;
-    bool changed = ChangeColor_Original(self, color, slider, value);
-    g_comparingColors--;
+    auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
 
-    return changed;
+    // As in ContentScope: an exception can leave without running ~Comparing.
+    if (!g_comparingColors || here > g_comparingFrame) {
+        g_comparingColors = 0;
+        g_comparingFrame = here;
+    }
+
+    struct Comparing {
+        Comparing() { g_comparingColors++; }
+        ~Comparing() {
+            if (g_comparingColors > 0) {
+                g_comparingColors--;
+            }
+        }
+    } comparing;
+
+    return ChangeColor_Original(self, color, slider, value);
 }
 
-static bool WantsRealColors() {
-    if (g_comparingColors) {
+/*
+    A paint goes back up the stack between one panel and the next, and its
+    panels are not all the same distance apart, so a run of ten is not one.
+
+    Once it is told, the answer holds until the stack is back above `top`,
+    where the run began. Several listeners hear each notice: with the count
+    started over on the way up, every one of them would go down again, and the
+    recursion would be shallow and never end.
+*/
+struct RepeatedCall {
+    void* caller;
+    uintptr_t top;
+    uintptr_t frame;
+    uintptr_t step;
+    int times;
+};
+
+constexpr int kRecursionTimes = 10;
+constexpr size_t kRepeatedCalls = 64;  // power of two, as in the slot table
+
+thread_local RepeatedCall g_repeatedCalls[kRepeatedCalls];
+
+static bool RepeatsDownTheStack(void* caller, uintptr_t here) {
+    size_t start =
+        FibonacciIndex<kRepeatedCalls>(reinterpret_cast<uintptr_t>(caller));
+    RepeatedCall* call = nullptr;
+
+    for (size_t probe = 0; probe < 4; probe++) {
+        RepeatedCall& c = g_repeatedCalls[(start + probe) & (kRepeatedCalls - 1)];
+
+        if (c.caller == caller) {
+            call = &c;
+            break;
+        }
+
+        if (!call || c.times < call->times) {
+            call = &c;
+        }
+    }
+
+    bool told = call->caller == caller && call->times >= kRecursionTimes;
+
+    if (told && here < call->top) {
+        return true;
+    }
+
+    if (call->caller != caller || told || here > call->frame) {
+        *call = {caller, here, here, 0, 0};
+    } else if (here < call->frame) {
+        uintptr_t step = call->frame - here;
+
+        if (step == call->step) {
+            call->times++;
+        } else {
+            call->times = 1;
+            call->step = step;
+            call->top = call->frame;
+        }
+
+        call->frame = here;
+    }
+
+    return call->times >= kRecursionTimes;
+}
+
+static bool InsideChangeColor(uintptr_t here) {
+    if (g_comparingColors && here >= g_comparingFrame) {
+        g_comparingColors = 0;
+    }
+
+    return g_comparingColors != 0;
+}
+
+static bool WantsRealColors(void* caller, uintptr_t here) {
+    if (InsideChangeColor(here)) {
+        return true;
+    }
+
+    if (caller && RepeatsDownTheStack(caller, here)) {
         return true;
     }
 
     ULONG_PTR low = 0;
     ULONG_PTR high = 0;
     GetCurrentThreadStackLimits(&low, &high);
-
-    auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
 
     // A thread with a small stack of its own is never in that recursion.
     return high - low > 2 * kStackKeptBack && here - low < kStackKeptBack;
@@ -2007,14 +2187,78 @@ struct ColorHook {
                                     uintptr_t d) {
         const DvaColorRGBA* color = original(a, b, c, d);
 
-        return WantsRealColors() ? color : ConvertColorRef(color);
+        // ChangeColor asks Theme::GetColor, the first of kColorSymbols.
+        void* caller = I == 0 ? __builtin_return_address(0) : nullptr;
+        auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
+
+        return WantsRealColors(caller, here) ? color : ConvertColorRef(color);
     }
 };
+
+/*
+    Premiere 2020 paints the zoom bar under the timeline with a color it lends
+    itself: it copies the slider track's color out of the theme, writes another
+    over it, draws, and writes the copy back. The copy is what the hook above
+    handed out, so each paint would leave the palette's color where the theme's
+    own had been and the next one would darken that again, on every slider of
+    the program, and for good once the mod is off. So what came from this table
+    goes back in as the color it was converted from.
+
+    Inside ChangeColor nothing is touched: what it writes is the theme's own,
+    and it has to read back exactly that, or the recursion above returns.
+
+    The class is gone from Premiere 24, where this is not installed.
+*/
+using ThemeSetColor_t = void (*)(void*, uintptr_t, const DvaColorRGBA*);
+
+ThemeSetColor_t ThemeSetColor_Original = nullptr;
+
+struct ReplacedColor {
+    const void* theme;
+    uintptr_t id;
+    DvaColorRGBA own;
+};
+
+thread_local ReplacedColor g_replacedColor;
+
+static void ThemeSetColor_Hook(void* theme, uintptr_t id, const DvaColorRGBA* color) {
+    auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
+    GenericColorFn read = ColorHook<0>::original;
+
+    if (!theme || !color || !read || InsideChangeColor(here)) {
+        ThemeSetColor_Original(theme, id, color);
+        return;
+    }
+
+    ReplacedColor& last = g_replacedColor;
+    DvaColorRGBA own = *color;
+    DvaColorRGBA converted{};
+
+    if (const ColorSlot* slot = SlotAt(color); slot && color == &slot->dst) {
+        own = slot->src;
+    } else if (last.theme == theme && last.id == id &&
+               ConvertDvaColor(last.own, &converted) &&
+               SameColor(converted, *color)) {
+        own = last.own;
+        last.theme = nullptr;
+        ThemeSetColor_Original(theme, id, &own);
+        return;
+    }
+
+    // The theme answers for an id it does not have as well, with a color of
+    // its own that stands for none.
+    if (const DvaColorRGBA* now = read(reinterpret_cast<uintptr_t>(theme), id, 0, 0)) {
+        last = {theme, id, *now};
+    }
+
+    ThemeSetColor_Original(theme, id, &own);
+}
 
 struct ColorSymbol {
     const char* mangled;
     const wchar_t* label;
     const char* before2026 = nullptr;  // the same function's earlier name
+    const char* in2020 = nullptr;      // and the one it has in Premiere 2020
 };
 
 /*
@@ -2026,6 +2270,13 @@ struct ColorSymbol {
     boost::intrusive_ptr for dvacore's own IntrusivePtr in their signatures.
     That changes the mangled name and nothing else, so those entries carry the
     earlier name too, and each version exports one of the two.
+
+    Twelve sat one namespace deeper in Premiere 2020, in skins::core::utilities,
+    and were read there to do the same with the same arguments. Eight of the
+    list are not in 2020 at all: both `dna` families, design::GetSpectrumColor,
+    ApplicationDNAModel, and the list box's and the tab's own colors. What they
+    would have answered is asked of the theme, or painted by a brush, and both
+    of those are hooked there.
 */
 static const ColorSymbol kColorSymbols[] = {
     // --- classic theme ---
@@ -2045,7 +2296,9 @@ static const ColorSymbol kColorSymbols[] = {
      L"Theme::GetGrayColor"},
     {"?GetSpectrumGrayColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@W4SpectrumGrayColor@73@@Z",
-     L"skins::GetSpectrumGrayColor"},
+     L"skins::GetSpectrumGrayColor", nullptr,
+     "?GetSpectrumGrayColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@draw"
+     "bot@4@PEBVThemeProvider@ui@4@W4SpectrumGrayColor@84@@Z"},
     {"?GetSpectrumColor@dna@dvaui@@YAAEBVColorRGBA@drawbot@2@W4SpectrumColor@12@@Z",
      L"dna::GetSpectrumColor"},
     {"?GetSpectrumColor@design@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
@@ -2059,14 +2312,20 @@ static const ColorSymbol kColorSymbols[] = {
      L"GetApplicationBackgroundColor",
      "?GetApplicationBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@"
      "drawbot@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@"
-     "dvaui@@@boost@@@Z"},
+     "dvaui@@@boost@@@Z",
+     "?GetApplicationBackgroundColor@utilities@core@skins@dvaui@@YAAEBVColor"
+     "RGBA@drawbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@s"
+     "kins@dvaui@@@boost@@@Z"},
     {"?GetContentBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@"
      "3@PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@@Z",
      L"GetContentBackgroundColor",
      "?GetContentBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@draw"
      "bot@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvau"
-     "i@@@boost@@@Z"},
+     "i@@@boost@@@Z",
+     "?GetContentBackgroundColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA"
+     "@drawbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins"
+     "@dvaui@@@boost@@@Z"},
     {"?GetListBoxBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@"
      "3@PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@@Z",
@@ -2080,7 +2339,10 @@ static const ColorSymbol kColorSymbols[] = {
      L"GetHoverBackgroundColor",
      "?GetHoverBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbo"
      "t@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@"
-     "@@boost@@@Z"},
+     "@@boost@@@Z",
+     "?GetHoverBackgroundColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@d"
+     "rawbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@d"
+     "vaui@@@boost@@@Z"},
     {"?GetTabBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@@Z",
@@ -2094,7 +2356,10 @@ static const ColorSymbol kColorSymbols[] = {
      L"GetThumbnailBackgroundColor",
      "?GetThumbnailBackgroundColor@utilities@skins@dvaui@@YAAEBVColorRGBA@dr"
      "awbot@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dv"
-     "aui@@@boost@@@Z"},
+     "aui@@@boost@@@Z",
+     "?GetThumbnailBackgroundColor@utilities@core@skins@dvaui@@YAAEBVColorRG"
+     "BA@drawbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@ski"
+     "ns@dvaui@@@boost@@@Z"},
 
     // --- DNA ---
     {"?GrayBackgroundColor@GrayBackgroundColorDNA@dna@dvaui@@QEBAAEBVColorRGBA@"
@@ -2114,21 +2379,30 @@ static const ColorSymbol kColorSymbols[] = {
      L"GetDefaultControlColor",
      "?GetDefaultControlColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot"
      "@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@"
-     "@boost@@_N@Z"},
+     "@boost@@_N@Z",
+     "?GetDefaultControlColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@dr"
+     "awbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@dv"
+     "aui@@@boost@@_N@Z"},
     {"?GetInteractiveControlColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@"
      "3@PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@@Z",
      L"GetInteractiveControlColor",
      "?GetInteractiveControlColor@utilities@skins@dvaui@@YAAEBVColorRGBA@dra"
      "wbot@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dva"
-     "ui@@@boost@@@Z"},
+     "ui@@@boost@@@Z",
+     "?GetInteractiveControlColor@utilities@core@skins@dvaui@@YAAEBVColorRGB"
+     "A@drawbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skin"
+     "s@dvaui@@@boost@@@Z"},
     {"?GetDividerColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@@Z",
      L"GetDividerColor",
      "?GetDividerColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@PEBV"
      "ThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@@boost@"
-     "@@Z"},
+     "@@Z",
+     "?GetDividerColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@drawbot@4"
+     "@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@@b"
+     "oost@@@Z"},
     {"?GetListBoxBorderColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@@Z",
@@ -2142,28 +2416,40 @@ static const ColorSymbol kColorSymbols[] = {
      L"GetFieldBorderColor",
      "?GetFieldBorderColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@@bo"
-     "ost@@@Z"},
+     "ost@@@Z",
+     "?GetFieldBorderColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@drawb"
+     "ot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@dvaui"
+     "@@@boost@@@Z"},
     {"?GetScrollBarThumbColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@_N@Z",
      L"GetScrollBarThumbColor",
      "?GetScrollBarThumbColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot"
      "@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@"
-     "@boost@@_N@Z"},
+     "@boost@@_N@Z",
+     "?GetScrollBarThumbColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@dr"
+     "awbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@dv"
+     "aui@@@boost@@_N@Z"},
     {"?GetScrollBarTrackColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@_N@Z",
      L"GetScrollBarTrackColor",
      "?GetScrollBarTrackColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot"
      "@3@PEBVThemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@"
-     "@boost@@_N@Z"},
+     "@boost@@_N@Z",
+     "?GetScrollBarTrackColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@dr"
+     "awbot@4@PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@dv"
+     "aui@@@boost@@_N@Z"},
     {"?GetWidgetColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@"
      "PEBVThemeProvider@ui@3@V?$IntrusivePtr@VSkinSet@core@skins@dvaui@@"
      "@RefCountedInterface@utility@dvacore@@_N@Z",
      L"GetWidgetColor",
      "?GetWidgetColor@utilities@skins@dvaui@@YAAEBVColorRGBA@drawbot@3@PEBVT"
      "hemeProvider@ui@3@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@@boost@@"
-     "_N@Z"},
+     "_N@Z",
+     "?GetWidgetColor@utilities@core@skins@dvaui@@YAAEBVColorRGBA@drawbot@4@"
+     "PEBVThemeProvider@ui@4@V?$intrusive_ptr@VSkinSet@core@skins@dvaui@@@bo"
+     "ost@@_N@Z"},
 };
 
 constexpr size_t kColorSymbolCount = ARRAYSIZE(kColorSymbols);
@@ -2214,11 +2500,15 @@ static void InstallHooks(HMODULE module, const HookSpec (&specs)[N],
     }
 }
 
-// A version exports one of the two names, so a function is only counted and
-// logged as absent when it has neither.
+// A version exports one of the names, so a function is only counted and logged
+// as absent when it has none of them.
 static const char* ExportedName(HMODULE module, const ColorSymbol& sym) {
-    if (sym.before2026 && !GetProcAddress(module, sym.mangled)) {
-        return sym.before2026;
+    if (!GetProcAddress(module, sym.mangled)) {
+        for (const char* earlier : {sym.before2026, sym.in2020}) {
+            if (earlier && GetProcAddress(module, earlier)) {
+                return earlier;
+            }
+        }
     }
 
     return sym.mangled;
@@ -2325,11 +2615,70 @@ static bool ContentScopesMatter() {
 }
 
 /*
+    The ticks of the old look's rulers, in the timeline and in the monitors.
+
+    Premiere asks for the ruler's background only and lightens it by a fifth to
+    get the ticks. The background it was given is the palette's, so the tick
+    already stands on it, and converting that gray once more took it from 49
+    steps above the background to 23: hard to see, and too little for whoever
+    finds the timeline by its ruler. So it is left as Premiere made it, brought
+    up to kRulerTickLift where the palette's background is lighter.
+
+    It is told by its arithmetic. The background comes out of
+    UIF::ColorManager, in eight bits, so undoing the fifth gives a whole number
+    in every channel. A few 8-bit colors pass for one, #333333 and every fourth
+    gray after it. A dark gray among them is a line as well and is treated as
+    such; the rest is Premiere's own, or content, and nothing here touches it.
+*/
+constexpr float kRulerTickLift = 52.0f;
+
+static bool IsRulerTick(const Settings& s, const DvaColorRGBA& in,
+                        DvaColorRGBA* out) {
+    if (!s.oldLook || s.strength <= 0.0f) {
+        return false;
+    }
+
+    const float from[3] = {in.r, in.g, in.b};
+    float to[3];
+    bool eightBits = true;
+
+    for (int i = 0; i < 3; i++) {
+        float background = (from[i] - 0.2f) / 0.8f * 255.0f;
+        float whole = std::floor(background + 0.5f);
+
+        if (!(whole >= 0.0f && std::fabs(background - whole) <= 0.01f)) {
+            return false;
+        }
+
+        float level = from[i] * 255.0f;
+        eightBits = eightBits && std::fabs(level - std::floor(level + 0.5f)) <= 0.01f;
+
+        float least = (whole + kRulerTickLift) / 255.0f;
+        to[i] = from[i] > least ? from[i] : least;
+    }
+
+    if (eightBits && (!IsNeutral(in.r, in.g, in.b, 0.035f) ||
+                      (in.r + in.g + in.b) / 3.0f > s.ceiling)) {
+        return false;
+    }
+
+    *out = {to[0], to[1], to[2], in.a};
+    return true;
+}
+
+// Set before the hooks come off, so what is painted from then on is Premiere's.
+std::atomic<bool> g_leaving{false};
+
+/*
     Cheapest test first: most colors arriving here are saturated or too light,
     and float comparisons turn them away before the recent colors are read.
 */
 static bool ConvertForPaint(const DvaColorRGBA* in, DvaColorRGBA* out) {
     const Settings& s = CurrentSettings();
+
+    if (g_leaving) {
+        return false;
+    }
 
     /*
         As in ConvertColorRef: a slot taken by position need not be the method
@@ -2348,6 +2697,15 @@ static bool ConvertForPaint(const DvaColorRGBA* in, DvaColorRGBA* out) {
     // Two pointer comparisons for anything outside the table.
     if (IsConvertedSlot(in)) {
         return false;
+    }
+
+    if (IsRulerTick(s, *in, out)) {
+        if (IsProducedColor(*in)) {
+            return false;
+        }
+
+        RememberProduced(*out);
+        return true;
     }
 
     // Cheap float test, rejects the majority.
@@ -2413,7 +2771,7 @@ void SurfaceFillRect_Hook(void* self, const DvaColorRGBA* color, const void* rec
     SurfaceFillRect_Original(self, color, rect);
 }
 
-// The GDI+ side of Premiere 24, brushes, pens and fills alike.
+// The GDI+ side of Premiere 2020 and 24, brushes, pens and fills alike.
 NewBrush_t GdiPlusNewBrush_Original = nullptr;
 NewPen_t GdiPlusNewPen_Original = nullptr;
 
@@ -2431,7 +2789,8 @@ void* GdiPlusNewPen_Hook(void* self, const DvaColorRGBA* color, float width) {
         self, ConvertForPaint(color, &converted) ? &converted : color, width);
 }
 
-// The same fill on the GDI+ surface, which only Premiere 24's panels draw on.
+// The same fill on the GDI+ surface, which only the panels of Premiere 2020 and
+// 24 draw on.
 SurfaceFillRect_t GdiPlusFillRect_Original = nullptr;
 
 void GdiPlusFillRect_Hook(void* self, const DvaColorRGBA* color, const void* rect) {
@@ -2566,10 +2925,10 @@ UifFillRectParam_t UifFillRectParam_Original = nullptr;
 UifFrameRectParam_t UifFrameRectParam_Original = nullptr;
 
 /*
-    Premiere 24 keeps a second list of interface colors, UIF::ColorManager,
-    asked by name and answered in ParamColor. The timeline's ruler and Effect
-    Controls' header take their gray from it, and the ruler writes it straight
-    into an image of its own, which no fill hook sees. So it is converted as it
+    Premiere 2020 and 24 keep a second list of interface colors,
+    UIF::ColorManager, asked by name and answered in ParamColor. The timeline's
+    ruler and Effect Controls' header take their gray from it, and the ruler
+    writes it straight into an image of its own, which no fill hook sees. So it is converted as it
     is handed out. Later versions ask the theme for those and are left as they
     were. Pure black stays: a name can stand for the monitors' surround.
 
@@ -2617,7 +2976,7 @@ void UifFrameRectParam_Hook(void* self, const void* rect, const void* color) {
 }
 
 static void InstallUifHooks(HMODULE uif, HookCount& count) {
-    // Not counted: only Premiere 24 needs it.
+    // Not counted: only Premiere 2020 and 24 need it.
     InstallHook(uif,
                 {"?GetColor@ColorManager@UIF@@SA?AV?$ParamColor@E@ASL@@"
                  "AEBVImmutableString@utility@dvacore@@@Z",
@@ -2651,6 +3010,21 @@ static void InstallUifHooks(HMODULE uif, HookCount& count) {
     };
 
     InstallHooks(uif, specs, &count);
+}
+
+// Only for the version that has the class; see ThemeSetColor_Hook. Not counted.
+static void InstallThemeSetColorHook(HMODULE dvaui, HMODULE uif) {
+    if (!dvaui ||
+        !GetProcAddress(uif, "??0TwoValueSlider@UIF@@QEAA@PEAVCommander@1@@Z")) {
+        return;
+    }
+
+    InstallHook(dvaui,
+                {"?SetColor@Theme@ui@dvaui@@QEAAX_KAEBVColorRGBA@drawbot@3@@Z",
+                 reinterpret_cast<void*>(ThemeSetColor_Hook),
+                 reinterpret_cast<void**>(&ThemeSetColor_Original),
+                 L"Theme::SetColor"},
+                nullptr);
 }
 
 static void InstallBrushHooks(HMODULE dvaui, HookCount& count) {
@@ -3199,14 +3573,17 @@ static bool IsImageCode(HMODULE module, const void* address) {
 */
 static size_t VtableLength(HMODULE module, void* const* vtable) {
     constexpr size_t kMostSlots = 512;
+
+    // Asked once for the table: each question about the executable's read-only
+    // section is a quarter of a millisecond, and a table has up to 149 slots.
+    auto first = reinterpret_cast<const unsigned char*>(vtable);
+    size_t readable = (ReadableEnd(first, reinterpret_cast<uintptr_t>(module),
+                                   first + kMostSlots * sizeof(void*)) -
+                       first) /
+                      sizeof(void*);
     size_t length = 0;
 
-    while (length < kMostSlots) {
-        if (!IsImageMemory(vtable + length, sizeof(void*), nullptr) ||
-            !IsImageCode(module, vtable[length])) {
-            break;
-        }
-
+    while (length < readable && IsImageCode(module, vtable[length])) {
         length++;
     }
 
@@ -3402,6 +3779,43 @@ static bool ImageHasClass(HMODULE module, const char* className) {
 */
 volatile LONG g_staticDisplaySurfaceProbed = FALSE;
 
+/*
+    The code of `className` and of what was compiled beside it: a linker lays a
+    library's objects side by side, so the renderer is one stretch of the
+    executable. In 26.5 and 27.0 every call it makes on a command list comes
+    from within 48 KB of these methods, and the image library that computes the
+    frames is over 600 KB away.
+
+    Measured from the middle method, since the linker may fold one or two that
+    are identical to somebody else's into a copy far from here.
+*/
+static bool CodeAroundClass(HMODULE module, const char* className,
+                            uintptr_t* begin, uintptr_t* end) {
+    constexpr VtableLayout kAnyLength[kMostLayouts] = {};
+    constexpr uintptr_t kReach = 128 * 1024;
+    constexpr size_t kMostMethods = 64;
+    size_t slots = 0;
+    void* const* vtable = nullptr;
+
+    FindVtableByName(module, className, kAnyLength, &slots, &vtable);
+
+    if (!vtable || !slots || slots > kMostMethods) {
+        return false;
+    }
+
+    uintptr_t methods[kMostMethods];
+
+    for (size_t i = 0; i < slots; i++) {
+        methods[i] = reinterpret_cast<uintptr_t>(vtable[i]);
+    }
+
+    std::sort(methods, methods + slots);
+
+    *begin = methods[slots / 2] - kReach;
+    *end = methods[slots / 2] + kReach;
+    return true;
+}
+
 static void ProbeStaticDisplaySurface() {
     if (g_displaySurfaceEnd.load(std::memory_order_acquire) ||
         !CurrentSettings().monitorBand ||
@@ -3414,7 +3828,7 @@ static void ProbeStaticDisplaySurface() {
     uintptr_t end = 0;
 
     if (!ImageHasClass(executable, ".?AVDirectXSurface@DS@@") ||
-        !ModuleImageRange(executable, &begin, &end)) {
+        !CodeAroundClass(executable, ".?AVDirectXSurface@DS@@", &begin, &end)) {
         return;
     }
 
@@ -3883,6 +4297,111 @@ static constexpr int ColorVtableFor(size_t symbol) {
 }
 
 /*
+    Each search walks up to 140 MB of the executable, and there are a dozen of
+    them: most of what the mod adds to Premiere's start. The answers only change
+    when Premiere does, so they are kept from one start to the next under the
+    executable's date and size.
+
+    A table read back is not taken at its word: the locator in front of it has
+    to be this image's and to name the class, and the table has to be as long as
+    it was. That is all the search itself asks, except that no other table
+    answers to the name, which the same executable cannot change.
+*/
+struct RememberedVtable {
+    DWORD date;
+    DWORD imageSize;
+    DWORD lengths[kMostLayouts];
+    DWORD slots;       // from here on, the answer
+    DWORD vtable;      // RVA, zero for none
+    DWORD unmeasured;  // RVA, zero for none
+};
+
+static const wchar_t* g_vtablesKey =
+    L"Software\\ThresholdMods\\premiere-pro-theme\\vtables";
+
+static bool IsVtableOf(HMODULE module, DWORD rva, const char* className,
+                       size_t slots) {
+    auto base = reinterpret_cast<uintptr_t>(module);
+    auto vtable = reinterpret_cast<void* const*>(base + rva);
+    uintptr_t image = 0;
+
+    if (rva % sizeof(void*) ||
+        !IsImageMemory(vtable - 1, sizeof(void*), &image) || image != base) {
+        return false;
+    }
+
+    auto locator = static_cast<const RttiLocator*>(vtable[-1]);
+
+    if (!IsImageMemory(locator, sizeof(RttiLocator), &image) || image != base ||
+        locator->signature != 1 || locator->offset != 0 ||
+        base + locator->self != reinterpret_cast<uintptr_t>(locator)) {
+        return false;
+    }
+
+    auto name = reinterpret_cast<const char*>(base + locator->typeDescriptor +
+                                              2 * sizeof(void*));
+    size_t nameLength = strlen(className) + 1;
+
+    return IsImageMemory(name, nameLength, nullptr) &&
+           memcmp(name, className, nameLength) == 0 &&
+           VtableLength(module, vtable) == slots;
+}
+
+static void* const* FindVtableRemembered(HMODULE module, const char* className,
+                                         const VtableLayout* layouts, size_t* slots,
+                                         void* const** unmeasured) {
+    auto base = reinterpret_cast<uintptr_t>(module);
+    auto nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(
+        base + reinterpret_cast<const IMAGE_DOS_HEADER*>(base)->e_lfanew);
+
+    RememberedVtable now{};
+    now.date = nt->FileHeader.TimeDateStamp;
+    now.imageSize = nt->OptionalHeader.SizeOfImage;
+
+    for (size_t i = 0; i < kMostLayouts; i++) {
+        now.lengths[i] = static_cast<DWORD>(layouts[i].slots);
+    }
+
+    wchar_t value[128];
+    swprintf(value, ARRAYSIZE(value), L"%hs", className);
+
+    RememberedVtable last{};
+    DWORD size = sizeof(last);
+
+    auto at = [&](DWORD rva) {
+        return rva ? reinterpret_cast<void* const*>(base + rva) : nullptr;
+    };
+
+    if (RegGetValueW(HKEY_CURRENT_USER, g_vtablesKey, value, RRF_RT_REG_BINARY,
+                     nullptr, &last, &size) == ERROR_SUCCESS &&
+        size == sizeof(last) &&
+        memcmp(&last, &now, offsetof(RememberedVtable, slots)) == 0 &&
+        (!last.vtable || IsVtableOf(module, last.vtable, className, last.slots)) &&
+        (!last.unmeasured ||
+         IsVtableOf(module, last.unmeasured, className, last.slots))) {
+        *slots = last.slots;
+        *unmeasured = at(last.unmeasured);
+        return at(last.vtable);
+    }
+
+    void* const* found =
+        FindVtableByName(module, className, layouts, slots, unmeasured);
+
+    auto rva = [&](void* const* table) {
+        return table ? static_cast<DWORD>(reinterpret_cast<uintptr_t>(table) - base)
+                     : 0;
+    };
+
+    now.slots = static_cast<DWORD>(*slots);
+    now.vtable = rva(found);
+    now.unmeasured = rva(*unmeasured);
+    RegSetKeyValueW(HKEY_CURRENT_USER, g_vtablesKey, value, REG_BINARY, &now,
+                    sizeof(now));
+
+    return found;
+}
+
+/*
     What this probe has looked up so far. Two hooks can sit in one class's
     vtable, and every search is a pass over the image's data, so an answer is
     kept — including a miss, which costs the same to find again. Those two
@@ -3927,8 +4446,12 @@ static void* const* FindVtableOnce(HMODULE module, const char* className,
     }
 
     *slots = 0;
+
+    // A module is small enough to walk; the executable is what costs.
     void* const* vtable =
-        FindVtableByName(module, className, layouts, slots, unmeasured);
+        module == GetModuleHandleW(nullptr)
+            ? FindVtableRemembered(module, className, layouts, slots, unmeasured)
+            : FindVtableByName(module, className, layouts, slots, unmeasured);
 
     if (g_foundVtableCount < kMostLookups) {
         g_foundVtables[g_foundVtableCount++] = {className, layouts, vtable, *slots,
@@ -4148,8 +4671,8 @@ static bool InstallStaticToolkitHooks() {
     size_t supplierSlots = 0;
     void* const* unmeasuredSupplier = nullptr;
     void* const* supplier =
-        FindVtableByName(executable, kSupplierClass, kSupplierLayouts,
-                         &supplierSlots, &unmeasuredSupplier);
+        FindVtableRemembered(executable, kSupplierClass, kSupplierLayouts,
+                             &supplierSlots, &unmeasuredSupplier);
 
     // Where they are in every measured build.
     size_t penSlot = 9;
@@ -4295,13 +4818,12 @@ static bool ExportsColorAnchor(HMODULE module) {
     return false;
 }
 
-// How much of the color surface one module carries; either spelling counts once.
+// How much of the color surface one module carries; any spelling counts once.
 static int CountColorExports(HMODULE module) {
     int found = 0;
 
     for (const ColorSymbol& symbol : kColorSymbols) {
-        if (GetProcAddress(module, symbol.mangled) ||
-            (symbol.before2026 && GetProcAddress(module, symbol.before2026))) {
+        if (GetProcAddress(module, ExportedName(module, symbol))) {
             found++;
         }
     }
@@ -4447,17 +4969,22 @@ static HMODULE SearchForColorModule() {
 }
 
 /*
-    Premiere 24's dvaui has no utils::DrawFillRect: the panels call the surface
-    directly, with the rectangle fill at the sixth slot. And there are two
-    surfaces: most panels, the timeline and Effect Controls among them, are
-    drawn with GDI+, whose class has the same name outside the d2d namespace.
+    The dvaui of Premiere 24 and of 2020 has no utils::DrawFillRect: the panels
+    call the surface directly, with the rectangle fill at the sixth slot. And
+    there are two surfaces: most panels, the timeline and Effect Controls among
+    them, are drawn with GDI+, whose class has the same name outside the d2d
+    namespace.
+
+    The surfaces have the same length in both. The supplier has three virtuals
+    fewer in 2020, one of them ahead of the two used here, so its pen and brush
+    are one slot earlier.
 */
 constexpr VtableLayout kOldSurfaceLayouts[kMostLayouts] = {{44, 5}};
 constexpr char kGdiPlusSurfaceClass[] = ".?AVOSSurfaceInterface@drawbot@dvaui@@";
 constexpr VtableLayout kGdiPlusSurfaceLayouts[kMostLayouts] = {{47, 5}};
 constexpr char kGdiPlusSupplierClass[] = ".?AVOSSupplier@drawbot@dvaui@@";
-constexpr VtableLayout kGdiPlusBrushLayouts[kMostLayouts] = {{27, 8}};
-constexpr VtableLayout kGdiPlusPenLayouts[kMostLayouts] = {{27, 7}};
+constexpr VtableLayout kGdiPlusBrushLayouts[kMostLayouts] = {{24, 7}, {27, 8}};
+constexpr VtableLayout kGdiPlusPenLayouts[kMostLayouts] = {{24, 6}, {27, 7}};
 
 // Only found in the version that needs them; see NotifyOldRulers.
 using ThemeGet_t = void* (*)();
@@ -4465,6 +4992,110 @@ using ThemeNotify_t = void (*)(const void*);
 
 ThemeGet_t g_themeGet = nullptr;
 ThemeNotify_t g_themeNotify = nullptr;
+
+/*
+    Premiere 2020 and 24 keep each icon as the picture it was first drawn into,
+    the lit ones in the interface blue, and draw the same picture from then on.
+    Those drawn before this mod came in would stay blue for as long as the
+    program is open, and those drawn since would keep the theme's color after it
+    is gone.
+
+    The toolkit can empty its own cache of them, but most images are not there:
+    the button that shows one is what holds it. An image can drop its pictures
+    itself, though, and the next paint makes them again through NewBrush, where
+    the color is converted. So each one does it the first time it is drawn with
+    the mod in, and all of them again when the colors change or the mod goes.
+
+    The ones that did are written down here, and leave as they are destroyed.
+*/
+using IconRaster_t = void* (*)(void*, void*, const void*, int, int);
+using IconMethod_t = void (*)(void*);
+
+IconRaster_t IconRaster_Original = nullptr;
+IconMethod_t IconDestroy_Original = nullptr;
+IconMethod_t g_dropIconPictures = nullptr;
+
+struct IconsDrawn {
+    // Not an SRW lock: destroying one image from inside another's drop would
+    // come back to it on the same thread.
+    CRITICAL_SECTION lock;
+    std::unordered_set<void*> images;
+
+    IconsDrawn() { InitializeCriticalSection(&lock); }
+};
+
+// Never destroyed: icons are still drawn while the process goes down.
+IconsDrawn& g_iconsDrawn = *new IconsDrawn;
+
+struct IconsDrawnLock {
+    IconsDrawnLock() { EnterCriticalSection(&g_iconsDrawn.lock); }
+    ~IconsDrawnLock() { LeaveCriticalSection(&g_iconsDrawn.lock); }
+};
+
+void* IconRaster_Hook(void* image, void* result, const void* supplier, int width,
+                      int height) {
+    bool first = false;
+
+    if (!g_leaving) {
+        IconsDrawnLock lock;
+        first = g_iconsDrawn.images.insert(image).second;
+    }
+
+    if (first) {
+        g_dropIconPictures(image);
+    }
+
+    return IconRaster_Original(image, result, supplier, width, height);
+}
+
+void IconDestroy_Hook(void* image) {
+    {
+        IconsDrawnLock lock;
+        g_iconsDrawn.images.erase(image);
+    }
+
+    IconDestroy_Original(image);
+}
+
+// All three or none: a list nobody takes names off is a list of dead images.
+static void InstallIconHooks(HMODULE dvaui) {
+    const HookSpec specs[] = {
+        {"?DoRaster@SVGImage@drawbot@dvaui@@IEBA?AV?$intrusive_ptr@UImageInterface@"
+         "drawbot@dvaui@@@boost@@PEBUSupplierInterface@23@HH@Z",
+         reinterpret_cast<void*>(IconRaster_Hook),
+         reinterpret_cast<void**>(&IconRaster_Original), L"SVGImage::DoRaster"},
+        {"??1SVGImage@drawbot@dvaui@@UEAA@XZ",
+         reinterpret_cast<void*>(IconDestroy_Hook),
+         reinterpret_cast<void**>(&IconDestroy_Original), L"SVGImage::~SVGImage"},
+    };
+
+    g_dropIconPictures = reinterpret_cast<IconMethod_t>(GetProcAddress(
+        dvaui, "?PurgeRasterCache@SVGImage@drawbot@dvaui@@QEAAXXZ"));
+
+    if (g_dropIconPictures && GetProcAddress(dvaui, specs[0].mangled) &&
+        GetProcAddress(dvaui, specs[1].mangled)) {
+        InstallHooks(dvaui, specs, nullptr);
+    }
+}
+
+// On the thread that draws.
+static void DropIconPictures() {
+    IconsDrawnLock lock;
+    std::vector<void*> images(g_iconsDrawn.images.begin(), g_iconsDrawn.images.end());
+
+    for (void* image : images) {
+        // One may have gone with the one before it.
+        if (g_iconsDrawn.images.count(image)) {
+            g_dropIconPictures(image);
+        }
+    }
+}
+
+// Once the hooks are off, nothing says which images are still there.
+static void ForgetIcons() {
+    IconsDrawnLock lock;
+    g_iconsDrawn.images.clear();
+}
 
 static void InstallOldRectFill(HMODULE dvaui) {
     if (GetProcAddress(dvaui, "?DrawFillRect@utils@dvaui@@YAXPEAVDrawbot@drawbot@"
@@ -4486,6 +5117,7 @@ static void InstallOldRectFill(HMODULE dvaui) {
         GetProcAddress(dvaui, "?Get@Theme@ui@dvaui@@SAAEAV123@XZ"));
     g_themeNotify = reinterpret_cast<ThemeNotify_t>(
         GetProcAddress(dvaui, "?NotifyThemeChanged@Theme@ui@dvaui@@QEBAXXZ"));
+    InstallIconHooks(dvaui);
     InstallHookFromVtable(dvaui, kGdiPlusSupplierClass, kGdiPlusBrushLayouts,
                           nullptr, L"GDI+ OSSupplier::NewBrush",
                           reinterpret_cast<void*>(GdiPlusNewBrush_Hook),
@@ -4560,6 +5192,7 @@ static bool HookLoadedModules(HMODULE justLoaded = nullptr,
         HookCount count;
 
         InstallUifHooks(uif, count);
+        InstallThemeSetColorHook(dvaui, uif);
         registered = true;
 
         Wh_Log(L"UIFramework: %d hooks active, %d absent in this version",
@@ -5707,7 +6340,11 @@ constexpr BYTE kThemedClass = 1;  // DarkMode_Explorer, on the classes WantsExpl
 constexpr BYTE kThemedFrame = 2;  // immersive dark mode, and caption colors on 22000+
 
 SRWLOCK g_themedLock = SRWLOCK_INIT;
-std::unordered_map<HWND, BYTE> g_themedWindows;
+
+// Never destroyed: Premiere still creates and destroys windows while its
+// process ends, after this image's destructors would have run, and the hooks
+// are still in place then. Unloading empties it; see RevertThemedWindows.
+[[clang::no_destroy]] std::unordered_map<HWND, BYTE> g_themedWindows;
 size_t g_themedPruneAt = 256;
 
 static void RememberThemedWindow(HWND hwnd, BYTE applied) {
@@ -5973,9 +6610,10 @@ static BOOL CALLBACK RedrawTopLevel(HWND hwnd, LPARAM) {
 }
 
 /*
-    Premiere 24's rulers are images made once and copied from then on: no
-    repaint, and not even a zoom, asks for their colors again. What does is the
-    notice the toolkit sends when its own theme changes, so that is sent.
+    The rulers of Premiere 2020 and 24 are images made once and copied from
+    then on: no repaint, and not even a zoom, asks for their colors again. What
+    does is the notice the toolkit sends when its own theme changes, so that is
+    sent.
 
     It has to run on the thread that draws, and on unload before this image
     goes. A window procedure hook answers both: it runs while the message is
@@ -5988,6 +6626,7 @@ static LRESULT CALLBACK NotifyOnDrawingThread(int code, WPARAM wParam, LPARAM lP
     auto sent = reinterpret_cast<const CWPSTRUCT*>(lParam);
 
     if (code == HC_ACTION && sent->message == kNotifyMessage) {
+        DropIconPictures();
         g_themeNotify(g_themeGet());
     }
 
@@ -6016,12 +6655,10 @@ static void NotifyOldRulers() {
         return;
     }
 
-    HMODULE self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                           GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&NotifyOnDrawingThread), &self);
-
-    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, NotifyOnDrawingThread, self,
+    // No module: the thread is this process's. Naming the file would take a
+    // place in the session's short table of hook files, and once that table is
+    // full Windows refuses every new name, ours and other programs'.
+    HHOOK hook = SetWindowsHookExW(WH_CALLWNDPROC, NotifyOnDrawingThread, nullptr,
                                    GetWindowThreadProcessId(main, nullptr));
 
     if (!hook) {
@@ -7766,6 +8403,7 @@ static void LoadSettings() {
     next.menuHook = Wh_GetIntSetting(L"menuHook") != 0;
     next.gdiHook = Wh_GetIntSetting(L"gdiHook") != 0;
     next.uxpPanels = Wh_GetIntSetting(L"uxpPanels") != 0;
+    next.oldLook = g_oldLook;
     next.highlight =
         p.highlight != CLR_INVALID && Wh_GetIntSetting(L"highlight") != 0;
 
@@ -7811,15 +8449,15 @@ static void LoadSettings() {
     the layer does not depend on a Premiere build.
 
     From 26.3 on that module is gone — the renderer is linked into the
-    executable, the way the toolkit is — and the executable stands in for it
-    there, found by name. That is no scope at all: every D3D12 caller in
-    Premiere becomes the band's, and the shape of the work below is the whole
-    of what is left between this mod and a command list it has no business in.
-    Two things follow, and both are load-bearing. The layer is only turned on
-    once Premiere is up and has made its own device, never during startup —
-    g_staticDisplaySurfaceEnd is where that waits, and where the crash that
-    taught it is written down. And "Monitor band" is the way out if anything
-    but the surround ever changes color on such a build.
+    executable, the way the toolkit is — and the stretch of it around the
+    renderer's own class stands in for the module; see CodeAroundClass. The
+    whole executable did at first, which was no scope at all: every D3D12
+    caller in Premiere was the band's. Two things still follow, and both are
+    load-bearing. The layer is only turned on once Premiere is up and has made
+    its own device, never during startup — g_staticDisplaySurfaceEnd is where
+    that waits, and where the crash that taught it is written down. And
+    "Monitor band" is the way out if anything but the surround ever changes
+    color on such a build.
 
     The rest of the test is the shape of the work: a viewport and a scissor
     that cover the whole render target, with no sub-rectangle taken out of
@@ -9017,6 +9655,7 @@ BOOL Wh_ModInit() {
         return FALSE;
     }
 
+    g_oldLook = HasOldLook(version[0]);
     LoadSettings();
 
     if (!AllocateSlots()) {
@@ -9214,8 +9853,18 @@ void Wh_ModAfterInit() {
     }
 }
 
+/*
+    The icons go back to Premiere's blue here, while the mod still hears of each
+    one that is destroyed.
+*/
+void Wh_ModBeforeUninit() {
+    g_leaving = true;
+    NotifyOldRulers();
+}
+
 void Wh_ModUninit() {
     StopGuard();
+    ForgetIcons();
 
     /*
         Hooks are already removed by the time this runs, so the calls below go

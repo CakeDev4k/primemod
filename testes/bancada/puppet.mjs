@@ -40,11 +40,14 @@ s.videoTracks[0].clips[0].end=tk(4);s.videoTracks[1].clips[0].end=tk(4);s.videoT
   const limpo = await foto('sem-efeito', 0);
 
   // ---- O botão
+  await ate(() => ps('ver').botao);  // com o mod recém-ligado, ele leva um instante para achar a coluna
   if (ps('ver').ferramenta === 2) ps('botao');
   const t1 = Date.now(); ps('botao');
   const certo = await ate(async () => ps('ver').ferramenta === 2 && await js('return pup()?1:0;'));
   confere('um clique no botão põe o efeito e liga a ferramenta', !!certo, `${Date.now() - t1} ms, com a espera da prova`);
   await dormir(1200);
+  // Sem o registro ligado na abertura, o efeito ignora os cliques da prova e usa o mouse da pessoa: tudo falharia, e nada por culpa dele.
+  if (!fs.existsSync(registro) || fs.statSync(registro).mtimeMs < t0) throw new Error('o Premiere abriu sem o registro do Puppet. Crie o arquivo vazio %LOCALAPPDATA%\\ThresholdMods\\puppet-registrar, feche o Premiere e abra de novo');
 
   // ---- Criar no monitor. O zoom pode ser qualquer um: a conta sai de dois cliques.
   const m = ps('ver').monitor, meio = [Math.round(m[3] / 2), Math.round(m[4] / 2)], A = [meio[0] - 24, meio[1]], B = [meio[0] + 24, meio[1] + 20];
@@ -89,8 +92,8 @@ q=p.properties[12];q.setTimeVarying(true);q.addKey(tk(a));q.setValueAtKey(tk(a),
   // ---- Tocar e medir
   let n = fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').split('\n').length : 0;
   await js('app.enableQE();app.project.activeSequence.setPlayerPosition(tk(0).ticks);qe.startPlayback();return 1;'); await dormir(5500); await js('qe.stopPlayback();return 1;');
-  const ls = fs.readFileSync(registro, 'utf8').split('\n').slice(n - 1), q = ls.map((l) => / gpu .*1920x1080.*deforma.*total ([\d.]+) ms/.exec(l)).filter(Boolean).map((x) => Number(x[1])).sort((a, b) => a - b);
-  confere('toca tudo pela placa', q.length >= 40 && !ls.some((l) => / cpu |FALHOU/.test(l)), `${q.length} quadros: metade em até ${q[q.length >> 1]} ms, 95% em até ${q[Math.floor(q.length * .95)]} ms, o pior em ${q.at(-1)} ms`);
+  const ls = fs.readFileSync(registro, 'utf8').split('\n').slice(n - 1), tocou = ls.map((l) => / gpu .*-> (\d+x\d+) .*deforma.*total ([\d.]+) ms/.exec(l)).filter(Boolean), q = tocou.map((x) => Number(x[2])).sort((a, b) => a - b); // no tamanho em que o monitor toca: inteiro, metade…
+  confere('toca tudo pela placa', q.length >= 40 && !ls.some((l) => / cpu |FALHOU/.test(l)), `${q.length} quadros de ${(tocou[0] || [])[1]}: metade em até ${q[q.length >> 1]} ms, 95% em até ${q[Math.floor(q.length * .95)]} ms, o pior em ${q.at(-1)} ms`);
   confere('sobra tempo até a 60 quadros por segundo', q[Math.floor(q.length * .95)] < 8);
 
   // ---- Exportar um vídeo de verdade e comparar com o que o monitor mostra

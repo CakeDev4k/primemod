@@ -21,7 +21,7 @@ extern "C" __declspec(dllexport) void Th_SemTrava() {}
 
 namespace {
 
-std::atomic<bool> g_zoom{true}, g_meio{true}, g_clique{true}, g_quadro{true}, g_fim{false};
+std::atomic<bool> g_zoom{true}, g_meio{true}, g_clique{true}, g_ima{true}, g_quadro{true}, g_fim{false};
 std::atomic<int> g_emVoo{0};
 struct EmVoo {
     EmVoo() { g_emVoo++; }
@@ -492,6 +492,23 @@ struct { bool sim = false; HWND h = nullptr; POINT em{}; } g_c;
 // Só a ferramenta Seleção mostra a seta comum; borda de clipe e as outras ferramentas têm cursor próprio.
 bool ehSeta() { return GetCursor() == LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW); }
 
+// O ímã da timeline (S) está aceso? O botão ligado tem um fundo próprio; desligado, é a cor do painel. No visual antigo não há
+// fundo: o desenho é que muda de cor (azul, ou a do Tema), e apagado ele é igual ao do marcador, dois botões adiante, que nunca acende.
+bool imaLigado() {
+    const float e = g_tl.e;
+    Foto f;
+    if (g_medida) {
+        if (!fotografar(g_tl.h, {(LONG)(54 * e), (LONG)(28 * e), (LONG)(136 * e), (LONG)(42 * e)}, f)) return false;
+        auto em = [&](int x) { return f.em(std::min(f.w - 1, (int)((x - 54 + .5f) * e)), std::min(f.h - 1, (int)((34 - 28 + .5f) * e))); };
+        return dif(em(58), em(130)) > 40 && dif(em(65), em(130)) > 40 && dif(em(130), em(120)) > 40;
+    }
+    if (!fotografar(g_tl.h, {(LONG)(38 * e), (LONG)(28 * e), (LONG)(74 * e), (LONG)(53 * e)}, f)) return false;
+    auto em = [&](int x, int y) { return f.em(std::clamp((int)((x - 38 + .5f) * e), 0, f.w - 1), std::clamp((int)((y - 28 + .5f) * e), 0, f.h - 1)); };
+    const DWORD painel = em(40, 40), fundo = em(48, 32);
+    for (POINT p : {POINT{48, 48}, POINT{64, 32}, POINT{64, 48}}) if (dif(em(p.x, p.y), fundo) > 6) return false;
+    return dif(em(71, 40), painel) <= 6 && dif(fundo, painel) >= 12;
+}
+
 bool clique(const MSG& m, Entrega f, LRESULT& r) {
     const POINT p = doPar(m.lParam);
     switch (m.message) {
@@ -511,8 +528,11 @@ bool clique(const MSG& m, Entrega f, LRESULT& r) {
         if (!g_clique || !IsWindow(m.hwnd) || teclasAgora() || !IsWindowEnabled(GetAncestor(m.hwnd, GA_ROOT))) return true;
         const POINT regua = naTela(m.hwnd, g_c.em.x, g_tl.regua - (int)(4 * g_tl.e));
         dar(m, f, m.hwnd, WM_MOUSEMOVE, 0, regua);
+        const bool gruda = g_ima && imaLigado();
         dar(m, f, m.hwnd, WM_LBUTTONDOWN, kEsq, regua);
-        dar(m, f, m.hwnd, WM_LBUTTONUP, 0, regua);
+        // Puxada com Shift, a agulha já encaixa nos cortes, e no quadro exato: quem acha o corte é o Premiere.
+        if (gruda) for (int x : {4, 2, 0}) dar(m, f, m.hwnd, WM_MOUSEMOVE, kEsq | kShift, {regua.x + (int)(x * g_tl.e), regua.y});
+        dar(m, f, m.hwnd, WM_LBUTTONUP, gruda ? kShift : 0, regua);
         dar(m, f, m.hwnd, WM_MOUSEMOVE, 0, naTela(m.hwnd, p.x, p.y));
         return true;
     }
@@ -534,6 +554,7 @@ LRESULT despachar(const MSG* m, Entrega f) {
         t_f = antes;
         return r;
     }
+    if (g_fim && g_p.sim && m && m->hwnd == g_tl.h) largar();
     if (!nossa || g_fim) return f(m);
     struct Nivel { Nivel() { t_nivel++; } ~Nivel() { t_nivel--; } };
     LRESULT r = 0;
@@ -552,6 +573,7 @@ void ler() {
     g_zoom = Wh_GetIntSetting(L"zoom") != 0;
     g_meio = Wh_GetIntSetting(L"meio") != 0;
     g_clique = Wh_GetIntSetting(L"clique") != 0;
+    g_ima = Wh_GetIntSetting(L"ima") != 0;
     g_quadro = Wh_GetIntSetting(L"quadro") != 0;
 }
 
@@ -564,7 +586,11 @@ BOOL Wh_ModInit() {
     return LIGAR(GetKeyState) && LIGAR(GetAsyncKeyState) && LIGAR(GetCursorPos) && LIGAR(DispatchMessageW) && LIGAR(DispatchMessageA);
 }
 void Wh_ModSettingsChanged() { ler(); }
-void Wh_ModBeforeUninit() { g_fim = true; }
+void Wh_ModBeforeUninit() {
+    g_fim = true;
+    // No meio de um puxão o mouse está preso à timeline, e só a thread dela pode soltá-lo: vai na próxima mensagem.
+    for (int i = 0; i < 50 && g_p.sim; i++) { PostMessageW(g_tl.h, WM_NULL, 0, 0); Sleep(10); }
+}
 void Wh_ModUninit() {
     for (int i = 0; i < 100 && g_emVoo; i++) Sleep(10);
     if (g_emVoo) {

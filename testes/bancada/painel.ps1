@@ -19,7 +19,7 @@ public static void Acha(int id){EnumWindows((t,a)=>{int p;GetWindowThreadProcess
 '@
 if ($p.Count -ne 1 -or [Pn]::Titulo($p[0].Id) -notmatch '\\teste-parent') { '{"erro":"o Premiere aberto nao esta no projeto de teste"}'; exit 1 }
 [Pn]::Acha($p[0].Id)
-if ($acao -eq 'mostrar') { $j = [Pn]::Janela; $i = [Pn]::Item([Pn]::GetMenu($j), 'Effect Controls'); if ($i) { [void][Pn]::PostMessage($j, 0x111, [IntPtr][int64]$i, [IntPtr]::Zero); Start-Sleep 2 } }
+if ($acao -eq 'mostrar') { $j = [Pn]::Janela; $i = 0; foreach ($t in 'Effect Controls', 'Controles de efeito', 'Controles de efeitos', 'Controles de efectos') { if (!$i) { $i = [Pn]::Item([Pn]::GetMenu($j), $t) } }; if ($i) { [void][Pn]::PostMessage($j, 0x111, [IntPtr][int64]$i, [IntPtr]::Zero); Start-Sleep 2 } }
 elseif ($acao -in 'digitar','delete') {
   $i = New-Object Pn+I; $i.cb = [Runtime.InteropServices.Marshal]::SizeOf($i); $q = 0; [void][Pn]::GetGUIThreadInfo([Pn]::GetWindowThreadProcessId([Pn]::Janela, [ref]$q), [ref]$i)
   $h = if ($i.foc -ne [IntPtr]::Zero) { $i.foc } else { [Pn]::GetParent([Pn]::Bot) }

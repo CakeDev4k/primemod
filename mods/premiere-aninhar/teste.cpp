@@ -42,6 +42,7 @@ static void clica(int p) { auto r = onde(p); SendMessageW(g.h, WM_LBUTTONDOWN, 0
 static bool aperta(WPARAM t) { MSG m{g.campo, WM_KEYDOWN, t, 0, 0, {}}; mensagens(HC_ACTION, PM_REMOVE, (LPARAM)&m); bombear(30); return m.message == WM_NULL; }
 // Visível para o Windows não basta: a composição pode estar escondendo a janela junto com a dona.
 int wmain(int, wchar_t** v) {
+    fala::g_lingua = fala::kPortugues;
     std::wstring d = v[1];
     SetEnvironmentVariableW(L"LOCALAPPDATA", d.c_str());
     RegDeleteTreeW(HKEY_CURRENT_USER, TH_ESTADO);

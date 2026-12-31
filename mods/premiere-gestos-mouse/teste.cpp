@@ -2,6 +2,7 @@
 // mentira, com réguas e ícones de verdade, que anotam cada mensagem e as teclas que viram nela.
 #include <windows.h>
 #include <string>
+#include <thread>
 static int g_real = 0;  // as teclas "de verdade" da pessoa: Alt 1, Shift 2, Ctrl 4
 static HCURSOR g_cur = nullptr;
 static float g_esc = 1;
@@ -37,6 +38,8 @@ static void regua(HDC d, int x0, int x1, int y, int agulha, float vao = 6.4f) {
     ret(d, S(agulha), S(y) - S(12), S(9), S(12), RGB(70, 150, 255));
 }
 static int g_antigo = 0;  // o visual do 24
+static bool g_imaAceso = false;
+static COLORREF g_aceso = RGB(45, 140, 235);
 static void pintar(HWND h, HDC d) {
     RECT c; GetClientRect(h, &c); ret(d, 0, 0, c.right, c.bottom, g_fundo);
     if (h == g_time) {
@@ -52,6 +55,12 @@ static void pintar(HWND h, HDC d) {
             SelectClipRgn(d, nullptr);
         }
         ret(d, S(205), S(58), S(80), S(2), RGB(255, 255, 0));
+        // Os botões do alto: o primeiro sempre aceso, o do meio é o ímã, com o desenho dele por cima.
+        const COLORREF aceso = g_fundo > 0x808080 ? RGB(190, 190, 195) : RGB(75, 75, 75);
+        if (g_antigo) { for (int x : {57, 64}) ret(d, S(x), S(31), S(3), S(10), g_imaAceso ? g_aceso : RGB(180, 180, 180)); ret(d, S(127), S(30), S(7), S(9), RGB(180, 180, 180)); }
+        else ret(d, S(12), S(28), S(24), S(24), aceso);
+        if (g_imaAceso && !g_antigo) ret(d, S(44), S(28), S(24), S(24), aceso);
+        ret(d, S(52), S(35), S(2), S(10), g_traco); ret(d, S(58), S(35), S(2), S(10), g_traco); ret(d, S(52), S(35), S(8), S(2), g_traco);
         for (int i = 0; i < 6; i++) {
             int y = 130 + i * 41 + g_rolou;
             for (int j = 0; j < 16; j++) for (int k = 0; k < 24; k++) {
@@ -64,7 +73,7 @@ static void pintar(HWND h, HDC d) {
     else if (h == g_efe) regua(d, 260, 480, 50, 300);
 }
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    const char* n = m == WM_MOUSEWHEEL ? "roda" : m == WM_LBUTTONDOWN ? "aperta" : m == WM_LBUTTONUP ? "solta" : m == WM_MBUTTONDOWN ? "meio" : m == WM_MBUTTONUP ? "meio-solta" : m == WM_LBUTTONDBLCLK ? "duplo" : nullptr;
+    const char* n = m == WM_MOUSEWHEEL ? "roda" : m == WM_LBUTTONDOWN ? "aperta" : m == WM_LBUTTONUP ? "solta" : m == WM_MBUTTONDOWN ? "meio" : m == WM_MBUTTONUP ? "meio-solta" : m == WM_LBUTTONDBLCLK ? "duplo" : m == WM_MOUSEMOVE && t_f.sim && t_f.teclas == (kEsq | kShift) ? "puxa" : nullptr;
     if (n) {
         POINT p{GET_X_LPARAM(l), GET_Y_LPARAM(l)}, q;
         if (m == WM_MOUSEWHEEL) ScreenToClient(h, &p);
@@ -161,6 +170,14 @@ int main(int n, char** a) {
 
         // clique
         clica(500, 200, 501, 200); CONFERE(comeca("T:aperta@500,200 T:solta@501,200 T:aperta+esq@500,5") && g_diario.find('!') == std::string::npos);
+        // com o ímã aceso, a agulha é puxada com Shift até o mesmo ponto; apagado, ou com a opção desligada, é um clique só
+        g_imaAceso = true; redesenha();
+        clica(500, 200, 500, 200); CONFERE(g_diario.find("T:aperta+esq@500,") != std::string::npos && g_diario.find("T:puxa+shift+esq@500,") != std::string::npos && g_diario.find("T:solta+shift@500,") != std::string::npos && g_diario.find('!') == std::string::npos);
+        g_ima = false; clica(500, 200, 500, 200); CONFERE(g_diario.find("puxa") == std::string::npos); g_ima = true;
+        g_imaAceso = false; redesenha(); clica(500, 200, 500, 200); CONFERE(g_diario.find("aperta+esq") != std::string::npos && g_diario.find("puxa") == std::string::npos && g_diario.find("shift") == std::string::npos);
+        // no visual antigo o ímã aceso é o desenho de outra cor: azul de fábrica, ou a do Tema
+        for (COLORREF cor : {RGB(45, 140, 235), RGB(229, 93, 93)}) { g_aceso = cor; g_antigo = 1; g_tl = {}; g_imaAceso = true; redesenha(); clica(500, 200, 500, 200); CONFERE(g_diario.find("T:puxa+shift+esq@500,") != std::string::npos); }
+        g_imaAceso = false; redesenha(); clica(500, 200, 500, 200); CONFERE(g_diario.find("aperta+esq") != std::string::npos && g_diario.find("puxa") == std::string::npos); g_antigo = 0; g_tl = {}; redesenha();
         clica(500, 200, 540, 200); CONFERE(g_diario == "T:aperta@500,200 T:solta@540,200 ");
         clica(500, 200, 500, 200, kShift); CONFERE(g_diario == "T:aperta+shift@500,200 T:solta+shift@500,200 ");
         clica(100, 200, 100, 200); CONFERE(g_diario == "T:aperta@100,200 T:solta@100,200 ");
@@ -187,6 +204,14 @@ int main(int n, char** a) {
         // solto fora daqui: larga sozinho
         manda(g_time, WM_MBUTTONDOWN, 500, 200, MK_MBUTTON); manda(g_time, WM_MOUSEMOVE, 600, 200, 0); CONFERE(!g_p.sim);
         g_diario.clear(); manda(g_time, WM_MBUTTONDOWN, 100, 200, MK_MBUTTON); CONFERE(!g_p.sim && g_diario == "T:meio@100,200 ");
+
+        // Descarregado no meio de um puxão: o mouse que o mod segurou é solto pela thread da timeline.
+        manda(g_time, WM_MBUTTONDOWN, 500, 200, MK_MBUTTON); manda(g_time, WM_MOUSEMOVE, 540, 200, MK_MBUTTON); CONFERE(g_p.sim && GetCapture() == g_time);
+        { std::thread sai(Wh_ModBeforeUninit); while (!g_fim) Sleep(1);
+          for (MSG q; WaitForSingleObject(sai.native_handle(), 5) == WAIT_TIMEOUT;) while (PeekMessageW(&q, g_time, 0, 0, PM_REMOVE)) despachar(&q, DispatchMessageW);
+          sai.join(); }
+        CONFERE(!g_p.sim && GetCapture() != g_time); if (GetCapture() == g_time) ReleaseCapture(); g_fim = false; g_p = {};
+        g_diario.clear();
 
         // desligado: tudo passa como veio
         g_zoom = g_meio = g_clique = g_quadro = false;

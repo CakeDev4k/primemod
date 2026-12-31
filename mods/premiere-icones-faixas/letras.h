@@ -37,6 +37,21 @@ constexpr const char* kNomes[10][kAlto] = {
     {"000000", "266620", "540450", "620261", "540361", "156650", "003620", "264100"}};
 constexpr const char* kLetraV[kAlto] = {"5500045", "2610054", "0630261", "0450450", "0261540", "0064610", "0046500", "0026400"};
 constexpr const char* kLetraA[kAlto] = {"0005900", "0008840", "0008570", "0056090", "0084084", "0098887", "0570009", "0740007"};
+// O visual antigo escreve os nomes mais finos e mais baixos: sete linhas. Tirados do 14.9; a primeira coluna do algarismo fica
+// vazia porque o V e o A encostam nela.
+constexpr const char* kNomesAntigos[10][kAlto] = {
+    {"006971", "026053", "053024", "053026", "053024", "036053", "006971", "000000"},
+    {"006820", "003620", "000620", "000620", "000620", "000620", "029994", "000000"},
+    {"039970", "000173", "000063", "000161", "001730", "006300", "059995", "000000"},
+    {"039960", "000172", "000161", "003950", "000054", "000055", "039971", "000000"},
+    {"000161", "000681", "002661", "006261", "035161", "069997", "000161", "000000"},
+    {"000699", "001610", "003810", "000188", "000005", "000006", "033996", "000000"},
+    {"000000", "002992", "017100", "059992", "053036", "055036", "017981", "000000"},
+    {"059995", "000042", "000151", "000350", "001610", "002600", "017200", "000000"},
+    {"006971", "036053", "024053", "006960", "033035", "055036", "018981", "000000"},
+    {"017971", "035063", "053036", "055024", "017993", "000171", "017920", "000000"}};
+constexpr const char* kLetraVAntiga[kAlto] = {"7200360", "3500620", "1711710", "0633600", "0366300", "0187100", "0066000", "0000000"};
+constexpr const char* kLetraAAntiga[kAlto] = {"0065000", "0166100", "0346300", "0513500", "1899710", "3500630", "7300370", "0000000"};
 
 // Um pedaço da foto em cinza, com o fundo dele: a cor que mais aparece.
 struct Corte {
@@ -78,22 +93,23 @@ float parecido(const Corte& c, double x, double y, double e, const char* const* 
 // roda na tela do Premiere.
 int algarismo(const Corte& c, double x, double y, double e, const char* const (*moldes)[kAlto] = kNumeros) {
     constexpr int n = 6 * kAlto;
-    struct Moldes { float v[2][10][n]; };
+    struct Moldes { float v[3][10][n]; };
     static const Moldes prontos = [] {
         Moldes m;
-        for (int q = 0; q < 2; q++) for (int d = 0; d < 10; d++) {
+        for (int q = 0; q < 3; q++) for (int d = 0; d < 10; d++) {
             float media = 0, soma = 0;
-            for (int i = 0; i < n; i++) media += (m.v[q][d][i] = (float)((q ? kNomes : kNumeros)[d][i / 6][i % 6] - '0')) / n;
+            for (int i = 0; i < n; i++) media += (m.v[q][d][i] = (float)((q == 2 ? kNomesAntigos : q ? kNomes : kNumeros)[d][i / 6][i % 6] - '0')) / n;
             for (float& p : m.v[q][d]) { p -= media; soma += p * p; }
             for (float& p : m.v[q][d]) p /= std::sqrt(soma);
         }
         return m;
     }();
-    const auto& v = prontos.v[moldes == kNomes];
+    const bool antigo = moldes == kNomesAntigos;
+    const auto& v = prontos.v[antigo ? 2 : moldes == kNomes];
     float nota[10] = {};
     for (double k : {-.75, -.5, -.25, 0., .25, .5, .75}) for (double j : {-.4, 0., .4}) {
         float a[n], media = 0, soma = 0;
-        for (int i = 0; i < n; i++) media += (a[i] = c.entre(x + (k + i % 6 + .5) * e - .5, y + (j + i / 6 + .5) * e - .5)) / n;
+        for (int i = 0; i < n; i++) media += (a[i] = antigo && i % 6 == 0 ? 0 : c.entre(x + (k + i % 6 + .5) * e - .5, y + (j + i / 6 + .5) * e - .5)) / n;
         for (float& p : a) { p -= media; soma += p * p; }
         if (soma < n * 64) continue;
         for (int d = 0; d < 10; d++) { float s = 0; for (int i = 0; i < n; i++) s += a[i] * v[d][i]; nota[d] = std::max(nota[d], s / std::sqrt(soma)); }
@@ -104,12 +120,13 @@ int algarismo(const Corte& c, double x, double y, double e, const char* const (*
     return nota[qual] > .8f && nota[qual] - dois > .06f ? qual : -1;
 }
 
-struct Tempo { double x = 0; std::array<int, 4> v{}; };  // x: o meio do texto, em pontos da foto; v: horas, minutos, segundos, quadros
+struct Tempo { double x = 0; std::array<int, 4> v{}; int cima = 0; double k = 1; };  // x: o meio do texto, em pontos da foto; v: horas, minutos, segundos, quadros; cima, k: a linha e o tamanho da letra
+constexpr double kCasa[8] = {0, 6, 14.75, 20.75, 29.5, 35.5, 44.5, 50.5};
+Corte alto(const Foto& f, int y, int esq, int dir, double e) { return cortar(f, esq, std::max(0, y - (int)std::lround(24 * e)), dir, y - (int)std::lround(11 * e)); }
 // Os "00:00:15:00" em cima da régua, da esquerda para a direita. y é a última linha da régua na foto.
 std::vector<Tempo> regua(const Foto& f, int y, int esq, int dir, double e) {
     std::vector<Tempo> r;
-    const int topo = std::max(0, y - (int)std::lround(24 * e));
-    const Corte c = cortar(f, esq, topo, dir, y - (int)std::lround(11 * e));
+    const Corte c = alto(f, y, esq, dir, e);
     if (!c.w) return r;
     struct Bloco { int a, b, cima, baixo; };
     std::vector<Bloco> bs;
@@ -120,7 +137,6 @@ std::vector<Tempo> regua(const Foto& f, int y, int esq, int dir, double e) {
         if (bs.empty() || x - bs.back().b > 9 * e) bs.push_back({x, x, cima, baixo});
         else { Bloco& b = bs.back(); b.b = x; b.cima = std::min(b.cima, cima); b.baixo = std::max(b.baixo, baixo); }
     }
-    constexpr double kCasa[8] = {0, 6, 14.75, 20.75, 29.5, 35.5, 44.5, 50.5};
     for (const Bloco& b : bs) {
         const double larg = b.b - b.a + 1, k = larg / 57;
         if (b.a < 2 || b.b > c.w - 3 || larg < 54 * e || larg > 60 * e) continue;
@@ -130,15 +146,31 @@ std::vector<Tempo> regua(const Foto& f, int y, int esq, int dir, double e) {
         bool ok = true;
         for (int i = 0; i < 8 && ok; i++) ok = (d[i] = algarismo(c, b.a + kCasa[i] * k, b.cima, k)) >= 0;
         if (!ok) continue;
-        r.push_back({std::max(0, esq) + (b.a + b.b) / 2., {d[0] * 10 + d[1], d[2] * 10 + d[3], d[4] * 10 + d[5], d[6] * 10 + d[7]}});
+        r.push_back({std::max(0, esq) + (b.a + b.b) / 2., {d[0] * 10 + d[1], d[2] * 10 + d[3], d[4] * 10 + d[5], d[6] * 10 + d[7]}, b.cima, k});
         if (r.back().v[1] > 59 || r.back().v[2] > 59) r.pop_back();
+    }
+    return r;
+}
+
+// Os algarismos que se veem de um número cortado na beirada, com o meio do texto em x: -1 no que está cortado, -2 no que está à
+// vista e não se lê.
+std::array<int, 8> cortado(const Corte& c, double x, const Tempo& vizinho) {
+    std::array<int, 8> r;
+    r.fill(-1);
+    for (int i = 0; i < 8; i++) {
+        const double a = x - 28.5 * vizinho.k + kCasa[i] * vizinho.k;
+        if (a < 2 || a + 6 * vizinho.k > c.w - 2) continue;
+        for (double d : {0., -1., 1.}) if ((r[i] = algarismo(c, a + d, vizinho.cima, vizinho.k)) >= 0) break;
+        if (r[i] < 0) r[i] = -2;
     }
     return r;
 }
 
 // O nome de uma faixa, com o meio do ícone de sync em y: 7 é V7, -1 é A1, 0 é "não sei". sync: onde a coluna dele começa.
 int faixa(const Foto& f, int sync, int y, double e) {
-    const Corte c = cortar(f, sync + (int)std::lround(-19 * e), y - (int)std::lround(7 * e), sync + (int)std::lround(3 * e), y + (int)std::lround(8 * e));
+    const bool antigo = achar::g_medida == 1;
+    const auto molde = antigo ? kNomesAntigos : kNomes;
+    const Corte c = cortar(f, sync + (int)std::lround((antigo ? -26 : -19) * e), y - (int)std::lround(7 * e), sync + (int)std::lround((antigo ? -2 : 3) * e), y + (int)std::lround(8 * e));
     int a = -1, b = -1, cima = -1, baixo = -1;
     for (int j = 0; j < c.h; j++) for (int x = 0; x < c.w; x++) if (c.em(x, j) > 55) {
         if (a < 0 || x < a) a = x;
@@ -146,18 +178,19 @@ int faixa(const Foto& f, int sync, int y, double e) {
         if (cima < 0) cima = j;
         baixo = j;
     }
-    if (a < 0 || std::abs(baixo - cima + 1 - kAlto * e) > 1.6 * e) return 0;
+    if (a < 0 || std::abs(baixo - cima + 1 - (antigo ? 7 : kAlto) * e) > 1.6 * e) return 0;
     const double larg = (b - a + 1) / e;
-    const int casas = larg > 10.5 && larg < 14.5 ? 1 : larg > 16.5 && larg < 21 ? 2 : 0;
+    const double falta = antigo ? 1.3 : 0;
+    const int casas = larg > 10.5 - falta && larg < 14.5 - falta ? 1 : larg > 16.5 - 1.5 * falta && larg < 21 - falta ? 2 : 0;
     if (!casas) return 0;
     float v = 0, s = 0;
-    for (double k : {-1., -.5, 0., .5, 1.}) { v = std::max(v, parecido(c, a + k * e, cima, e, kLetraV)); s = std::max(s, parecido(c, a + k * e, cima, e, kLetraA)); }
+    for (double k : {-1., -.5, 0., .5, 1.}) { v = std::max(v, parecido(c, a + k * e, cima, e, antigo ? kLetraVAntiga : kLetraV)); s = std::max(s, parecido(c, a + k * e, cima, e, antigo ? kLetraAAntiga : kLetraA)); }
     if (std::max(v, s) < .75f || std::abs(v - s) < .15f) return 0;
     int n = 0;
     // Pelo fim do texto, que é onde o último algarismo encosta.
     for (int i = 0; i < casas; i++) {
         int d = -1;
-        for (double k : {0., .5, -.5, 1., -1.}) if ((d = algarismo(c, b + 1 - (casas - i) * 6 * e + k * e, cima, e, kNomes)) >= 0) break;
+        for (double k : {0., .5, -.5, 1., -1.}) if ((d = algarismo(c, b + 1 - (casas - i) * 6 * e + k * e, cima, e, molde)) >= 0) break;
         if (d < 0) return 0;
         n = n * 10 + d;
     }
@@ -166,7 +199,7 @@ int faixa(const Foto& f, int sync, int y, double e) {
 // As faixas que estão na tela, pelos nomes delas. V1 é 1; 0 quando não há nenhuma daquele tipo.
 struct Faixas { bool ok = false; int vDe = 0, vAte = 0, aDe = 0, aAte = 0; };
 // A foto pode ser só a coluna do cabeçalho; x0 é onde ela começa na janela.
-RECT coluna(const achar::Linha& l) { const int s = (int)(achar::kMedidas[achar::g_medida].sync * l.e); return {std::max(0L, (LONG)(s - 20 * l.e)), 0, s + (LONG)(32 * l.e) + 2, l.fundo}; }
+RECT coluna(const achar::Linha& l) { const int s = (int)(achar::kMedidas[achar::g_medida].sync * l.e); return {std::max(0L, (LONG)(s - (achar::g_medida ? 27 : 20) * l.e)), 0, s + (LONG)(32 * l.e) + 2, l.fundo}; }
 Faixas faixas(const Foto& f, const achar::Linha& l, int x0 = 0) {
     Faixas r;
     const int sync = (int)(achar::kMedidas[achar::g_medida].sync * l.e) - x0, larg = (int)(32 * l.e) + 1;

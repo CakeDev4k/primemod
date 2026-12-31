@@ -6,7 +6,7 @@
   "icone": "onda",
   "grupo": "desempenho",
   "ordem": 35,
-  "premiere": { "de": "24.0" },
+  "premiere": { "de": "14.9" },
   "bibliotecas": ["gdi32", "user32", "d3d11", "dxgi", "dcomp"],
   "opcoes": [
     { "tipo": "escolha", "chave": "curva", "nome": "Movimento", "padrao": "leve", "valores": [["leve", "Leve"], ["media", "Ease in e out"], ["forte", "Ease in e out forte"], ["saida", "Só ease out"]], "dica": "Como a timeline parte e para, na rolagem e no zoom" },

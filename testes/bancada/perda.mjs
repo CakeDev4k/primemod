@@ -22,7 +22,11 @@ const quieto = async () => { for (let h = -1, q = 0; q < 6;) { await dormir(300)
 const tem = (id) => P.js(`var s=app.project.activeSequence,t,i;for(t=0;t<s.videoTracks.numTracks;t++)for(i=0;i<s.videoTracks[t].clips.numItems;i++)if(String(s.videoTracks[t].clips[i].nodeId)===${JSON.stringify(id)})return true;return false;`);
 const apaga = (id) => P.js(`var s=app.project.activeSequence,t,i;for(t=0;t<s.videoTracks.numTracks;t++)for(i=0;i<s.videoTracks[t].clips.numItems;i++)if(String(s.videoTracks[t].clips[i].nodeId)===${JSON.stringify(id)}){s.videoTracks[t].clips[i].remove(false,false);return 1;}return 0;`);
 try {
+  // O aviso da prova anterior (a câmera apaga o pai no fim) fica uns segundos na tela: não é deste vínculo.
+  await ate(() => !aviso(), 30000);
   const { ids: [pai, um, dois] } = await montar(2, 5), { seq } = await P.host('parEstado'), m = motor({ real: true });
+  // Montar a cena apaga a da prova anterior, e o vínculo que ela deixou ganha o aviso dele, com razão: espera aparecer e sumir.
+  await dormir(3000); await ate(() => !aviso(), 30000);
   await animar(pai, { 0: [[0, [0.3, 0.4]], [4, [0.7, 0.6]]] });
   await m.X.ligar(seq, [um, dois], pai, true); await quieto();
   confere('ligar não mostra aviso', !aviso());

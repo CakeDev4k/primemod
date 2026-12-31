@@ -1,0 +1,51 @@
+/* O que o painel do Mac tem a mais que styles/painel.css. Roda no motor do Premiere 2020: sem inset, aspect-ratio nem espaço por gap em flex. */
+#volta { margin-left: 8px; }
+.cartao { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.cartao + .cartao { margin-top: 8px; }
+.cartao > summary { display: flex; align-items: center; min-height: 40px; margin: 0; padding: 0 12px; color: var(--text); cursor: pointer; list-style: none; }
+.cartao > summary::-webkit-details-marker { display: none; }
+.cartao > summary:hover { background: #121214; border-radius: 10px; }
+.cartao > summary .svg { margin-right: 10px; color: var(--muted); }
+.cartao > summary b { font-size: 13px; }
+.cartao > summary .dica { flex: none; }
+.cartao > summary > .estado { margin-left: auto; padding-left: 8px; color: var(--warn); font-size: 11.5px; }
+.dentro { padding: 2px 12px 12px; }
+.dentro > * + *, .editor > * + * { margin-top: 8px; }
+.editor > select { display: block; width: 100%; }
+.dentro > .dupla:empty { display: none; }
+.dentro h3 { margin: 14px 0 4px; }
+.dentro .mod { background: var(--raised); }
+.dentro .vazio { padding: 10px 0 2px; }
+.dentro .linha:last-child { border-bottom: 0; }
+.dentro .menor { padding-top: 4px; padding-bottom: 4px; }
+.motivo { color: var(--warn); }
+.baixo { padding: 0 2px; color: var(--muted); }
+h2 { margin-top: 16px; }
+main > h2:first-child { margin-top: 4px; }
+select, .caixa { height: 28px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--raised); color: var(--text); }
+.caixa { flex: 1; min-width: 0; width: 100%; user-select: text; -webkit-user-select: text; }
+textarea.caixa { display: block; height: 74px; padding: 7px 8px; resize: vertical; font: 12px/1.4 Menlo, Consolas, monospace; }
+.linha select { max-width: 58%; }
+.linha .caixa { flex: none; width: 70px; }
+.junto { display: flex; align-items: center; }
+.junto > * + * { margin-left: 8px; }
+.junto > select { flex: 1; min-width: 0; }
+.ancoras { display: grid; grid-template-columns: repeat(3, 34px); grid-auto-rows: 26px; width: 110px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; }
+/* Botão não vira grade nem flex neste motor: o ponto se centraliza sozinho. */
+.ancoras button { display: block; border-radius: 5px; }
+.ancoras button::before { content: ""; display: block; margin: 0 auto; width: 7px; height: 7px; border-radius: 2px; background: var(--muted); }
+.ancoras button:hover:not(:disabled) { background: rgba(255, 255, 255, .08); }
+.ancoras button:hover:not(:disabled)::before { background: var(--accent-hover); }
+.fileira { display: flex; flex-wrap: wrap; margin: -3px; }
+.fileira > * { margin: 3px; }
+.dentro > * + .fileira, .editor > * + .fileira { margin-top: 5px; }
+.fileira .menor { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; padding: 0 9px; }
+.fileira .menor .svg { margin: 0; width: 18px; height: 18px; }
+.barra { height: 3px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--accent); }
+.peso { display: block; width: 100%; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; }
+.peso:hover { background: rgba(255, 255, 255, .04); }
+.peso span { display: flex; }
+.peso span b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.peso span em { margin-left: 8px; font-style: normal; color: var(--muted); }
+.so-windows { margin-top: 18px; padding: 0 2px; color: var(--muted); }

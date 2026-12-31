@@ -4,8 +4,9 @@
 #include "malha.h"
 namespace pupgpu {
 enum class Api { Cuda, OpenCL, DirectX };
-struct Placa { Api api; void* contexto; void* aparelho; void* fila; };
+struct Placa { Api api; void* contexto; void* aparelho; void* fila; void (*purgar)(void* quem, size_t bytes) = nullptr; void* quem = nullptr; }; // purgar: o Premiere solta memória da placa
 bool pode(Api api);
+bool carregar(const Placa& p); // põe os kernels na placa. false = ela não vai conseguir desenhar
 PupArgs argumentos(int inW, int inH, int srcPitch, bool meia);
 // Lê a silhueta. É o único momento em que a CPU espera a placa.
 bool lerSilhueta(const Placa& p, PupArgs a, void* src, pup::Silhueta& s);

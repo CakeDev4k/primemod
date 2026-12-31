@@ -6,7 +6,7 @@
 //
 // Baseado no motor da Sinuosa, de Felix (FelyxArk), Apache 2.0. Ver AVISOS.md.
 const ppro = require('premierepro'), fs = require('fs'), os = require('os');
-const VERSAO = '0.1.2', CHAVE = 'threshold.parenting', EFEITO = 'AE.ADBE Geometry2';
+const VERSAO = '0.1.3', CHAVE = 'threshold.parenting', EFEITO = 'AE.ADBE Geometry2';
 // Parâmetros do Transform, pela posição.
 const UNIFORME = 2, MARCA = 6, CAMPOS = [['pos', 1], ['esc', 3], ['rot', 7]];
 // No Mac a pasta do usuário começa por barra; no Windows, pela letra do disco. Mudou aqui, mude em js/gravador.js.
@@ -38,9 +38,13 @@ async function acharClipe(s, i) {
 const parado = (c, par, v) => c.addAction(par.createSetValueAction(par.createKeyframe(valor(v)), true));
 // lista: [[ticks, valor]…], ou [[null, valor]] para um valor parado.
 function por(c, par, lista) {
-  const ks = par.getKeyframeListAsTickTimes();
-  if (ks.length === 1) c.addAction(par.createRemoveKeyframeAction(ks[0], false));
-  else if (ks.length) c.addAction(par.createRemoveKeyframeRangeAction(ks[0], ks[ks.length - 1], false));
+  // O Premiere recusa um intervalo que não anda ("start time should be less than stoptime"), e já devolveu a lista assim uma vez:
+  // as pontas saem da comparação, e não da ordem em que ela veio.
+  const ks = par.getKeyframeListAsTickTimes(), n = (t) => BigInt(t.ticks);
+  let a = ks[0], b = ks[0];
+  for (const k of ks) { if (n(k) < n(a)) a = k; if (n(k) > n(b)) b = k; }
+  if (ks.length && n(a) === n(b)) c.addAction(par.createRemoveKeyframeAction(a, false));
+  else if (ks.length) c.addAction(par.createRemoveKeyframeRangeAction(a, b, false));
   if (lista[0][0] === null) {
     if (par.isTimeVarying()) c.addAction(par.createSetTimeVaryingAction(false));
     parado(c, par, lista[0][1]);

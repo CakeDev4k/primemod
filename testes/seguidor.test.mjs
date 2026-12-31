@@ -58,6 +58,14 @@ test('apagou o pai: avisa quem ficou sem ele, e Desfazer traz o pai e o vínculo
   assert.deepEqual(s.estado().linhas.map((l) => [l.p, l.aviso]), [['pai', ''], ['pai', '']]);
   S.anima('pai', 0, [[0, [0.1, 0.1]], [60, [0.9, 0.9]]]); S.muda(() => {}); await s.passo(); assert.equal(s.estado().problema, '');
 });
+test('o gravador parou de responder: tenta cada vez menos, e volta sozinho', async () => {
+  let relogio = 1e6, tentou = 0; const { S, s, p } = await novo({ agora: () => relogio });
+  await p('PS\tfilho\tpai'); await s.passo(); S.anima('pai', 0, [[0, [0.1, 0.1]], [60, [0.9, 0.9]]]); S.muda(() => {});
+  S.antesDe = (c) => { if (c === 'ler' || c === 'gravar') { tentou++; throw new Error('sem resposta'); } };
+  for (let i = 0; i < 600; i++) { relogio += 200; await s.passo(); }  // dois minutos
+  assert.ok(tentou >= 3 && tentou <= 14, String(tentou)); assert.match(s.estado().problema, /sem resposta/);
+  S.antesDe = null; relogio += 61000; const era = JSON.stringify(S.efeitos('filho')); await s.passo(); await s.passo(); assert.equal(s.estado().problema, ''); assert.notEqual(JSON.stringify(S.efeitos('filho')), era);
+});
 test('apagou o filho: aviso curto; mexer depois ou desfazer na mão não deixa o botão velho agir', async () => {
   const { S, s, p, avisos } = await novo();
   await p('PS\tfilho\tpai'); await s.passo();

@@ -26,5 +26,8 @@ test('todo mod do projeto tem animação, e toda opção com dica também', () =
 test('a cena dos mods é a mesma do app', { skip: !fs.existsSync(aqui('../../primemod-app/src/demo.js')) }, () => {
   const lf = (f) => fs.readFileSync(aqui(f), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(lf('../js/demo/demo.js'), lf('../../primemod-app/src/demo.js'), 'copie src/demo.js e src/img do app para js/demo');
-  for (const f of fs.readdirSync(aqui('../../primemod-app/src/img'))) assert.ok(fs.readFileSync(aqui('../js/demo/img/' + f)).equals(fs.readFileSync(aqui('../../primemod-app/src/img/' + f))), f);
+  // Só as que as cenas usam: as da janela de apoio do app não têm por que ir no painel.
+  const cena = lf('../js/demo/demo.js'), usadas = fs.readdirSync(aqui('../../primemod-app/src/img')).filter((f) => new RegExp(`['"\`/]${f.replace(/\.\w+$/, '')}['"\`.]`).test(cena));
+  assert.deepEqual(fs.readdirSync(aqui('../js/demo/img')).sort(), usadas.sort(), 'as imagens de js/demo/img são as que demo.js usa');
+  for (const f of usadas) assert.ok(fs.readFileSync(aqui('../js/demo/img/' + f)).equals(fs.readFileSync(aqui('../../primemod-app/src/img/' + f))), f);
 });

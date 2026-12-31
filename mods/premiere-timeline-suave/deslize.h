@@ -31,6 +31,17 @@ inline bool difere(uint32_t a, uint32_t b) {
     return d > 36;
 }
 
+// A linha em que as faixas acabam e começa a barra de rolagem. f: um pedaço do pé da timeline que termina dentro da borda
+// lisa da barra; sobe dali enquanto a cor for a mesma. Devolve palpite se não achar, como num tema em que tudo ali é igual.
+template <class F>
+int fimDasFaixas(const F& f, int palpite) {
+    const auto cor = f.px[(size_t)(f.h - 1) * f.w];
+    auto daBarra = [&](int y) { const auto* l = &f.px[(size_t)y * f.w]; return std::count(l, l + f.w, cor) >= f.w * 97 / 100; };
+    int y = f.h;
+    while (y > 0 && daBarra(y - 1)) y--;
+    return y > 0 && y < f.h - 2 ? y : palpite;
+}
+
 // Fração de pontos diferentes se B for A rolada d pixels: B[x] == A[x + d].
 inline double erroEm(const Foto& a, const Foto& b, int d, int passoX, int passoY) {
     int de = std::max(0, -d), ate = std::min(b.w, b.w - d), n = 0, ruim = 0;
@@ -277,13 +288,13 @@ public:
             alvo_->SetRoot(raiz_);
         }
         // Já sei quanto um giro destes anda: começa a deslizar sem esperar o redesenho.
-        const auto& k = sabido_[chave];
-        const bool livre = k.giro && k.parede * giro <= 0;
-        palpite_ = livre ? (int)std::lround((double)k.passo * giro / k.giro) : 0;
-        palpiteZ_ = livre && k.fator && ancora >= 0 ? std::pow(k.fator, (double)giro / k.giro) : 1;
+        prever();
         esperar();
         return true;
     }
+    // Outros giros entraram na mesma mensagem (a Timeline leve junta os que estão na fila), e só depois dela se sabe. Sem contá-los,
+    // aprenderia que um giro só anda o que eles andaram juntos, e o próximo deslizaria longe demais.
+    void juntou(int mais) { if (mais) { giro_ += mais; prever(); } }
     // Depois que o programa redesenhou.
     void depois() {
         if (!ativo_) return;
@@ -449,6 +460,13 @@ private:
         if (u >= 1) { x = c.x1; v = 0; return; }
         ponto(c, u, x, v);
     }
+    // Quanto o giro de agora deve andar, pelo que os anteriores ensinaram.
+    void prever() {
+        const auto& k = sabido_[chave_];
+        const bool livre = k.giro && k.parede * giro_ <= 0;
+        palpite_ = livre ? (int)std::lround((double)k.passo * giro_ / k.giro) : 0;
+        palpiteZ_ = livre && k.fator && ancora_ >= 0 ? std::pow(k.fator, (double)giro_ / k.giro) : 1;
+    }
     // Para onde vai a câmera contando os giros que ainda não foram medidos.
     void esperar() {
         const double f = esperaZ_ * palpiteZ_, z = mundoZ_ * f;
@@ -509,7 +527,7 @@ private:
     void verRegua(const Foto* f = nullptr) {
         if (!pendente_) return;
         Foto minha;
-        if (!f) { if (!fotografar(minha)) return; f = &minha; }
+        if (!f) { if (!fotografar(minha, regua_)) return; f = &minha; }  // só ela: isto roda a cada 10 ms
         Foto r = f->linhas(0, regua_);
         const auto ca = contornos(velhaRegua_), cb = contornos(r);
         const int d = (int)std::lround((mundoX_ - reguaX_) * mundoZ_);

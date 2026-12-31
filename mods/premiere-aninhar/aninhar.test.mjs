@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url), { criar } = require('./aninhar.js');
+const BASE = fs.readFileSync(new URL('../../jsx/host.jsx', import.meta.url), 'utf8');  // porFim e porSaida moram na base, que o agente carrega antes
 const fonte = fs.readFileSync(new URL('./aninhar.jsx', import.meta.url), 'utf8');
 const S = 254016000000, T = (t) => ({ ticks: String(t), seconds: t / S }), Q = 8467200000;
 // As marcas de In e Out de um item do projeto.
@@ -28,9 +29,9 @@ function mundo() {
   const app = { setSDKEventMessage: (t) => P.avisos.push(t), project: { rootItem: P.raiz, get activeSequence() { return P.ativa || null; }, get sequences() { return lista(P.seqs); }, openSequence(id) { P.ativa = P.seqs.find((s) => s.sequenceID === id); P.abertas.push('abre ' + P.ativa.name); }, deleteSequence(s) { P.seqs = P.seqs.filter((x) => x !== s); },
     createNewSequenceFromClips(nome, itens, onde) { P.onde = onde; const s = P.seq(nome, P.torto || 1920, 1080); s.t[0].push(P.clipe('dentro', itens[0], { inp: itens[0].mi || 0 })); s.t[0][0].end = T(itens[0].dura || 150 * Q); P.ativa = s; } } };
   const $ = {};
-  app.enableQE = () => {}; P.desfez = 0; P.pilha = 5;
-  const qe = { project: { undoStackIndex: () => P.pilha, undo() { P.pilha--; P.desfez++; } } };
-  new Function('$', 'app', 'qe', 'Time', fonte)($, app, qe, class { constructor() { this.ticks = '0'; } });
+  app.enableQE = () => {}; app.sourceMonitor = { openProjectItem: () => true, closeClip() {} }; P.desfez = 0; P.pilha = 5;
+  const qe = { project: { undoStackIndex: () => P.pilha, undo() { if (!P.travada) P.pilha--; P.desfez++; }, getActiveSequence: () => ({ getVideoTrackAt: (v) => { const l = P.ativa.t[v]; return { numItems: l.length, getItemAt: (i) => ({ type: 'Clip', start: l[i].start, numComponents: 0 }) }; } }) } };
+  new Function('$', 'app', 'qe', 'Time', BASE + '\n' + fonte)($, app, qe, class { constructor() { this.ticks = '0'; } });
   P.pede = (n, d) => { const r = JSON.parse($.thresholdAninhar[n](d)); if (!r.ok) throw new Error(r.erro); return r; };
   P.ativa = P.seq('Short', 1080, 1920);
   return P;
@@ -98,6 +99,32 @@ test('deixar vários: o Premiere aninha, o Movimento sai e o quadro fica do tama
     assert.deepEqual(fora.components[0].properties.slice(0, 3).map((p) => p.v), [[0.3, 0.8], 80, 80]);
     for (const c of [a, b]) { assert.deepEqual(c.components[0].properties.slice(0, 3).map((p) => p.v), [[0.5, 0.5], 100, 100]); assert.equal(c.components[1].properties[0].k.length, 2); }
   }
+});
+
+// No Mac não há quem dê os comandos de menu da cópia: o texto é recusado antes de qualquer coisa, e o resto segue igual.
+test('deixar só pelo caminho direto, como no Mac', () => {
+  const P = mundo(), s = P.ativa, c = P.clipe('Título', null, { mgt: 1 }); s.sel = [c]; s.t[0].push(c);
+  assert.throws(() => P.pede('deixar', { prefixo: pre, nome: 'N', soDireto: true }), /só com o Nest/); assert.deepEqual([P.seqs.length, P.desfez], [1, 0]);
+  const d = P.clipe('olho.png', P.item('olho.png', '1400 x 2200 (1,0)'), { ini: 90 * Q }); s.sel = [d]; s.t[0].push(d);
+  assert.equal(P.pede('deixar', { prefixo: pre, nome: 'N', soDireto: true }).nome, 'N'); assert.equal(d.projectItem, P.seqs.at(-1).projectItem);
+});
+
+test('deixar texto: outro clipe na seleção é recusado, e desistir não apaga o que está em uso nem desfaz sem parar', async () => {
+  const cena = (nome) => {
+    const P = mundo(), s = P.ativa, c = P.clipe('Título', null, { mgt: 1, ini: 60 * Q }); s.getInPoint = s.getOutPoint = () => -400000; s.sel = [c]; s.t[0].push(c); s.audioTracks = lista([]);
+    assert.equal(P.pede('deixar', { prefixo: pre, nome: 'N', abrir: false }).copia, true);
+    const n = P.seq('Título_Sub', 1080, 1920), d = P.clipe(nome, null, { mgt: 1 }); d.components = lista([{ matchName: 'AE.ADBE Capsule', properties: lista([]) }]); c.setSelected = () => {}; n.t[0].push(d); n.audioTracks = lista([]); return { P, s, c, n };
+  };
+  let { P } = cena('outro texto'); assert.throws(() => P.pede('preparada', {}), /seleção mudou/); P.pede('desistir', {}); assert.equal(P.seqs.length, 1, 'a cópia sai'); assert.equal(P.desfez, 0);
+  // A troca pegou, o passo seguinte falhou, e o número do histórico não desce.
+  const m = cena('Título'); P = m.P; P.travada = true; P.pede('preparada', {}); P.pilha = 9; m.c.projectItem = m.n.projectItem;
+  P.pede('desistir', {}); assert.equal(P.desfez, 1); assert.ok(P.seqs.includes(m.n), 'o clipe da pessoa ainda usa a sequência');
+});
+test('dois nests seguidos: o segundo espera o primeiro acabar', async () => {
+  const ordem = []; let abre; const porta = new Promise((f) => { abre = f; });
+  const n = criar({ espera: async () => {}, avisa: () => {}, conta: () => {}, chama: async (a) => { ordem.push(a); if (a === 'deixar') await porta; return { ids: {} }; } });
+  await n.abriu(pre); const um = n.fechou('deixar', pre, false, 'A'), dois = n.fechou('mover', pre, false, 'B'); n.abriu(pre);
+  await new Promise((f) => setTimeout(f, 5)); assert.deepEqual(ordem, ['estado', 'deixar']); abre(); await um; await dois; assert.deepEqual(ordem.slice(0, 4), ['estado', 'deixar', 'estado', 'mover']);
 });
 
 test('tirar só o Parent: conta os marcados da seleção e solta só esses', async () => {

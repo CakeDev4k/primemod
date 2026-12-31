@@ -63,10 +63,15 @@ test('se a troca falha no meio, tudo volta e nenhuma cópia sobra', () => {
     const P = mundo(), n = P.seq('A'), a = P.clipe(n.projectItem, { inp: 2 }), b = P.clipe(n.projectItem, { ini: 9 }), fa = foto(a), fb = foto(b); P.ativa = P.seq('Short', [[a, b]]); P.ativa.sel = [a, b];
     P[jeito] = (c) => c === b && c.projectItem !== n.projectItem === (jeito === 'torto');
     if (jeito === 'recusa') P.recusa = (c) => c === b;
-    const r = P.pede({}); assert.equal(r.ok, false); assert.equal(P.seqs.length, 2, jeito); assert.equal(a.projectItem, n.projectItem); assert.equal(b.projectItem, n.projectItem); assert.deepEqual([foto(a), a.name], [fa, 'A']); if (jeito === 'recusa') assert.equal(foto(b), fb); assert.equal(P.avisos.length, 1);
+    const r = P.pede({}); assert.equal(r.ok, false); assert.equal(P.seqs.length, 2, jeito); assert.equal(a.projectItem, n.projectItem); assert.equal(b.projectItem, n.projectItem); assert.deepEqual([foto(a), a.name], [fa, 'A']); if (jeito === 'recusa') assert.equal(foto(b), fb); assert.ok(r.erro);  // quem avisa a pessoa, no idioma do Premiere, é o agente
   }
 });
 
+test('falhou e um clipe não voltou: a cópia que ele usa não é apagada', () => {
+  const P = mundo(), n = P.seq('A'), a = P.clipe(n.projectItem), b = P.clipe(n.projectItem, { ini: 9 }); P.ativa = P.seq('Short', [[a, b]]); P.ativa.sel = [a, b];
+  P.recusa = (c) => c === b || a.projectItem !== n.projectItem;
+  assert.equal(P.pede({}).ok, false); assert.ok(P.seqs.some((s) => s.projectItem === a.projectItem), 'o clipe ficaria sem origem');
+});
 test('sem nest escolhido, ou multicâmera: avisa e não cria nada; script em ES3 e ASCII', () => {
   const P = mundo(), n = P.seq('A'); P.ativa = P.seq('Short'); P.ativa.sel = [P.clipe(P.midia('x'))];
   assert.match(P.pede({}).erro, /Selecione um nest/); n.projectItem.isMulticamClip = () => true; P.ativa.sel = [P.clipe(n.projectItem)]; assert.match(P.pede({}).erro, /multic/);

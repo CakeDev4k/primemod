@@ -1,0 +1,13 @@
+{
+  "nome": "Expressões",
+  "resumo": "No Effect Controls, em qualquer propriedade: Alt + clique no cronômetro abre a expressão, como no After",
+  "autor": "Threshold Editor",
+  "versao": "0.2.0",
+  "icone": "expressao",
+  "grupo": "edicao",
+  "ordem": 25,
+  "premiere": { "de": "14.9", "ate": "27.0" },
+  "bibliotecas": ["gdi32", "user32", "version"],
+  "agente": ["contas.js", "agente.js"],
+  "opcoes": []
+}

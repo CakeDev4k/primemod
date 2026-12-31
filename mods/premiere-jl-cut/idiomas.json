@@ -1,0 +1,92 @@
+{
+  "en": {
+    "J-Cut e L-Cut": "J-Cut and L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "Select only the video, or only the audio, of two neighboring clips and drag the cut between them",
+    "Arrastar o corte dos selecionados": "Drag the cut between selected clips",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Shift + click picks only the video or only the audio. With both sides selected, drag the cut: one clip grows, the other shrinks, and the rest stays in place",
+    "Keyframes do começo ficam no começo": "Start keyframes stay at the start",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "When you drag the start of a clip with the mouse, the intro animation goes along. Uses one extra Ctrl+Z",
+    "Keyframes do fim ficam no fim": "End keyframes stay at the end",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "The same for the outro animation, when you drag the end of the clip"
+  },
+  "es": {
+    "J-Cut e L-Cut": "J-Cut y L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "Selecciona solo los vídeos, o solo los audios, de dos clips vecinos y arrastra el corte entre ellos",
+    "Arrastar o corte dos selecionados": "Arrastrar el corte de los seleccionados",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Mayús + clic elige solo el vídeo o solo el audio. Con los dos lados seleccionados, arrastra el corte: un clip crece, el otro encoge, y el resto no se mueve",
+    "Keyframes do começo ficam no começo": "Los keyframes del inicio se quedan al inicio",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "Al tirar del inicio de un clip con el ratón, la animación de entrada va con él. Gasta un Ctrl+Z más",
+    "Keyframes do fim ficam no fim": "Los keyframes del final se quedan al final",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "Lo mismo para la animación de salida, al tirar del final del clip"
+  },
+  "fr": {
+    "J-Cut e L-Cut": "J-Cut et L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "Sélectionnez seulement la vidéo, ou seulement l'audio, de deux clips voisins et faites glisser la coupe entre eux",
+    "Arrastar o corte dos selecionados": "Faire glisser la coupe des clips sélectionnés",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Maj + clic choisit seulement la vidéo ou seulement l'audio. Avec les deux côtés sélectionnés, faites glisser la coupe : un clip s'allonge, l'autre raccourcit, et le reste ne bouge pas",
+    "Keyframes do começo ficam no começo": "Les images clés du début restent au début",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "Quand vous tirez le début d'un clip à la souris, l'animation d'entrée suit. Utilise un Ctrl+Z de plus",
+    "Keyframes do fim ficam no fim": "Les images clés de la fin restent à la fin",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "Pareil pour l'animation de sortie, quand vous tirez la fin du clip"
+  },
+  "de": {
+    "J-Cut e L-Cut": "J-Cut und L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "Wähle nur das Video oder nur den Ton zweier benachbarter Clips aus und ziehe den Schnitt dazwischen",
+    "Arrastar o corte dos selecionados": "Schnitt der ausgewählten Clips ziehen",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Umschalt + Klick wählt nur das Video oder nur den Ton. Sind beide Seiten ausgewählt, ziehe den Schnitt: Ein Clip wird länger, der andere kürzer, und der Rest bleibt an seinem Platz",
+    "Keyframes do começo ficam no começo": "Keyframes am Anfang bleiben am Anfang",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "Ziehst du den Anfang eines Clips mit der Maus, geht die Einblendanimation mit. Braucht ein Strg+Z mehr",
+    "Keyframes do fim ficam no fim": "Keyframes am Ende bleiben am Ende",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "Dasselbe für die Ausblendanimation, wenn du das Ende des Clips ziehst"
+  },
+  "it": {
+    "J-Cut e L-Cut": "J-Cut e L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "Seleziona solo i video, o solo gli audio, di due clip vicine e trascina il taglio tra loro",
+    "Arrastar o corte dos selecionados": "Trascina il taglio delle clip selezionate",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Maiusc + clic sceglie solo il video o solo l'audio. Con entrambi i lati selezionati, trascina il taglio: una clip si allunga, l'altra si accorcia, e il resto non si sposta",
+    "Keyframes do começo ficam no começo": "I keyframe iniziali restano all'inizio",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "Quando trascini l'inizio di una clip con il mouse, l'animazione di entrata la segue. Usa un Ctrl+Z in più",
+    "Keyframes do fim ficam no fim": "I keyframe finali restano alla fine",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "Lo stesso per l'animazione di uscita, quando trascini la fine della clip"
+  },
+  "ja": {
+    "J-Cut e L-Cut": "JカットとLカット",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "隣り合う2つのクリップのビデオだけ、またはオーディオだけを選択し、間のカットをドラッグします",
+    "Arrastar o corte dos selecionados": "選択したクリップの間のカットをドラッグ",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Shift + クリックでビデオだけ、またはオーディオだけを選べます。両側を選択してカットをドラッグすると、片方が伸び、もう片方が縮み、ほかは動きません",
+    "Keyframes do começo ficam no começo": "先頭のキーフレームは先頭に残す",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "マウスでクリップの先頭をドラッグすると、登場アニメーションも一緒に動きます。Ctrl+Zが1回増えます",
+    "Keyframes do fim ficam no fim": "末尾のキーフレームは末尾に残す",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "クリップの末尾をドラッグしたとき、退場アニメーションも同じように動きます"
+  },
+  "ko": {
+    "J-Cut e L-Cut": "J컷과 L컷",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "이웃한 두 클립의 비디오만 또는 오디오만 선택하고 그 사이의 컷을 드래그하세요",
+    "Arrastar o corte dos selecionados": "선택한 클립 사이의 컷 드래그",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Shift + 클릭으로 비디오만 또는 오디오만 고릅니다. 양쪽을 선택하고 컷을 드래그하면 한 클립은 길어지고 다른 클립은 짧아지며 나머지는 움직이지 않습니다",
+    "Keyframes do começo ficam no começo": "시작 키프레임은 시작에 유지",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "마우스로 클립의 시작을 끌면 등장 애니메이션도 함께 움직입니다. Ctrl+Z가 한 번 더 필요합니다",
+    "Keyframes do fim ficam no fim": "끝 키프레임은 끝에 유지",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "클립의 끝을 끌 때 퇴장 애니메이션도 똑같이 움직입니다"
+  },
+  "ru": {
+    "J-Cut e L-Cut": "J-Cut и L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "Выделите только видео или только звук двух соседних клипов и перетащите склейку между ними",
+    "Arrastar o corte dos selecionados": "Перетаскивать склейку выделенных клипов",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Shift + щелчок выбирает только видео или только звук. Когда выделены обе стороны, перетащите склейку: один клип растёт, другой сжимается, остальное не сдвигается",
+    "Keyframes do começo ficam no começo": "Ключевые кадры начала остаются в начале",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "Когда вы тянете начало клипа мышью, анимация появления идёт вместе с ним. Тратит ещё один Ctrl+Z",
+    "Keyframes do fim ficam no fim": "Ключевые кадры конца остаются в конце",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "То же для анимации ухода, когда вы тянете конец клипа"
+  },
+  "zh": {
+    "J-Cut e L-Cut": "J-Cut 和 L-Cut",
+    "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles": "只选中两个相邻剪辑的视频或音频，然后拖动它们之间的剪切点",
+    "Arrastar o corte dos selecionados": "拖动所选剪辑之间的剪切点",
+    "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar": "Alt + Shift + 单击只选视频或只选音频。两侧都选中后拖动剪切点：一个剪辑变长，另一个变短，其余保持不动",
+    "Keyframes do começo ficam no começo": "开头的关键帧留在开头",
+    "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais": "用鼠标拖动剪辑开头时，入场动画会一起移动。需要多按一次 Ctrl+Z",
+    "Keyframes do fim ficam no fim": "结尾的关键帧留在结尾",
+    "O mesmo para a animação de saída, ao puxar o fim do clipe": "拖动剪辑结尾时，出场动画也一样移动"
+  }
+}

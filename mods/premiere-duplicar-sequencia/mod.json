@@ -6,7 +6,7 @@
   "icone": "duplicar",
   "grupo": "edicao",
   "ordem": 70,
-  "premiere": { "de": "24.0" },
+  "premiere": { "de": "14.9" },
   "bibliotecas": ["user32"],
   "agente": ["agente.js"],
   "opcoes": [

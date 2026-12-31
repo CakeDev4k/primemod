@@ -1,0 +1,17 @@
+{
+  "nome": "J-Cut e L-Cut",
+  "resumo": "Selecione só os vídeos, ou só os áudios, de dois clipes vizinhos e arraste o corte entre eles",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "corte",
+  "grupo": "edicao",
+  "ordem": 54,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "user32", "version"],
+  "agente": ["agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "rolar", "nome": "Arrastar o corte dos selecionados", "padrao": "true", "dica": "Alt + Shift + clique escolhe só o vídeo ou só o áudio. Com os dois lados selecionados, arraste o corte: um clipe cresce, o outro encolhe, e o resto não sai do lugar" },
+    { "tipo": "liga", "chave": "inicio", "nome": "Keyframes do começo ficam no começo", "padrao": "true", "dica": "Ao puxar o começo de um clipe com o mouse, a animação de entrada vai junto. Gasta um Ctrl+Z a mais" },
+    { "tipo": "liga", "chave": "fim", "nome": "Keyframes do fim ficam no fim", "padrao": "false", "dica": "O mesmo para a animação de saída, ao puxar o fim do clipe" }
+  ]
+}

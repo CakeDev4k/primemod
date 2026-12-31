@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- So para quem desenvolve: roda os scripts das provas em qualquer Premiere, do 2020 em diante. Nao entra no pacote. Ver ../LEIA.md. -->
+<ExtensionManifest Version="7.0" ExtensionBundleId="com.threshold.bancada" ExtensionBundleVersion="0.1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ExtensionList><Extension Id="com.threshold.bancada.ponte" Version="0.1.0" /></ExtensionList>
+  <ExecutionEnvironment>
+    <HostList><Host Name="PPRO" Version="[14.0,99.9]" /></HostList>
+    <LocaleList><Locale Code="All" /></LocaleList>
+    <RequiredRuntimeList><RequiredRuntime Name="CSXS" Version="9.0" /></RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="com.threshold.bancada.ponte">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./ponte.html</MainPath>
+          <CEFCommandLine><Parameter>--enable-nodejs</Parameter><Parameter>--mixed-context</Parameter><Parameter>--disable-gpu</Parameter></CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>false</AutoVisible>
+          <StartOn><Event>applicationActivate</Event><Event>com.adobe.csxs.events.ApplicationActivate</Event></StartOn>
+        </Lifecycle>
+        <UI><Type>Custom</Type><Geometry><Size><Height>100</Height><Width>100</Width></Size></Geometry></UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

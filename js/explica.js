@@ -11,7 +11,8 @@
   const nota = (s, op = 1, y = 170, cor = '#fff') => g(txt(s, 160, y, 12, cor, 600, meio), op);
   const pequeno = (dentro, x, y, k) => `<g transform="translate(${n(x)} ${n(y)}) scale(${n(k)})">${dentro}</g>`;
   const clipe = (x, y, w, h, cor, nome = '', mais = '') => ret(x, y, w, h, cor, 3, mais) + (w > 40 && nome ? txt(nome, x + 6, y + h / 2 + 4, 11, '#fff', 500) : '');
-  const tecla = (s, x, y, op = 1) => { const w = s.length * 7 + 16; return g(ret(x, y, w, 20, '#f3f3f3', 4) + txt(s, x + w / 2, y + 14, 11.5, '#111', 700, meio), op); };
+  const tr = (s) => (raiz.Idioma ? raiz.Idioma.t(s) : s);
+  const tecla = (s, x, y, op = 1) => { const w = D.PECAS.largo(s) * 7 + 16; return g(ret(x, y, w, 20, '#f3f3f3', 4) + txt(s, x + w / 2, y + 14, 11.5, '#111', 700, meio), op); };
   // O mouse de verdade, com a roda ou o botão do meio aceso. gira: quanto a roda andou.
   function rato(x, y, gira, aceso, preso) {
     let r = ''; for (let i = 0; i < 3; i++) { const a = y + 9 + ((i * 6 + gira * 40) % 18 + 18) % 18; if (a > y + 9 && a < y + 24) r += ret(x + 15.5, a, 5, 2, aceso ? '#fff' : '#777', 1); }
@@ -50,6 +51,22 @@
   function lugar(t, com) {
     const y = com ? 10 : 150, ab = vai(t, 1, 1.3) * (1 - vai(t, 2.4, 2.7));
     return fundo + ret(6, 34, 308, 112, PR.painel) + lista(6, 36, 122) + g(mini(128, 34, 186, 112, VERM), ab) + ret(6, 6, 308, 26, PR.painel) + ret(6, 148, 308, 24, PR.painel) + txt('Effect Controls', 14, 23, 11.5, '#fff', 600) + botaoCurva(com ? 190 : 148, y, ab > .5) + tecla('F1', com ? 156 : 180, y, 1) + mouse(...passeio(t, [[0, 230, 110], [.7, (com ? 190 : 148) + 12, y + 12]]), t, [.95, 2.3]);
+  }
+  // Dois keyframes escolhidos na lista, e as curvas prontas nascem ao lado do tempo.
+  function rodape(t, com) {
+    const marca = (i) => t > (i ? 1.5 : .9), fez = t > 2.9, ab = com ? vai(t, 1.55, 1.8) : 0, formas = ['M0 12L22 0', 'M0 12C9 12 13 0 22 0', 'M0 12C16 12 6 0 22 0', 'M0 12C3 0 8 0 22 0', 'M0 12C14 12 19 12 22 0'];
+    let s = fundo + ret(6, 8, 308, 138, PR.painel) + lista(6, 30, 122) + txt('Effect Controls', 14, 23, 11.5, '#fff', 600) + txt('00:00:01:12', 14, 165, 11.5, PR.dest, 600);
+    s += [160, 270].map((x, i) => `<path d="M${x} 53l7 7l-7 7l-7-7Z" fill="${marca(i) ? VERM : '#9a9a9a'}"/>`).join('');
+    if (com) s += g(formas.map((d, i) => ret(88 + i * 32, 152, 30, 20, t > 2.4 && i === 2 ? '#333' : 'none', 4) + `<g transform="translate(${92 + i * 32} 156)">${linha(d, fez && i === 2 ? VERM : '#aaa', 1.6)}</g>`).join(''), ab);
+    s += g(linha(com && fez ? 'M160 132C240 132 190 86 270 86' : 'M160 132L270 86', com && fez ? VERM : '#777', 2), 1);
+    return s + mouse(...passeio(t, com ? [[0, 230, 110], [.8, 160, 60], [1.4, 270, 60], [1.8, 270, 60], [2.5, 168, 163]] : [[0, 230, 110], [.8, 160, 60], [1.4, 270, 60]]), t, com ? [.9, 1.5, 2.85] : [.9, 1.5]);
+  }
+  // A barra com duas curvas ou com sete.
+  function quantas(t, com) {
+    const N = com ? mix(2, 7, vai(t, .6, 1.8)) : 2, formas = ['M0 12C9 12 13 0 22 0', 'M0 12C3 0 8 0 22 0', 'M0 12C16 12 6 0 22 0', 'M0 12C14 12 19 12 22 0', 'M0 12L22 0', 'M0 12C8 -6 14 0 22 0', 'M0 12C8 12 14 18 22 0'];
+    let s = fundo + ret(6, 8, 308, 138, PR.painel) + lista(6, 30, 122) + txt('Effect Controls', 14, 23, 11.5, '#fff', 600) + txt('00:00:01:12', 14, 165, 11.5, PR.dest, 600) + [160, 270].map((x) => `<path d="M${x} 53l7 7l-7 7l-7-7Z" fill="${VERM}"/>`).join('');
+    for (let i = 0; i < N; i++) s += g(`<g transform="translate(${92 + i * 29} 156)">${linha(formas[i], '#aaa', 1.6)}</g>`, lim(N - i));
+    return s + linha(`M${n(92 + N * 29)} 161l4 4l4-4`, '#aaa', 1.6);
   }
   function travar(t, com) {
     const puxa = vai(t, 1, 2.1), v = com ? 0 : puxa, dica = com ? some(t, 1.05, 2.9) : 0, sol = com ? vai(t, 3.4, 3.6) : 0;
@@ -105,6 +122,11 @@
   function clique(t, com) {
     const X = 176, foi = t > 1, ag = com ? mix(1.5, X / 34, vai(t, 1, 1.12, solto)) : 1.5;
     return fundo + trilhas(34, 0, ag, { sel: foi ? 'ondas' : '' }) + mouse(...passeio(t, [[0, 270, 150], [.85, X, 78]]), t, [1]) + nota(!foi ? 'Clique num clipe' : com ? 'Selecionou, e a agulha veio junto' : 'Selecionou; a agulha ficou', 1, 150);
+  }
+  // O clique cai um pouco ao lado do corte; com o ímã, a agulha encaixa nele.
+  function ima(t, com) {
+    const c = 170, X = c + 14, foi = vai(t, 1, 1.12, solto), ag = mix(50, com ? c : X, foi);
+    return fundo + clipe(14, 50, c - 15, 54, COR.video, 'neon') + clipe(c, 50, 306 - c, 54, COR.imagem, 'nest') + (com ? g(linha(`M${c} 42v70`, '#fff', 4), some(t, 1.05, 1.7) * .7) : '') + agulha(ag, 34, 112) + mouse(...passeio(t, [[0, 270, 160], [.85, X, 84]]), t, [1]) + nota(com ? 'Com o ímã, exatamente no corte' : 'Sem encaixe, perto do corte', vai(t, 1.1, 1.3), 150);
   }
   function porQuadro(t, com) {
     const gira = lim((t - .7) / 1.8), q = com ? Math.floor(gira * 8) : 0;
@@ -287,15 +309,35 @@
     return fundo + (o.claro ? ret(4, 4, 312, 96, '#4a4a52', 4) : '') + clipe(10, cy, 148, 40, COR.video, 'neon') + clipe(160, cy, 150, 40, COR.imagem, 'nest') + agulha(24, cy - 6, cy + 46) + g(cartao(Math.min(312 - w, Math.max(8, X - w / 2)), (o.abaixo ? 78 : 94 - w * 9 / 16 - (o.relogio === 'embaixo' ? 16 : 6) - (o.info ? 24 : 0)) + (o.suave === false ? 0 : (1 - k) * 6), w, i ? .85 : .3, i ? '00:00:07:04' : '00:00:02:18', o), k * (o.opaco || 1)) + (o.aviso && k ? g(ret(X + 10, 128, 84, 46, '#f4f4f4', 2) + ['nest', 'Start: 00:00:05:00', 'End: 00:00:08:06', 'Duration: 00:00:03:07'].map((l, j) => txt(l, X + 14, 138 + j * 10.5, 7.5, '#444')).join(''), k) : '') + mouse(...x, t, []) + (com ? '' : nota('Só levando a agulha até lá', some(t, 1.2, 9), 168));
   };
 
+  // Dois clipes com som. cv e ca: o corte do vídeo e o do áudio; k: onde estão os keyframes da entrada; kf: os da saída.
+  function dupla(cv, ca, o = {}) {
+    const Y = 44, H = 40, y2 = 90, L0 = 14, L1 = 306, dois = (y, c, som, sel) => clipe(L0, y, c - L0 - 1, H, som ? COR.som : COR.video, som ? '' : 'neon', sel ? 'stroke="#fff" stroke-width="1.800"' : '') + clipe(c, y, L1 - c, H, som ? COR.som : COR.imagem, som ? '' : 'nest', sel ? 'stroke="#fff" stroke-width="1.800"' : '');
+    const chaves = (l) => (l ? linha(`M${n(l[0])} ${Y + 33}L${n(l[1])} ${Y + 25}`, '#fff', 1.4) + l.map((x, i) => losango(x, Y + (i ? 25 : 33), 4, '#fff')).join('') : '');
+    return dois(Y, cv, false, o.v) + dois(y2, ca, true, o.a) + chaves(o.k) + chaves(o.kf);
+  }
+  const puxa = (t, a, b) => vai(t, a, b);
+  function jl(t, com) {
+    const p = puxa(t, 1, 2), q = com ? puxa(t, 3.4, 4.4) : 0, c = 140, cv = c + (com ? 60 * p : 0), ca = c - 50 * q, x = t < 2.7 ? c + 60 * p : ca, y = t < 2.7 ? 58 : 118;
+    const corpo = com ? dupla(cv, ca, { v: t < 2.7, a: t >= 2.7, k: [cv + 3, cv + 30] }) : clipe(14, 44, 125, 40, COR.video, 'neon') + clipe(140 + 60 * p, 44, 166 - 60 * p, 40, COR.imagem, 'nest') + clipe(14, 90, 125, 40, COR.som) + clipe(140 + 60 * p, 90, 166 - 60 * p, 40, COR.som);
+    return fundo + corpo + mouse(...(t < .8 ? passeio(t, [[0, 280, 165], [.75, c, 58]]) : t > 2.2 && t < 3.3 ? passeio(t, [[2.2, x, 58], [3.1, c, 118]]) : [x, y]), t, [], (t > .9 && t < 2.1) || (com && t > 3.3 && t < 4.5)) + nota(!com ? 'Abre um buraco' : t < 2.7 ? 'J-Cut' : 'L-Cut', com ? 1 : puxa(t, 1.8, 2));
+  }
+  // A beirada anda e os keyframes ficam no arquivo, ou vão junto.
+  const beirada = (fim) => (t, com) => {
+    const p = puxa(t, .9, 1.9), c = 150 + (fim ? -50 : 50) * p, k = fim ? [147, 118].map((x) => x - (com ? 50 * p : 0)) : [153, 182].map((x) => x + (com ? 50 * p : 0)), some1 = k.filter((x) => (fim ? x <= c : x >= c));
+    const y = 62, e = fim ? clipe(14, y, c - 14, 54, COR.video, 'neon') : clipe(c, y, 306 - c, 54, COR.video, 'neon');
+    return fundo + e + (some1.length > 1 ? linha(`M${n(k[0])} ${y + 44}L${n(k[1])} ${y + 34}`, '#fff', 1.6) : '') + k.map((x, i) => (some1.includes(x) ? losango(x, y + (i ? 34 : 44), 4.5, '#fff') : '')).join('') + mouse(...(t < .8 ? passeio(t, [[0, 240, 165], [.75, 150, y + 10]]) : [c, y + 10]), t, [], t > .85 && t < 2) + nota(com ? 'A animação foi junto' : 'A animação foi cortada', puxa(t, 1.7, 1.9));
+  };
+
   const LIGA = ['Desligado', 'Ligado'], SV = 'premiere-timeline-suave/', T = 'premiere-pro-theme/', G = 'premiere-gestos-mouse/', U = 'premiere-curvas/', S = 'premiere-duplicar-sequencia/', M = 'premiere-memoria-leve/', V = 'premiere-timeline-leve/';
   const uma = (f, dura) => ({ f, dura: [dura] }), duas = (f, a, b, lados = LIGA) => ({ f, dura: [a, b], lados });
   const MI = 'premiere-miniatura/', comO = (o, lados) => duas((t, com) => olha(t, true, o(com)), 4.6, 4.6, lados);
   // Opção sem cena continua só com o texto: "Preenchimentos diretos" e "Partes antigas" do Tema mudam pedaços que variam.
   const CENAS = {
-    [U + 'destaque']: uma(destaque, 4.8), [U + 'inteiro']: duas(inteiro, 2.4, 3), [U + 'botao']: duas(lugar, 3, 3, ['Embaixo', 'Em cima']), [U + 'retas']: duas(retas, 4.4, 4.4), [U + 'travar']: duas(travar, 3.2, 4.6), [U + 'ancora']: uma(ancora, 4.8),
+    [U + 'destaque']: uma(destaque, 4.8), [U + 'inteiro']: duas(inteiro, 2.4, 3), [U + 'botao']: duas(lugar, 3, 3, ['Embaixo', 'Em cima']), [U + 'rodape']: duas(rodape, 2.8, 4.6), [U + 'quantas']: duas(quantas, 1.6, 2.6, ['2', '7']), [U + 'retas']: duas(retas, 4.4, 4.4), [U + 'travar']: duas(travar, 3.2, 4.6), [U + 'ancora']: uma(ancora, 4.8),
     'premiere-arrastar-faixas/solo': duas(solo, 3.4, 4.4),
+    'premiere-jl-cut/rolar': duas(jl, 2.8, 5), 'premiere-jl-cut/inicio': duas(beirada(false), 2.8, 2.8), 'premiere-jl-cut/fim': duas(beirada(true), 2.8, 2.8),
     [S + 'abrir']: duas(abrir, 3, 3.2), [S + 'dentro']: duas(dentro, 4.2, 4.2),
-    [G + 'zoom']: duas(zoom, 2.8, 4.8), [G + 'meio']: duas(meioBotao, 2.8, 3), [G + 'clique']: duas(clique, 2.6, 2.8), [G + 'quadro']: duas(porQuadro, 2.6, 3),
+    [G + 'zoom']: duas(zoom, 2.8, 4.8), [G + 'meio']: duas(meioBotao, 2.8, 3), [G + 'clique']: duas(clique, 2.6, 2.8), [G + 'ima']: duas(ima, 2.6, 2.8), [G + 'quadro']: duas(porQuadro, 2.6, 3),
     [M + 'religar']: duas(limpeza, 5, 3.4), [M + 'dormir']: duas(dormir, 1.6, 4.4),
     [T + 'strength']: uma(intensidade, 4), [T + 'ceiling']: uma(teto, 5), [T + 'highlight']: duas(azul, 1.4, 2.4), [T + 'dvauiHook']: duas(soMuda(['base', 'panel', 'surface', 'raised', 'border', 'monitor', 'texto', 'highlight']), 1.4, 2.6),
     [T + 'menuHook']: duas(soMuda(['text', 'menu', 'accent', 'disabledText', 'barra'], true), 1.4, 2.4), [T + 'nativeDarkMode']: duas(sistema, 1.4, 2.4), [T + 'monitorBand']: duas(soMuda(['monitor']), 1.4, 2.4), [T + 'uxpPanels']: duas(novos, 1.6, 3),
@@ -303,7 +345,7 @@
     'premiere-icones-faixas/cor': duas((t, com) => icones(t, true, com, false), 3, 3),
     'premiere-cor-automatica/auto': duas(entra, 2.8, 2.8), 'premiere-cor-automatica/texto': uma(soTexto, 3.2), 'premiere-minimapa/vista': duas((t, com) => mapa(t, true, com), 4.6, 4.6),
     'premiere-miniatura/espera': duas((t, com) => olha(t, true, { espera: com ? 1.1 : .2 }), 4.6, 5, ['200 ms', '1 s']), 'premiere-miniatura/tamanho': duas((t, com) => olha(t, true, { w: com ? 136 : 72 }), 4.6, 4.6, ['Menor', 'Maior']),
-    [MI + 'lado']: comO((com) => ({ abaixo: com }), ['Acima', 'Abaixo']), [MI + 'info']: comO((com) => ({ w: 96, info: com })), [MI + 'aviso']: comO((com) => ({ info: true, w: 96, aviso: !com })), [MI + 'suave']: comO((com) => (com ? { lento: .4 } : { suave: false })),
+    [MI + 'lado']: comO((com) => ({ abaixo: com }), ['Acima', 'Abaixo']), [MI + 'info']: comO((com) => ({ w: 96, info: com })), [MI + 'nada']: duas((t, com) => olha(t, !com, { info: true, w: 96, aviso: !com }), 4.6, 4.6), [MI + 'aviso']: comO((com) => ({ info: true, w: 96, aviso: !com })), [MI + 'suave']: comO((com) => (com ? { lento: .4 } : { suave: false })),
     [MI + 'cantos']: comO((com) => ({ w: 108, cantos: com ? 14 : 0 }), ['Retos', 'Redondos']), [MI + 'moldura']: comO((com) => ({ w: 108, moldura: com ? 6 : 0, cor: '#d9272d' }), ['Sem', 'Grossa']),
     [MI + 'cor']: comO((com) => ({ w: 108, moldura: 5, cor: com ? '#ffffff' : '#18181b' }), ['Escura', 'Clara']), [MI + 'sombra']: comO((com) => ({ w: 108, sombra: com ? 1 : 0, claro: true }), ['Sem', 'Forte']),
     [MI + 'opacidade']: comO((com) => ({ w: 108, opaco: com ? 1 : .5 }), ['50%', '100%']), [MI + 'relogio']: comO((com) => ({ w: 108, relogio: com ? 'embaixo' : 'dentro' }), ['Na imagem', 'Embaixo']),
@@ -314,6 +356,8 @@
   // O mod inteiro, na tela dele. O que o app já tem vem de lá.
   const doApp = (id) => { const d = D.MODS[id]; return { f: d.cena, dura: d.dura, lados: ['Sem', 'Com'], caixa: '0 0 640 360', imagens: D.IMAGENS, sem: d.sem, com: d.com, passos: d.passos }; };
   const MODS = Object.fromEntries(Object.keys(D.MODS).map((id) => [id, doApp(id)]));
+  MODS['premiere-jl-cut'] = { f: jl, dura: [2.8, 5], lados: ['Sem', 'Com'], sem: 'Puxar o corte leva vídeo e som, e abre um buraco', com: 'Só o vídeo, ou só o som, passa por cima do vizinho',
+    passos: ['Alt + clique num clipe pega só o vídeo ou só o som; Alt + Shift + clique junta o vizinho', 'Arraste o corte entre os dois', 'A animação do começo do clipe acompanha o corte'] };
   MODS['premiere-gestos-mouse'] = { f: gestos, dura: [2.8, 8.3], lados: ['Sem', 'Com'], sem: 'A roda só anda pela timeline', com: 'Zoom na roda, arraste no meio e agulha no clique',
     passos: ['Role a roda sobre a timeline para dar zoom', 'Segure o botão do meio e puxe para andar', 'Clique num clipe: a agulha vai até ali'] };
 
@@ -366,7 +410,7 @@
   const elos = (x, y) => `<g transform="translate(${n(x)} ${n(y)}) rotate(-40)">` + ret(-6.4, -2.4, 7, 4.8, 'none', 2.4, 'stroke="#16161a" stroke-width="1.500"') + ret(-.6, -2.4, 7, 4.8, 'none', 2.4, 'stroke="#16161a" stroke-width="1.500"') + '</g>';
   const familiaIc = (x, y) => linha(`M${n(x)} ${n(y - 2)}l-4 5M${n(x)} ${n(y - 2)}l4 5`, '#16161a', 1.5) + bola(n(x), n(y - 3), 2.5, '#16161a') + bola(n(x - 4), n(y + 3), 2, '#16161a') + bola(n(x + 4), n(y + 3), 2, '#16161a');
   // d: a ponta direita do selo.
-  const selo = (d, y, cor, texto, pai) => { const w = texto ? 25 + texto.length * 5.8 : 19; return ret(n(d - w), y - 8, n(w), 16, cor, 4, 'stroke="#000" stroke-opacity=".5"') + (pai ? familiaIc : elos)(d - w + 9.5, y) + (texto ? txt(texto, n(d - w + 19), y + 3.8, 10, '#16161a', 700) : ''); };
+  const selo = (d, y, cor, texto, pai) => { const w = texto ? 25 + D.PECAS.largo(texto) * 5.8 : 19; return ret(n(d - w), y - 8, n(w), 16, cor, 4, 'stroke="#000" stroke-opacity=".5"') + (pai ? familiaIc : elos)(d - w + 9.5, y) + (texto ? txt(texto, n(d - w + 19), y + 3.8, 10, '#16161a', 700) : ''); };
   function selos(t, com, o = {}) {
     const k = com ? vai(t, .5, .75) : 0, k2 = com ? vai(t, 2.1, 2.35) : 0, L1 = [['Controle', 14, 292, '#7a1c1e'], ['coelho', 40, 180, COR.imagem], ['coroa', 90, 214, COR.imagem], ['título', 60, 150, COR.titulo]], Y = (i) => 12 + i * 34, cor2 = o.igual ? '#f0f0f4' : AZUL, cor1 = o.igual ? '#f0f0f4' : AMAR;
     let s = fundo + L1.map(([a, x, w, c], i) => clipe(x, Y(i), w, 31, c, a)).join('');
@@ -388,7 +432,14 @@
     return s + g(menu(96, 40, 152, ['Centro na vertical', 'Distribuir na horizontal'], -1, t > 2.4 ? 1 : 0), Math.max(some(t, .5, 1.5), some(t, 2.4, 3.4))) + nota(t < 1.5 ? '' : t < 3.4 ? 'Todas na mesma altura' : 'E o mesmo espaço entre elas', 1, 164);
   }
   MODS['premiere-alinhar'] = { f: alinha, dura: [2, 5.4], lados: ['Sem', 'Com'], sem: 'Alinhar é digitar números até parecer certo', com: 'Bordas, centro e o mesmo espaço entre as imagens, em dois cliques',
-    passos: ['Selecione os clipes na timeline e clique com o botão direito', 'Alinhar e distribuir: um clipe se alinha com a tela, vários entre eles', 'Com keyframes, o caminho inteiro anda junto. Um Ctrl+Z desfaz', 'Texto fica de fora: o painel de texto do Premiere já tem os botões dele'] };
+    passos: ['Selecione os clipes na timeline e clique com o botão direito', 'Alinhar e distribuir: um clipe se alinha com a tela, vários entre eles', 'Com keyframes, o caminho inteiro anda junto. Um Ctrl+Z desfaz', 'Texto também: ele precisa aparecer no ponto da agulha'] };
+  // Animar texto: as letras chegam uma por uma.
+  function letras(t, com) {
+    const anda = com ? lim((t - 1.2) / 1.6) : 1, s = fundo + ret(20, 8, 280, 134, '#050505', 2, 'stroke="#444"');
+    return s + [...'TEXTO'].map((c, i) => { const u = vai(anda, i * .15, i * .15 + .4, solto); return g(txt(c, 80 + i * 40, 92, 44, '#fff', 800, meio), Math.min(1, u * 2), `translate(0 ${n((1 - u) * 46)})`); }).join('') + nota(!com ? 'O texto anda inteiro, num bloco' : t < 1.2 ? '' : 'Uma letra de cada vez', vai(t, .5, .7), 164);
+  }
+  MODS['premiere-texto-animado'] = { f: letras, dura: [2, 4.4], lados: ['Sem', 'Com'], sem: 'O texto só anda inteiro, num bloco', com: 'Presets que animam letra por letra, com keyframes',
+    passos: ['Clique no ícone do T, na linha do Text do Effect Controls, ou use o botão direito na timeline', 'Escolha uma entrada, uma saída ou um movimento contínuo. Em Bounce, dê um balanço à chegada', 'Dê curva aos keyframes In e Out, e cada letra anda por ela. Os outros ajustes ficam no Text Motion', 'Trocar de preset mantém o tempo que você já acertou'] };
   const encosta = (com, margem) => (t) => { const p = vai(t, 1, 1.3, solto), alvo = margem ? (com ? 48 : 20) : com ? 20 : 90; return fundo + ret(20, 8, 280, 134, '#050505', 2, 'stroke="#444"') + (margem && com ? ret(48, 21, 224, 108, 'none', 0, 'stroke="#777" stroke-dasharray="4 4"') : '') + (margem ? '' : ret(n(mix(90, alvo, p)), 28, 50, 36, COR.titulo, 3)) + ret(n(mix(170, alvo, p)), 80, 60, 38, COR.imagem, 3) + nota(margem ? (com ? 'Sobra 10% da borda' : 'Encosta na borda') : com ? 'Os dois vão para a borda da tela' : 'Os dois na borda do mais à esquerda', p, 164); };
   CENAS['premiere-alinhar/alvo'] = duas((t, com) => encosta(com, false)(t), 2.8, 2.8, ['Entre eles', 'Sempre a tela']);
   CENAS['premiere-alinhar/margem'] = duas((t, com) => encosta(com, true)(t), 2.8, 2.8, ['0%', '10%']);
@@ -442,7 +493,7 @@
     return base + g(q === 0 ? novoMenu(150, 16, 140, CURTO, { em: t > 1.3 ? 4 : -1 }) : q === 1 ? novoMenu(150, 16, 130, GRUPAO, { em: 5 }) + novoMenu(192, 88, 118, [['t', 'Speed/Duration...'], ['t', 'Add Frame Hold'], ['t', 'Scene Detection']], {}) : colunas(34, 26), vai(t, [.3, 2.2, 3.9][q], [.5, 2.4, 4.1][q])) + txt(nomes[q], 62, q === 2 ? 18 : 60, 13, ROSA, 700, meio);
   }
   MODS['premiere-menus'] = { f: menus, dura: [2.4, 5.8], lados: ['Sem', 'Com'], sem: 'Mais de 40 itens iguais, e muitos nem dá para usar', com: 'Com ícones, resumido, em grupos ou em colunas',
-    passos: ['Clique com o botão direito num clipe, como sempre', 'Escolha aqui em cima como ele se arruma. Nenhuma opção se perde: o que não está à vista fica em Mais ou no grupo dela', 'Os outros menus de botão direito ganham o visual e os ícones, na ordem de sempre', 'A barra de menus lá de cima (File, Edit...) não muda'] };
+    passos: ['Clique com o botão direito num clipe, como sempre', 'Escolha aqui em cima como ele se arruma. Nenhuma opção se perde: o que não está à vista fica em Mais ou no grupo dela', 'Os outros menus de botão direito ganham o visual e os ícones, na ordem de sempre', 'Os menus lá de cima (File, Edit...) ganham o mesmo visual, com tudo no lugar de sempre'] };
   const vista = (t, o, l = CURTO) => { const u = lim((t - .3) / 1.1) * 2.99, em = [0, 1, 2][Math.floor(u)]; return fundo + novoMenu(90, 10, 140, l, { em, ...o }) + mouse(180, n(20 + u * 15), t); };
   CENAS['premiere-menus/organizar'] = duas((t, com) => (com ? menus(t, true) : fundo + menuLongo(85, 4)), 1.6, 5.6, ['Como no Premiere', 'Arrumado']);
   CENAS['premiere-menus/esconder'] = duas((t, com) => (com ? vista(t, { icones: 'nao' }, LONGO.filter((i) => i[0] !== '*').map((i) => (i === '-' ? 0 : ['o', i])).slice(0, 11)) : fundo + menuLongo(85, 4) + mouse(200, n(20 + lim(t / 1.6) * 60), t)), 1.8, 2.4);
@@ -452,7 +503,7 @@
   function quadro(c, t, com) {
     const s = c.f(Math.max(0, t), !!com);
     if (!c.lados || c.caixa) return s;
-    const r = c.lados[+!!com], w = r.length * 6.6 + 18;
+    const r = tr(c.lados[+!!com]), w = D.PECAS.largo(r) * 6.6 + 18;
     return s + ret(316 - w, 4, w, 20, com ? VERM : '#f3f3f3', 10) + txt(r, 316 - w / 2, 18, 11.5, com ? '#fff' : '#111', 700, meio);
   }
 
@@ -487,16 +538,16 @@
   // A parte do cartão de um mod: a cena e, embaixo ou ao lado, a legenda, os dois lados e como usar.
   function palco(c, nome) {
     const { el } = raiz.Base, s = el('div', 'explica'), p = el('div', 'palco'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), b = el('button', 'tocar'), anda = el('i'), fala = el('div', 'fala'), dito = el('div', 'dito'), l = el('div', 'lados'), leg = el('p', 'legenda'), como = el('details'), ol = el('ol');
-    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'O que muda com ' + nome);
+    svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', tr('O que muda com ' + nome));
     const bs = c.lados.map((x) => { const k = el('button', '', x); l.append(k); return k; });
     ol.append(...c.passos.map((x) => el('li', '', x))); como.append(el('summary', '', 'Como usar'), ol); como.open = innerWidth >= 620;
     // Fora da cena, para não cobrir nada dela.
     b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg>'; const desenho = b.querySelector('path'), junto = el('div', 'controles'); junto.append(b, l);
     p.append(svg, anda); dito.append(leg, junto); fala.append(dito, como); s.append(p, fala);
     const X = tocar(svg, { ...c, lados: c.caixa ? c.lados : null }, { parado: true, avisa({ com, vivo, p: q }) {
-      desenho.setAttribute('d', vivo ? 'M4 3h3v10H4zM9 3h3v10H9z' : 'M5 3l8 5-8 5z'); b.setAttribute('aria-label', vivo ? 'Pausar' : 'Continuar'); anda.style.transform = `scaleX(${q})`;
+      desenho.setAttribute('d', vivo ? 'M4 3h3v10H4zM9 3h3v10H9z' : 'M5 3l8 5-8 5z'); b.setAttribute('aria-label', tr(vivo ? 'Pausar' : 'Continuar')); anda.style.transform = `scaleX(${q})`;
       bs.forEach((k, i) => k.setAttribute('aria-pressed', String(+com === i)));
-      leg.textContent = com ? c.com : c.sem;
+      leg.textContent = tr(com ? c.com : c.sem);
     } });
     b.onclick = svg.onclick = () => X.alterna(); bs.forEach((k, i) => { k.onclick = () => X.lado(!!i); });
     // Clicar na timeline tira o foco daqui, e a cena espera: enquanto se edita, ela não gasta nada.

@@ -20,6 +20,8 @@
     let pronto = false, tentou = -1e9, falta = '', problema = '', erros = new Map(), linhas = [], seq = '';
     // O número do histórico pode travar: visto é o último estado.
     let visto = null, mudo = false, ronda = 0, custo = 0;
+    let ritmo = () => 150; // de quanto em quanto tempo olhar, com vínculos na sequência
+    let falhas = 0, descansa = 0; // erros seguidos do relógio, e até quando ele espera
     // filho: o clipe selecionado. Com vários é um nome inventado ("+1", "+2"...) que o gráfico
     // só devolve, e os de verdade ficam em grupo.
     let filho = '', grupo = [], voltas = 0, copia = false, qual = '', nota = null, laco = null, fechou = false;
@@ -76,7 +78,7 @@
     async function selecao() {
       if (laco) return;
       let k = [];
-      try { k = (await host('parSelecao')).clipes; } catch (e) { /* sem sequência aberta */ }
+      try { k = (await host('parSelecao', { max: MUITOS + 1 })).clipes; } catch (e) { /* sem sequência aberta */ }
       if (!laco) escolhidos(k);
     }
     const varios = () => grupo.length > 1;
@@ -84,7 +86,7 @@
     // Um clipe vinculado saiu da timeline (apagado, recortado, aninhado). O Premiere não avisa antes: conto logo depois.
     const nomes = (l) => { const n = [...new Set(l)].map((x) => '"' + x + '"'); return n.length < 3 ? n.join(' e ') : n[0] + ', ' + n[1] + ' e mais ' + (n.length - 2); };
     // botao: 0 nenhum, 1 Desfazer, 2 Religar.
-    const recado = (botao, titulo, detalhe) => { perda = null; return ['X', ++avisos, botao, titulo, detalhe].map((t) => String(t).replace(/[\t\r\n]/g, ' ')).join('\t'); };
+    const recado = (botao, titulo, detalhe, tipo) => { perda = null; return ['X', ++avisos, botao, titulo, detalhe].concat(tipo || []).map((t) => String(t).replace(/[\t\r\n]/g, ' ')).join('\t'); };
     function alertar(volta, titulo, detalhe) {
       const l = recado(volta ? 1 : 0, titulo, detalhe);
       if (alerta) alerta(l);
@@ -121,13 +123,13 @@
     });
 
     async function passo() {
-      if (laco || !pronto) return;
+      if (laco || !pronto || agora() < descansa) return;
       try {
         // folga: de quanto em quanto tempo contar os clipes sem o histórico ter andado (host.jsx).
         const e = await host('parEstado', { folga: linhas.length ? 3000 : 15000 });
         if (e.seq !== seq) { calar(); seq = e.seq; linhas = []; erros = new Map(); }
         else if (perda && e.hist < perda.hist) calar(); // a pessoa mesma desfez
-        if (!e.seq) { rel.outraVez(); avisa(); return; }
+        if (!e.seq) { rel.outraVez(); X.fechou(); avisa(); return; }
         const r = rel.ve(e), mesma = visto && visto.seq === e.seq, parado = mesma && visto.hist === e.hist;
         if (!parado) mudo = false;
         else if (visto.clipes !== e.clipes) mudo = true;
@@ -144,12 +146,14 @@
           if (f.n) { rel.gravou(f.ate); visto = Object.assign({}, e, { hist: f.ate }); }
           if (!r.mudou && !f.n && !mudo && !problema) return;
         } else { X.esquecer(); await X.recarregar(e.seq); erros = new Map(); }
-        problema = '';
+        problema = ''; falhas = 0;
         await listar();
         if (antes && era.length) await perdas(era, antes, visto.hist, mudo || e.hist === antes.hist);
       } catch (e) {
+        // Cada tentativa que falha pode gravar e desfazer, e isso apaga o que a pessoa podia refazer: a pausa cresce até 1 minuto. Fora
+        // da fila, para não segurar quem liga ou solta um vínculo.
         rel.outraVez(); problema = e.message; avisa();
-        await espera(2000);
+        descansa = agora() + Math.min(60000, 2000 * 2 ** falhas++);
       }
     }
     // Com vínculo na sequência o filho acompanha logo; sem nenhum, só confere de vez em quando.
@@ -157,7 +161,7 @@
       while (!fechou) {
         // O gravador pode acordar depois do agente: tenta de novo sozinho (preparar segura em 5 s).
         if (!pronto) { await preparar(); await espera(500); }
-        else { await vez(passo); await espera(linhas.length ? 150 : 1200); }
+        else { await vez(passo); await espera(linhas.length ? ritmo() : 1200); }
       }
     }
 
@@ -312,7 +316,7 @@
       else if (c[0] === 'PX') await desistir(Number(c[1]) || 0);
     }
 
-    return { recado, viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar, atualizar,
+    return { ritmo: (f) => { ritmo = f; }, recado, viver, passo: () => vez(passo), preparar, selecao, linha, estado, pedido, ligar, soltar, atualizar,
       versaoVelha() { fechou = true; falta = 'O Parenting precisa do Premiere 25.6 ou mais novo'; }, fechar() { fechou = true; } };
   }
 

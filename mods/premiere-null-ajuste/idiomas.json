@@ -1,0 +1,65 @@
+{
+  "en": {
+    "Null e camadas de ajuste": "Null and Adjustment Layers",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "Right-click a clip: create a null for the selected clips and pause adjustment layers",
+    "Criar null de controle": "Create Control Null",
+    "Pausar camadas de ajuste": "Pause Adjustment Layers",
+    "Religar camadas de ajuste": "Resume Adjustment Layers"
+  },
+  "es": {
+    "Null e camadas de ajuste": "Null y capas de ajuste",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "Con clic derecho en el clip: crear un null para los seleccionados y pausar las capas de ajuste",
+    "Criar null de controle": "Crear nulo de control",
+    "Pausar camadas de ajuste": "Pausar capas de ajuste",
+    "Religar camadas de ajuste": "Reactivar capas de ajuste"
+  },
+  "fr": {
+    "Null e camadas de ajuste": "Null et calques d'effets",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "Clic droit sur un clip : créer un Null pour la sélection et mettre en pause les calques d'effets",
+    "Criar null de controle": "Créer un Null de contrôle",
+    "Pausar camadas de ajuste": "Mettre en pause les calques d'effets",
+    "Religar camadas de ajuste": "Réactiver les calques d'effets"
+  },
+  "de": {
+    "Null e camadas de ajuste": "Null und Einstellungsebenen",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "Clip rechtsklicken: ein Null für die ausgewählten Clips erstellen und Einstellungsebenen pausieren",
+    "Criar null de controle": "Steuer-Null erstellen",
+    "Pausar camadas de ajuste": "Einstellungsebenen pausieren",
+    "Religar camadas de ajuste": "Einstellungsebenen fortsetzen"
+  },
+  "it": {
+    "Null e camadas de ajuste": "Null e livelli di regolazione",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "Clic destro su una clip: crea un Null per le clip selezionate e metti in pausa i livelli di regolazione",
+    "Criar null de controle": "Crea Null di controllo",
+    "Pausar camadas de ajuste": "Pausa livelli di regolazione",
+    "Religar camadas de ajuste": "Riattiva livelli di regolazione"
+  },
+  "ja": {
+    "Null e camadas de ajuste": "Nullと調整レイヤー",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "クリップを右クリック: 選択クリップのNull作成と調整レイヤーの一時停止",
+    "Criar null de controle": "コントロールNullを作成",
+    "Pausar camadas de ajuste": "調整レイヤーを一時停止",
+    "Religar camadas de ajuste": "調整レイヤーを再開"
+  },
+  "ko": {
+    "Null e camadas de ajuste": "Null 및 조정 레이어",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "클립 오른쪽 클릭: 선택한 클립용 Null 만들기와 조정 레이어 일시 정지",
+    "Criar null de controle": "컨트롤 Null 만들기",
+    "Pausar camadas de ajuste": "조정 레이어 일시 정지",
+    "Religar camadas de ajuste": "조정 레이어 다시 켜기"
+  },
+  "ru": {
+    "Null e camadas de ajuste": "Null и корректирующие слои",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "Правый клик по клипу: создать Null для выделенных и приостановить корректирующие слои",
+    "Criar null de controle": "Создать управляющий Null",
+    "Pausar camadas de ajuste": "Приостановить корректирующие слои",
+    "Religar camadas de ajuste": "Включить корректирующие слои"
+  },
+  "zh": {
+    "Null e camadas de ajuste": "Null 和调整图层",
+    "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste": "右键单击剪辑：为所选剪辑创建 null，并暂停调整图层",
+    "Criar null de controle": "创建控制 Null",
+    "Pausar camadas de ajuste": "暂停调整图层",
+    "Religar camadas de ajuste": "恢复调整图层"
+  }
+}

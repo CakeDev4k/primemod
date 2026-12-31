@@ -49,6 +49,25 @@ fn liga_e_desliga_com_threads_chamando() {
     }
 }
 
+// Página de código que fica gravável é um buraco, e o Windows pode recusar o programa por isso.
+#[test]
+fn a_pagina_volta_a_ser_so_leitura() {
+    use windows_sys::Win32::System::Memory::*;
+    unsafe {
+        let prot = |p: usize| { let mut m: MEMORY_BASIC_INFORMATION = std::mem::zeroed(); VirtualQuery(p as _, &mut m, std::mem::size_of_val(&m)); (m.BaseAddress as usize & !0xfff, m.Protect) };
+        let nomes = ["CreateSolidBrush", "CreatePen", "SetBkColor", "SetTextColor", "GetStockObject", "SelectObject", "DeleteObject", "SetBkMode"];
+        let l: Vec<usize> = nomes.iter().map(|n| proc("gdi32.dll", n)).filter(|p| *p != 0).collect();
+        let antes: Vec<u32> = l.iter().map(|p| prot(*p).1).collect();
+        let mut m = Motor::default();
+        let certos = l.iter().filter(|p| m.preparar(7, **p, meu as *const () as usize).is_ok()).count();
+        assert!(certos >= 2, "{certos}");
+        // Nenhuma é chamada com o gancho posto.
+        assert!(m.aplicar());
+        m.soltar(7);
+        for (i, p) in l.iter().enumerate() { assert_eq!(prot(*p).1, antes[i], "{}", nomes[i]); }
+    }
+}
+
 #[test]
 fn todas_as_que_os_mods_usam() {
     unsafe {

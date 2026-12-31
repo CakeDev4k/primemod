@@ -1,0 +1,56 @@
+{
+  "en": {
+    "Minimapa": "Minimap",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "A thin strip above the ruler shows the whole sequence: click to go anywhere, drag the light area to scroll",
+    "Mostrar o trecho que está na tela": "Show the part on screen",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "A light area on the minimap shows the part you see in the timeline. Drag it to scroll"
+  },
+  "es": {
+    "Minimapa": "Minimapa",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "Una franja fina sobre la regla muestra toda la secuencia: haz clic para ir a cualquier punto, arrastra el área clara para desplazarte",
+    "Mostrar o trecho que está na tela": "Mostrar el tramo que está en pantalla",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "Un área clara en el minimapa muestra el tramo que ves en la línea de tiempo. Arrástrala para desplazarte"
+  },
+  "fr": {
+    "Minimapa": "Mini-carte",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "Une fine bande au-dessus de la règle montre toute la séquence : cliquez pour aller partout, glissez la zone claire pour défiler",
+    "Mostrar o trecho que está na tela": "Montrer la partie à l'écran",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "Une zone claire sur la mini-carte montre la partie visible du montage. Glissez-la pour défiler"
+  },
+  "de": {
+    "Minimapa": "Minimap",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "Ein schmaler Streifen über dem Lineal zeigt die ganze Sequenz: Klick springt überall hin, den hellen Bereich zum Scrollen ziehen",
+    "Mostrar o trecho que está na tela": "Sichtbaren Ausschnitt zeigen",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "Ein heller Bereich auf der Minimap zeigt den in der Timeline sichtbaren Teil. Zum Scrollen ziehen"
+  },
+  "it": {
+    "Minimapa": "Minimappa",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "Una striscia sottile sopra il righello mostra tutta la sequenza: clicca per andare ovunque, trascina l'area chiara per scorrere",
+    "Mostrar o trecho que está na tela": "Mostra la parte sullo schermo",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "Un'area chiara sulla minimappa mostra la parte che vedi nella timeline. Trascinala per scorrere"
+  },
+  "ja": {
+    "Minimapa": "ミニマップ",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "ルーラー上の細い帯に全体を表示: クリックで移動、明るい部分をドラッグでスクロール",
+    "Mostrar o trecho que está na tela": "画面内の範囲を表示",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "ミニマップの明るい部分がタイムラインで見ている範囲。ドラッグで移動"
+  },
+  "ko": {
+    "Minimapa": "미니맵",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "눈금자 위의 얇은 띠에 전체 시퀀스를 표시합니다. 클릭하면 어디로든 이동하고, 밝은 영역을 드래그하면 스크롤합니다",
+    "Mostrar o trecho que está na tela": "화면에 보이는 구간 표시",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "미니맵의 밝은 영역이 타임라인에 보이는 부분을 나타냅니다. 드래그해 스크롤하세요"
+  },
+  "ru": {
+    "Minimapa": "Миникарта",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "Узкая полоса над линейкой показывает всю последовательность: клик — переход, протяжка светлой области — прокрутка",
+    "Mostrar o trecho que está na tela": "Показывать видимый участок",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "Светлая область на миникарте показывает видимую часть шкалы. Тяните её для прокрутки"
+  },
+  "zh": {
+    "Minimapa": "缩略导航条",
+    "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar": "标尺上方的细长条显示整个序列：点击可跳到任意位置，拖动亮色区域滚动",
+    "Mostrar o trecho que está na tela": "显示屏幕上的范围",
+    "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar": "导航条上的亮色区域表示时间轴中可见的部分。拖动它即可滚动"
+  }
+}

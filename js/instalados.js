@@ -44,7 +44,7 @@
         mods.push(m);
       } catch (e) { mods.push({ id, nome: id, resumo: 'Arquivos incompletos ou trocados', versao: '', premiere: {}, opcoes: [] }); }
     }
-    mods.sort((a, b) => (a.ordem ?? 1000) - (b.ordem ?? 1000) || a.nome.localeCompare(b.nome, 'pt-BR'));
+    mods.sort((a, b) => (a.ordem == null ? 1000 : a.ordem) - (b.ordem == null ? 1000 : b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR'));
     return { mods, paletas };
   }
 

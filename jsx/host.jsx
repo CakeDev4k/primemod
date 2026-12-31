@@ -35,7 +35,9 @@ $.thresholdMods = (function () {
   }
   function tempo(t) { var x = new Time(); x.ticks = String(Math.round(Number(t))); return x; }
   function num(v) { return Number(v); }
-  function animado(p) { try { return !!p.isTimeVarying(); } catch (e) { return false; } }
+  // Ate o 2023 o volume de um clipe se diz animado mesmo sem keyframe nenhum, e a lista deles vem undefined.
+  var ANTIGO = parseInt(app.version, 10) < 24;
+  function animado(p) { var k; try { return !!p.isTimeVarying() && (!ANTIGO || (!!(k = p.getKeys()) && k.length > 0)); } catch (e) { return false; } }
 
   function selecionados(s, max) {
     var sel = s.getSelection(), r = [], i;
@@ -55,6 +57,8 @@ $.thresholdMods = (function () {
   // Cada painel que abre roda este arquivo de novo: o caminho fica em $ para nao se perder.
   var motorDll = $.thresholdMotor || "";
   function motor(q) { motorDll = $.thresholdMotor = String(q.dll || ""); }
+  // Poe o motor dos mods para dentro, sem o gancho do Windows (nativo/src/bin/carregar.rs diz por que).
+  function motorEntra(q) { motor(q); if (ligarAlcas(motorDll).thAlcas("entrar") !== "1") throw new Error("motor"); }
   var curvas = {
     versao: 1,
     ler: function (pr, t) { return lerChave(pr, t); },
@@ -64,9 +68,10 @@ $.thresholdMods = (function () {
     // tipo: 0 reta, 4 parada, 5 bezier (o 6 fecha o Premiere). a: [vel e influencia de entrada, as de saida].
     gravar: function (pr, t, tipo, a, ui) {
       if (tipo !== 0 && tipo !== 4 && tipo !== 5) throw new Error("Tipo de keyframe invalido.");
+      if (semTipo(pr, t)) { porTipo(pr, t, tipo, ui); return; }
       pedeAlcas("gravar " + a.join(" "));
       var r;
-      try { pr.setInterpolationTypeAtKey(t, tipo, !!ui); } finally { r = alcas.thAlcas("fim"); }
+      try { soTipo(pr, t, tipo, ui); } finally { r = alcas.thAlcas("fim"); }
       if (r === "null") throw new Error("O Premiere recusou este keyframe.");
     }
   };
@@ -74,6 +79,27 @@ $.thresholdMods = (function () {
     var r = alcas.thAlcas(t);
     if (r.indexOf("\"erro\"") > 0) throw new Error(/"erro":"([^"]*)"/.exec(r)[1]);
     return r;
+  }
+  // O tipo de um keyframe que ja existe (0 reta, 4 parada, 5 bezier), em qualquer versao: use sempre este, e nao o metodo direto.
+  // O Premiere 2020 guarda os mesmos numeros, mas confere o tipo como se fosse sim ou nao: do 2 em diante da "Invalid parameter.".
+  // La o pedido vai com 0 ou 1 (que ele le tambem como "redesenhe") e o nosso motor poe o tipo certo na copia que ele grava.
+  // Sem o motor, da erro: calado, o keyframe ficaria com outra curva.
+  // Um liga/desliga no 2020 nao tem tipo nem alcas, e o Premiere recusa os dois: o valor ja pula de um keyframe ao outro.
+  function semTipo(pr, t) { try { return parseInt(app.version, 10) < 15 && typeof pr.getValueAtKey(t) === "boolean"; } catch (e) { return false; } }
+  function porTipo(pr, t, tipo, ui) {
+    if (semTipo(pr, t)) { if (ui) pr.setValueAtKey(t, pr.getValueAtKey(t), true); return; }
+    soTipo(pr, t, tipo, ui);
+  }
+  // Com alcas pedidas ao motor, nada pode ler um keyframe daqui ate a gravacao: a leitura gastaria o pedido, e elas nao entrariam.
+  function soTipo(pr, t, tipo, ui) {
+    var v = parseInt(app.version, 10), tem = !!(alcas || motorDll), certo;
+    tipo = Number(tipo);
+    // Do 2021 ao 2023 nao se sabe: o caminho de sempre primeiro, e o do motor so se ele recusar.
+    if (!(v < 15 && tem)) try { pr.setInterpolationTypeAtKey(t, tipo, !!ui); return; } catch (e) { if (tipo < 2 || v > 23 || !tem) throw e; }
+    ligarAlcas(motorDll);
+    pedeAlcas("tipo " + tipo);
+    try { pr.setInterpolationTypeAtKey(t, ui ? 1 : 0, !!ui); } finally { certo = alcas.thAlcas("tipou"); }
+    if (certo !== "1") throw new Error("O Premiere recusou este keyframe.");
   }
   function lerChave(pr, k) {
     pedeAlcas("ler");
@@ -140,6 +166,16 @@ $.thresholdMods = (function () {
     for (i = 0; i < 4; i++) r.push(Math.round(Number(a[i]) * 1e9) / 1e9);
     return r.join(":") + ":" + txt;
   }
+  // A propriedade ainda tem os mesmos keyframes de quando foi lida ou gravada aqui? A lista que chega diz como ela inteira deve
+  // ficar: um keyframe criado no meio tempo nao esta nela, e gravar o apagaria.
+  function comoVisto(pr, id) {
+    var ks = pr.getKeys() || [], sei = visto[id], i, n = 0;
+    if (!sei) return false;
+    for (i in sei) if (sei.hasOwnProperty(i)) n++;
+    if (n !== ks.length) return false;
+    for (i = 0; i < ks.length; i++) if (!sei.hasOwnProperty(ks[i].ticks)) return false;
+    return true;
+  }
   function valorDe(pr, txt, t) {
     var v = txt === "?" ? pr.getValueAtTime(t) : txt;
     if (txt === "?") return v;
@@ -172,16 +208,19 @@ $.thresholdMods = (function () {
       ref = agora[m[6]] || agora[m[0]] || ks[0];
       if (agora[m[0]] && sei[m[0]] && sei[m[0]].split(":")[5] === m[7]) {
         // Mesmo lugar e mesmo valor: so o tipo e as alcas. Reta, parada ou bezier: o 6 fecha o Premiere.
+        // Ver se e um liga/desliga le o keyframe: tem de ser antes do pedido, e o texto do valor ja diz quando vale a pena perguntar.
+        if ((m[7] === "true" || m[7] === "false") && semTipo(pr, t)) { porTipo(pr, t, tipo, ve); continue; }
         pedeAlcas("gravar " + al);
-        pr.setInterpolationTypeAtKey(t, Number(tipo), ve);
+        try { soTipo(pr, t, tipo, ve); } finally { x = alcas.thAlcas("fim"); }
       } else {
         var cor = !!lerChave(pr, ref).cru, v = cor ? 0 : valorDe(pr, m[7], t);
         if (guardando && agora[m[0]]) pr.removeKey(t, false);
         pedeAlcas("mudar " + m[0] + " " + tipo + " " + al + (cor ? " " + m[7] : ""));
-        pr.setValueAtKey(ref, v, ve);
+        // Se der errado, o pedido sai: armado, ele cairia na proxima gravacao de outra pessoa.
+        try { pr.setValueAtKey(ref, v, ve); } finally { x = alcas.thAlcas("fim"); }
       }
       // O pedido precisa ter passado por um keyframe de verdade.
-      if (alcas.thAlcas("fim") === "null") throw new Error("O Premiere recusou este keyframe.");
+      if (x === "null") throw new Error("O Premiere recusou este keyframe.");
     }
     // Sem nenhum keyframe a propriedade continuaria "animada" e voltaria ao valor de antes
     // da animacao. Desliga o relogio e guarda o que se ve na agulha: a imagem nao pula.
@@ -231,6 +270,8 @@ $.thresholdMods = (function () {
       clipe = clipe || k;
     }
     if (!itens.length) return {};
+    // V e a gravacao que ninguem pediu, ou o meio de um arrasto: fica sem fazer, e a leitura seguinte acerta. G diz o que houve.
+    for (i = 0; i < itens.length; i++) if (!comoVisto(itens[i].pr, itens[i].id)) { if (c[0] === "V") return {}; throw new Error("Os keyframes mudaram. Selecione o clipe de novo."); }
     if (c[0] === "V") { for (i = 0; i < itens.length; i++) deixar(itens[i].pr, itens[i].id, itens[i].novo, i < itens.length - 1); return {}; }
     for (i = 0; i < itens.length; i++) deixar(itens[i].pr, itens[i].id, itens[i].velho, itens[i].novo.join("|") !== itens[i].velho.join("|"));
     // Mudanca de propriedade por script nao entra no Ctrl+Z do Premiere. Trocar o
@@ -346,11 +387,11 @@ $.thresholdMods = (function () {
   // As alcas que a proxima gravacao do UXP leva, na mesma acao (nativo/src/alcas.rs).
   function parArma(q) { ligarAlcas(motorDll); pedeAlcas("arma " + q.t); }
   function parDesarma() { var r = alcas.thAlcas("desarma"), m = /"n":(\d+),"viu":"([^"]*)"/.exec(r); return { n: m ? Number(m[1]) : 0, viu: m ? m[2] : r }; }
-  // l: [{ id, prop, t, v, tol }]. Devolve os que o Premiere calcula diferente do pedido.
+  // l: [{ id, prop, t, v, tol }]. Devolve os que o Premiere calcula diferente do pedido. c: qual efeito, quando ele nao tem a nossa marca.
   function parConfere(q) {
     var s = parSeq(q.seq), r = [], i, j, k, x, g, p, v, d, pior;
     for (i = 0; i < q.l.length; i++) {
-      x = q.l[i]; g = parAchar(s, x.id); p = g && parEfeito(g.c); pior = p ? 0 : 1e9;
+      x = q.l[i]; g = parAchar(s, x.id); p = g && (x.c === undefined ? parEfeito(g.c) : { p: g.c.components[x.c].properties }); pior = p ? 0 : 1e9;
       for (j = 0; p && j < x.t.length; j++) {
         v = [].concat(par2(p.p[x.prop].getValueAtTime(tempo(x.t[j]))));
         for (k = 0; k < v.length; k++) { d = Math.abs(v[k] - [].concat(x.v[j])[k]) / x.tol[k]; if (!(d <= pior)) pior = d; }
@@ -399,11 +440,21 @@ $.thresholdMods = (function () {
     id = String(s.sequenceID); h = num(qe.project.undoStackIndex());
     return { seq: id, hist: h, clipes: parClipes(s, id, h, q && q.folga || 0) };
   }
+  // A pergunta unica do relogio dos mods (js/pulso.js), feita varias vezes por segundo: so o que e barato. agulha: em ticks. fora:
+  // minimizado, e quem sabe e o motor.
+  var semJanela = false;
+  function pulso() {
+    if (!comQe) { app.enableQE(); comQe = true; }
+    var p = app.project, s = p && p.activeSequence, f = 0;
+    if (motorDll && !semJanela) try { f = ligarAlcas(motorDll).thAlcas("janela") === "1" ? 1 : 0; } catch (e) { semJanela = true; }
+    return { doc: p ? String(p.documentID) : "", seq: s ? String(s.sequenceID) : "", hist: p ? num(qe.project.undoStackIndex()) : 0, agulha: s ? String(s.getPlayerPosition().ticks) : "", hora: new Date().getTime(), fora: f };
+  }
   // Um passo. O desfazer do QE so acontece depois que o script termina: quem chama confere e repete.
   function parDesfazer() { qe.project.undo(); }
 
-  function parSelecao() {
-    var s = sequencia(), ks = selecionados(s, 2000), r = [], i;
+  // max: de quantos basta saber. Olhar os efeitos de cada um custa, e isto e perguntado a cada clique.
+  function parSelecao(q) {
+    var s = sequencia(), ks = selecionados(s, q && q.max || 2000), r = [], i;
     for (i = 0; i < ks.length; i++) if (parComp(ks[i], P_MOV)) r.push({ id: String(ks[i].nodeId), nome: String(ks[i].name) });
     // Com o nosso efeito mas fora da lista de vinculos, e copia de um filho.
     if (r.length === 1) for (i = 0; i < ks.length; i++) if (String(ks[i].nodeId) === r[0].id) { r[0].qual = parQual(ks[i]); r[0].copia = !!r[0].qual; }
@@ -484,7 +535,8 @@ $.thresholdMods = (function () {
     // Grafico e texto nao tem arquivo: o quadro deles e o da sequencia.
     if (c.projectItem && !c.isMGT()) { r.tam = parTamanho(c.projectItem); r.ajuste = parAjustado(g.v, r.ini); }
     else { r.tam = "seq"; r.ajuste = false; }
-    r.pixel = String(s.getSettings().videoPixelAspectRatio);
+    // "1:1" nas versoes novas, "1000000:1000000" no 2020: vale a divisao.
+    r.pixel = String(s.getSettings().videoPixelAspectRatio).replace(/^\s*([\d.]+)\s*:\s*([\d.]+)\s*$/, function (t, x, y) { return String(Number(x) / Number(y)); });
     e = parEfeito(c);
     if (e) r.efeito = { c: e.i, m: e.m, s: [parPontas(e.p[1]), parPontas(e.p[3]), parPontas(e.p[7])], q: [parMeios(e.p[1]), parMeios(e.p[3]), parMeios(e.p[7])] };
     return { clipe: r };
@@ -518,5 +570,32 @@ $.thresholdMods = (function () {
     return { filhos: r, pais: pais };
   }
 
-  return { curvas: curvas, motor: publica(motor), grafico: publica(grafico), parEstado: publica(parEstado), parDesfazer: publica(parDesfazer), parSelecao: publica(parSelecao), parLista: publica(parLista), parGuarda: publica(parGuarda), parVolta: publica(parVolta), parClipe: publica(parClipe), parValores: publica(parValores), parMarcados: publica(parMarcados), parAlcas: publica(parAlcas), parArma: publica(parArma), parDesarma: publica(parDesarma), parConfere: publica(parConfere), parOnde: publica(parOnde) };
+  // O Premiere 2020 so deixa ler o comeco e o fim de um clipe. Nele quem estica e o "roll" da outra API, que conta em relogio e pede a
+  // sequencia aberta. Cada chamada e um Ctrl+Z, como mudar o fim nas versoes novas.
+  function relogio(n, passo) {
+    var b = Math.round(254016000000 / passo), q = Math.abs(n);
+    function dois(x) { return (x < 10 ? "0" : "") + x; }
+    return (n < 0 ? "-" : "") + dois(Math.floor(q / b / 3600)) + ":" + dois(Math.floor(q / b / 60) % 60) + ":" + dois(Math.floor(q / b) % 60) + ":" + dois(q % b);
+  }
+  function porFim(s, c, fim) {
+    var passo = num(s.timebase), era = app.project.activeSequence, id = String(c.nodeId), t, i, k, x, v = -1, n, volta;
+    try { c.end = tempo(fim); return; } catch (e) { if (parseInt(app.version, 10) > 14) throw e; }
+    for (t = 0; t < s.videoTracks.numTracks && v < 0; t++) for (i = 0; i < s.videoTracks[t].clips.numItems; i++) if (String(s.videoTracks[t].clips[i].nodeId) === id) { v = t; break; }
+    if (v < 0) throw new Error("O Premiere n\u00e3o achou o clipe");
+    if (String(era.sequenceID) !== String(s.sequenceID)) app.project.openSequence(s.sequenceID); else era = null;
+    app.enableQE();
+    try {
+      // De novo so quando o relogio da sequencia pula numeros (29,97) e a primeira conta ficou uns quadros longe.
+      for (volta = 0; volta < 3 && (n = Math.round((fim - num(c.end.ticks)) / passo)); volta++) {
+        for (x = qe.project.getActiveSequence().getVideoTrackAt(v), k = null, i = 0; i < x.numItems && !k; i++) if (String(x.getItemAt(i).type) === "Clip" && Math.abs(num(x.getItemAt(i).start.ticks) - num(c.start.ticks)) < passo / 2) k = x.getItemAt(i);
+        if (!k || !k.roll(relogio(n, passo), false, false)) throw new Error("O Premiere n\u00e3o mudou o tamanho do clipe");
+      }
+    } finally { if (era) app.project.openSequence(era.sequenceID); }
+  }
+  // A saida do clipe. No 2020 ela ja anda junto com o fim, e nao se pode mexer nela.
+  function porSaida(c, saida) { try { c.outPoint = tempo(saida); return true; } catch (e) { if (parseInt(app.version, 10) > 14) throw e; return false; } }
+  // Do 2021 em diante o clipe diz se esta desligado. Antes, escrever em "disabled" nao faz nada e ainda parece que deu certo.
+  function sabeDesligar(c) { return typeof c.disabled === "boolean" || typeof c.disabled === "number"; }
+
+  return { porTipo: porTipo, porFim: porFim, porSaida: porSaida, sabeDesligar: sabeDesligar, curvas: curvas, motor: publica(motor), motorEntra: publica(motorEntra), grafico: publica(grafico), parEstado: publica(parEstado), pulso: publica(pulso), parDesfazer: publica(parDesfazer), parSelecao: publica(parSelecao), parLista: publica(parLista), parGuarda: publica(parGuarda), parVolta: publica(parVolta), parClipe: publica(parClipe), parValores: publica(parValores), parMarcados: publica(parMarcados), parAlcas: publica(parAlcas), parArma: publica(parArma), parDesarma: publica(parDesarma), parConfere: publica(parConfere), parOnde: publica(parOnde) };
 })();

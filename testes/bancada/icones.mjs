@@ -61,15 +61,19 @@ s.audioTracks[0].overwriteClip(item(${esc(SONS[0])}),tk(0));s.audioTracks[1].ove
   const aut = clipe('ver'), quem = aut.icones.findIndex(([, y, , a]) => aut.faixas.length > 1 && Math.abs(y + a / 2 - aut.faixas[aut.faixas.length - 3]) <= 3);
   if (quem >= 0) { const n = ['Automatic', 'Automático'].find((k) => itens.itens.includes(k)); await escolher(quem, n); await espera('Automático devolve o tipo de antes', /^V[.i]+n/, 4000); }
   // Texto: um modelo que vem com o Premiere. Legenda: um .srt; a faixa dela só aparece se couber no painel.
-  const modelo = ['2026', '2025', '2024'].map((a) => `C:/Program Files/Adobe/Adobe Premiere Pro ${a}/Essential Graphics/Basic Title.mogrt`).find((m) => fs.existsSync(m));
+  // Primeiro o do próprio Premiere aberto: um modelo mais novo que ele não entra.
+  const ano = 2000 + (parseInt(await js('return app.version;'), 10) === 14 ? 20 : parseInt(await js('return app.version;'), 10));
+  const modelo = [ano, 2026, 2025, 2024].filter((a) => a <= ano).map((a) => `C:/Program Files/Adobe/Adobe Premiere Pro ${a}/Essential Graphics/Basic Title.mogrt`).find((m) => fs.existsSync(m));
   if (modelo) {
     await js(`acha(${esc(M)}).importMGT(${esc(modelo)},tk(3),3,0);return 1;`);
     await espera('texto e gráfico', /^V...t/, 10000);
   } else console.log('--     texto: nenhum modelo do Premiere neste PC, não provado');
+  if (!await js(`return typeof app.project.activeSequence.createCaptionTrack==="function";`)) console.log('--     legenda: este Premiere ainda não tem faixa de legenda'); else {
   fs.writeFileSync(`${sai}/${SONS[3]}`, '1\n00:00:00,000 --> 00:00:01,000\nLegenda\n\n2\n00:00:01,000 --> 00:00:02,000\nOutra\n');
   await js(`app.project.importFiles([${esc(sai + '/' + SONS[3])}],true,app.project.rootItem,false);return acha(${esc(M)}).createCaptionTrack(item(${esc(SONS[3])}),0);`);
   await dormir(2500);
-  { const l = await ate(() => { const k = clipe('ver', '-foto', `${sai}/legenda.png`); return k.icones.some(([, y]) => y + 10 < 90 && y > 55) && k; }, 6000); confere('a faixa de legenda tem ícone', !!l, l ? JSON.stringify(l.icones[0]) : 'veja legenda.png'); }
+  { const l = await ate(() => { const k = clipe('ver', '-foto', `${sai}/legenda.png`); return k.icones.some(([, y]) => y + 10 < (ano < 2025 ? 43 : 58) + 32 && y > (ano < 2025 ? 43 : 58) - 6) && k; }, 6000); confere('a faixa de legenda tem ícone', !!l, l ? JSON.stringify(l.icones[0]) : 'veja legenda.png'); }
+  }
   await js(`app.project.openSequence(${esc(antes)});return 1;`); confere('outra aba: os tipos são os dela', !!(await ate(() => !/^V\.in/.test(ler()), 4000)), ler());
 } catch (e) { confere('parou', false, e.message); }
 try {

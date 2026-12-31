@@ -1,0 +1,21 @@
+{
+  "nome": "Menus",
+  "resumo": "O menu do botão direito com ícones e visual limpo, resumido, em grupos ou em colunas, do seu jeito",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "menu",
+  "grupo": "aparencia",
+  "ordem": 16,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "msimg32", "gdiplus", "user32", "dwmapi", "shell32"],
+  "opcoes": [
+    { "tipo": "escolha", "chave": "organizar", "nome": "Menu do clipe", "padrao": "resumo", "valores": [["normal", "Como no Premiere"], ["resumo", "Resumido"], ["grupos", "Em grupos"], ["colunas", "Em colunas"]], "dica": "Resumido deixa só o mais usado e guarda o resto em Mais. Nenhuma opção se perde" },
+    { "tipo": "liga", "chave": "esconder", "nome": "Esconder o que não dá para usar", "padrao": "true", "dica": "Nos menus grandes, tira os itens apagados. Eles voltam sozinhos quando servirem" },
+    { "tipo": "titulo", "nome": "Visual" },
+    { "tipo": "escolha", "chave": "tamanho", "nome": "Espaço entre os itens", "padrao": "medio", "valores": [["compacto", "Compacto"], ["medio", "Médio"], ["folgado", "Folgado"]] },
+    { "tipo": "escolha", "chave": "borda", "nome": "Borda", "padrao": "redonda", "valores": [["reta", "Reta"], ["pouco", "Pouco arredondada"], ["redonda", "Arredondada"]], "dica": "Os cantos da janela do menu e dos submenus" },
+    { "tipo": "escolha", "chave": "icones", "nome": "Ícones", "padrao": "cor", "valores": [["cor", "Coloridos"], ["cinza", "Discretos"], ["nao", "Sem ícones"]], "dica": "Coloridos, cada assunto tem a sua cor: editar, tempo, imagem, áudio, mídia" },
+    { "tipo": "cor", "chave": "fundo", "nome": "Fundo", "padrao": "", "opcional": true },
+    { "tipo": "cor", "chave": "destaque", "nome": "Item sob o mouse", "padrao": "", "opcional": true }
+  ]
+}

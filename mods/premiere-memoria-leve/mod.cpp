@@ -50,26 +50,53 @@ struct Freio {
     }
 };
 
+// O mapa percorre a memória inteira do Premiere, e a cada 8 s isso levava 2,7% de um núcleo o tempo todo. Só vale refazer quando
+// ela mudou de tamanho; de resto, uma vez por minuto, porque páginas também trocam sem o total mudar.
+bool horaDoMapa(Bytes noMapa, Bytes ram, ULONGLONG passou) {
+    if (!noMapa || passou >= 60000) return true;
+    return passou >= 8000 && (ram > noMapa ? ram - noMapa : noMapa - ram) > noMapa / 10;
+}
+
+// Quanto de um núcleo foi usado desde a última leitura.
+struct Uso {
+    Bytes cpu = 0;           // em 100 ns
+    ULONGLONG visto = 0;
+    double desde(Bytes agoraCpu, ULONGLONG agora) {
+        const double r = visto && agora > visto && agoraCpu > cpu ? (double)(agoraCpu - cpu) / 1e4 / (double)(agora - visto) : 0;
+        cpu = agoraCpu;
+        visto = agora;
+        return r;
+    }
+};
+
 struct Ajudante {
     Bytes cpu = 0;           // última leitura, em 100 ns
     ULONGLONG visto = 0, quietoDesde = 0, dormiu = 0;
     bool dormindo = false;
+    Bytes tinha = 0;         // a RAM dele ao dormir
+    bool voltou = false;     // e ela já voltou, em menos de um minuto
+    int voltas = 0;          // quantas vezes seguidas isso aconteceu
 };
 enum class Acao { nada, dormir, acordar };
-// Parado: menos de 3% de um núcleo durante 30 s.
-Acao decidir(Ajudante& a, Bytes cpu, Bytes ram, ULONGLONG agora, int cargaDaRam) {
+// Parado: menos de 3% de um núcleo durante 30 s. emUso: o Premiere está trabalhando, e pode pedir algo a ele a qualquer instante.
+Acao decidir(Ajudante& a, Bytes cpu, Bytes ram, ULONGLONG agora, int cargaDaRam, bool emUso = false) {
     if (!a.visto) { a.cpu = cpu; a.visto = a.quietoDesde = agora; return Acao::nada; }
     const double uso = agora > a.visto ? (double)(cpu - a.cpu) / 1e4 / (double)(agora - a.visto) : 0;
     a.cpu = cpu;
     a.visto = agora;
-    if (uso > .03) {
+    if (a.dormiu && !a.voltou && agora - a.dormiu < 60000 && ram > a.tinha / 2) { a.voltou = true; a.voltas = std::min(a.voltas + 1, 6); }
+    if (uso > .03 || emUso) {
         a.quietoDesde = agora;
         if (!a.dormindo) return Acao::nada;
         a.dormindo = false;
         return Acao::acordar;
     }
     if (agora - a.quietoDesde < 30000 || cargaDaRam < 60 || ram < 60 * MB) return Acao::nada;
-    if (a.dormiu && agora - a.dormiu < 120000) return Acao::nada;  // sem ficar pondo e tirando
+    // Sem ficar pondo e tirando: se a memória volta logo, esvaziar só faz o ajudante buscá-la de novo. A espera dobra, de 2 min até 1 h.
+    if (a.dormiu && agora - a.dormiu < 120000ull << std::max(0, a.voltas - 1)) return Acao::nada;
+    if (!a.voltou) a.voltas = 0;
+    a.voltou = false;
+    a.tinha = ram;
     a.dormiu = agora;
     a.dormindo = true;
     return Acao::dormir;
@@ -171,7 +198,8 @@ DWORD WINAPI vigiar(void*) {
     unsigned long vezes = 0;
     Leitura antes = ler();
     Freio freio;
-    ULONGLONG proximo = 0;
+    ULONGLONG proximo = 0, feito = 0;
+    Bytes noMapa = 0;
     bool repetiu = false;
     anotar(L"Desfeitas", 0);
     while (!parando(400)) {
@@ -183,12 +211,13 @@ DWORD WINAPI vigiar(void*) {
             Wh_Log(L"limpeza desfeita: %llu -> %llu -> %llu MB, %llu MB lidos em %llu ms", antes.ram / MB, agora.ram / MB, depois / MB, v / MB, GetTickCount64() - t);
             anotar(L"Desfeitas", ++vezes);
             proximo = GetTickCount64() + 5000;
-        } else if (g_religar && GetTickCount64() >= proximo) {
+        } else if (g_religar && GetTickCount64() >= proximo && horaDoMapa(noMapa, agora.ram, GetTickCount64() - feito)) {
             // Um mapa feito durante a limpeza sairia vazio: só vale se a RAM não caiu no meio.
             const Bytes a = naRam();
-            if (mapear(novo) && naRam() > a / 2 && a > antes.ram / 2) mapa.swap(novo);
+            if (mapear(novo) && naRam() > a / 2 && a > antes.ram / 2) { mapa.swap(novo); noMapa = a; }
             else if (!repetiu) { repetiu = true; continue; }  // compara de novo com o "antes" de verdade
             proximo = GetTickCount64() + 8000;
+            feito = GetTickCount64();
         }
         repetiu = false;
         antes = ler();
@@ -247,9 +276,16 @@ void procurar(std::map<DWORD, Vivo>& v) {
     }
 }
 
+Bytes cpuDe(HANDLE h) {
+    FILETIME c, f, k, u;
+    if (!GetProcessTimes(h, &c, &f, &k, &u)) return 0;
+    return ((Bytes)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((Bytes)u.dwHighDateTime << 32 | u.dwLowDateTime);
+}
+
 DWORD WINAPI rondar(void*) {
     std::map<DWORD, Vivo> v;
     ULONGLONG listar = 0;
+    Uso premiere;
     while (!parando(3000)) {
         if (!g_dormir) {
             for (auto& x : v) if (x.second.a.dormindo) { prioridade(x.second.h, MEMORY_PRIORITY_NORMAL); x.second.a = {}; }
@@ -257,14 +293,15 @@ DWORD WINAPI rondar(void*) {
         }
         if (GetTickCount64() >= listar) { procurar(v); listar = GetTickCount64() + 9000; }
         const int carga = (int)sistema().dwMemoryLoad;
+        // Tocando ou exportando, o After escondido pode estar entre um pedido e outro do Dynamic Link: esvaziado, ele seguraria o render.
+        const bool trabalhando = premiere.desde(cpuDe(GetCurrentProcess()), GetTickCount64()) > .5;
         for (auto& [pid, x] : v) {
-            FILETIME c, f, k, u;
             PROCESS_MEMORY_COUNTERS m{sizeof m};
-            if (!GetProcessTimes(x.h, &c, &f, &k, &u) || !GetProcessMemoryInfo(x.h, &m, sizeof m)) continue;
-            const Bytes cpu = ((Bytes)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((Bytes)u.dwHighDateTime << 32 | u.dwLowDateTime);
+            const Bytes cpu = cpuDe(x.h);
+            if (!cpu || !GetProcessMemoryInfo(x.h, &m, sizeof m)) continue;
             // Um After com janela é de quem está editando nele.
             if (x.after && temJanela(pid)) { if (x.a.dormindo) prioridade(x.h, MEMORY_PRIORITY_NORMAL); x.a = {}; continue; }
-            switch (decidir(x.a, cpu, m.WorkingSetSize, GetTickCount64(), carga)) {
+            switch (decidir(x.a, cpu, m.WorkingSetSize, GetTickCount64(), carga, x.after && trabalhando)) {
                 case Acao::dormir:
                     prioridade(x.h, MEMORY_PRIORITY_LOW);
                     EmptyWorkingSet(x.h);

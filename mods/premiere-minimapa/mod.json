@@ -1,0 +1,15 @@
+{
+  "nome": "Minimapa",
+  "resumo": "Uma faixa fina acima da régua mostra a sequência inteira: clique para ir a qualquer ponto, arraste a área clara para rolar",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "mapa",
+  "grupo": "edicao",
+  "ordem": 52,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "user32"],
+  "agente": ["agente.js"],
+  "opcoes": [
+    { "tipo": "liga", "chave": "vista", "nome": "Mostrar o trecho que está na tela", "padrao": "true", "dica": "Uma área clara no minimapa mostra o pedaço que você vê na timeline. Arraste-a para rolar" }
+  ]
+}

@@ -39,4 +39,4 @@ if (Get-Instalada) { Invoke-Adobe '/remove' $m.name; if (-not (Wait-Versao '')) 
 if ($Remover) { Write-Host 'Gravador removido. Os clipes ja vinculados continuam com o movimento.'; exit 0 }
 Invoke-Adobe '/install' (New-Pacote)
 if (-not (Wait-Versao $m.version)) { Stop-Aqui 'O instalador da Adobe nao pos o gravador. Confira se ha um Premiere Pro 25.6 ou mais novo instalado.' }
-Write-Host "Gravador $($m.version) instalado. Abra o Premiere e va em Window > Extensions > PrimeMod: Parenting." -ForegroundColor Green
+Write-Host "Gravador $($m.version) instalado. Abra o Premiere: a lista Parent fica no alto do Effect Controls, com o mod Curvas ligado." -ForegroundColor Green

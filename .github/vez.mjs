@@ -108,7 +108,7 @@ export async function atualizar(n, api, ler = lerMods) {
   return vez;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const api = cliente(process.env.GITHUB_REPOSITORY, process.env.GITHUB_TOKEN), n = await numeroDe(JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')), api);
   console.log(n ? `Pedido ${n}: ${(await atualizar(n, api)) || 'nada a fazer'}` : 'Nenhum pedido aberto com este commit');
 }

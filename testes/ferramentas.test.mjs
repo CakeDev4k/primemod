@@ -35,9 +35,9 @@ function cena() {
   for (const f of ['../jsx/host.jsx', '../jsx/ferramentas.jsx']) new Function('$', 'app', 'qe', 'Time', 'File', 'ExternalObject', texto(f))($, P.app, P.qe, F.Time, class { constructor() { this.exists = false; } }, Motor);
   const chama = (o) => async (n, d) => { const r = JSON.parse($[o][n](JSON.parse(JSON.stringify(d || {})))); if (!r.ok) throw new Error(r.erro); return r; };
   let guardado = {}; const estado = { pronto: true, seq: 'seq-1', linhas: [] }, pedidos = [];
-  const o = { host: chama('thresholdMods'), jsx: chama('thresholdFerramentas'), estado: () => estado, elo: async (c, d) => { pedidos.push([c, d]); if (S.recusa) throw new Error(S.recusa); return {}; },
+  const nativo = {}, o = { nativo, espera: async () => {}, host: chama('thresholdMods'), jsx: chama('thresholdFerramentas'), estado: () => estado, elo: async (c, d) => { pedidos.push([c, d]); if (S.recusa) throw new Error(S.recusa); return {}; },
     disco: { ler: () => JSON.parse(JSON.stringify(guardado)), gravar: (t) => { guardado = JSON.parse(JSON.stringify(t)); }, imagem: () => 'C:\\p\\PrimeMod\\null.png' } };
-  return { S, faixas, novo, estado, pedidos, itens, app: P.app, X: Fer.criar(o), jsx: o.jsx, guardado: () => guardado };
+  return { nativo, anda: () => { Prop.pilha.i++; }, S, faixas, novo, estado, pedidos, itens, app: P.app, X: Fer.criar(o), jsx: o.jsx, guardado: () => guardado };
 }
 // Onde um ponto da imagem (0 a 1) aparece na tela, no quadro q do clipe.
 const mov = (c) => c.components.find((x) => x.matchName === 'AE.ADBE Motion').properties;
@@ -97,6 +97,23 @@ test('null: acima de todos, do tamanho deles, no meio, sem cobrir nada, e a imag
   x.S.sel = [a]; x.S.trava.add(1); await x.X.criarNull(); assert.equal(x.S.importou, 1);
 });
 
+test('null: esticado, a saída acompanha; e a imagem é achada sem percorrer o projeto', async () => {
+  const x = cena(), a = x.novo('a', 0, 10, 50), raiz = x.app.project.rootItem; x.S.sel = [a];
+  raiz.findItemsMatchingMediaPath = (f) => x.itens.filter((i) => i.getMediaPath().endsWith(f));
+  await x.X.criarNull(); const n = x.faixas[1].clips[0];
+  assert.equal(Number(n.outPoint.ticks) - Number(n.inPoint.ticks), 50 * Q); assert.equal(n.end.ticks / Q, 60);
+  Object.defineProperty(raiz, 'children', { get() { throw new Error('percorreu o projeto'); } });
+  await x.X.criarNull(); assert.equal(x.S.importou, 1);
+});
+test('camadas: "Salvar como" não esquece as pausadas, e a que não religou continua anotada', async () => {
+  const x = cena(), a = x.novo('Ajuste', 1, 0, 50, {}, { ajuste: 1, efeitos: 1 }), b = x.novo('Ajuste', 1, 60, 50, {}, { ajuste: 1, efeitos: 1 });
+  await x.X.pausar(); x.app.project.path = '\\\\?\\C:\\outro\\copia.prproj';
+  assert.equal((await x.X.verCamadas()).pausadas, 2);
+  let presa = true; Object.defineProperty(b, 'disabled', { get: () => presa, set() {} });
+  await assert.rejects(x.X.religar(), /Nem todas/); assert.equal(a.disabled, false); assert.equal((await x.X.verCamadas()).pausadas, 1);
+  presa = false; assert.equal((await x.X.verCamadas()).pausadas, 0);
+});
+
 test('null: se o Parenting recusar, não sobra nada; e avisa antes quando não dá', async () => {
   const x = cena(), a = x.novo('a', 0, 0, 50);
   x.S.sel = [a]; x.S.recusa = 'escala separada';
@@ -126,6 +143,41 @@ test('camadas: com uma escolhida, só ela; pausar de novo soma; reabrir com outr
   assert.match(await x.X.religar(), /2 camadas de ajuste religadas/); assert.deepEqual([a.disabled, b.disabled], [false, false]);
 });
 
+test('2020: o script não liga nem desliga clipe; quem faz é o menu do Premiere, e a escolha da pessoa volta', async () => {
+  const monta = () => {
+    const x = cena(), N = { ligado: new Map(), trocas: 0, recusa: false, presa: null }, nova = (nome, v, ini, efeitos) => { const c = x.novo(nome, v, ini, 50, {}, { ajuste: 1, efeitos }); delete c.disabled; N.ligado.set(c, true); return c; };
+    // O "Ativar" do menu vale para o que está escolhido. O clipe do 2020 não tem "disabled".
+    x.nativo.ligado = async () => { assert.equal(x.S.sel.length, 1); return x.S.sel[0] === N.presa ? null : N.ligado.get(x.S.sel[0]); };
+    x.nativo.trocar = async () => { N.trocas++; if (!N.recusa) { for (const c of x.S.sel) N.ligado.set(c, !N.ligado.get(c)); x.anda(); } };
+    return { x, N, nova };
+  };
+  const { x, N, nova } = monta(), a = nova('A', 1, 0, 1), b = nova('B', 1, 60, 2), ja = nova('C', 2, 0, 1), nua = nova('D', 2, 60, 0), comum = x.novo('v', 0, 0, 90); N.ligado.set(ja, false);
+  const como = () => [a, b, ja, nua].map((c) => N.ligado.get(c));
+  x.S.sel = [comum];
+  assert.match(await x.X.pausar(), /^2 camadas de ajuste pausadas$/); assert.deepEqual(como(), [false, false, false, true]);
+  assert.equal(N.trocas, 1, 'todas juntas, num Ctrl+Z só'); assert.deepEqual(x.S.sel, [comum]);
+  assert.ok([a, b].every((c) => !('disabled' in c)), 'escrever em disabled não faz nada lá');
+  assert.deepEqual(await x.X.verCamadas(), { pausadas: 2 });
+  N.ligado.set(b, true);  // a pessoa religou uma na mão
+  assert.match(await x.X.religar(), /^1 camada de ajuste religada$/); assert.deepEqual(como(), [true, true, false, true]); assert.deepEqual(x.guardado(), {}); assert.deepEqual(x.S.sel, [comum]);
+  // o Premiere não obedeceu: diz, e a anotação não fica mentindo
+  N.recusa = true; await assert.rejects(x.X.pausar(), /recusou/); assert.deepEqual(x.guardado(), {}); assert.equal((await x.X.verCamadas()).pausadas, 0); N.recusa = false;
+  // faixa travada na hora de religar: continua anotada
+  x.S.sel = [a]; await x.X.pausar(); assert.deepEqual(como(), [false, true, false, true]); N.presa = a; await assert.rejects(x.X.religar(), /Nem todas/); assert.equal((await x.X.verCamadas()).pausadas, 1);
+  N.presa = null; await x.X.religar(); assert.deepEqual(como(), [true, true, false, true]);
+});
+test('24.0: a mudança do script não entra no histórico, então quem troca é o menu; e no 27, que registra, o menu não é usado', async () => {
+  const x = cena(), a = x.novo('A', 1, 0, 50, {}, { ajuste: 1, efeitos: 1 }), b = x.novo('B', 2, 0, 50, {}, { ajuste: 1, efeitos: 1 }), comum = x.novo('v', 0, 0, 90); let trocas = 0, manda = true;
+  x.nativo.trocar = async () => { trocas++; if (manda) { for (const c of x.S.sel) c.disabled = !c.disabled; x.anda(); } };
+  x.S.sel = [comum]; const como = () => [a.disabled, b.disabled, comum.disabled];
+  assert.match(await x.X.pausar(), /^2 camadas/); assert.deepEqual([como(), trocas, x.S.sel], [[true, true, false], 1, [comum]]);
+  assert.match(await x.X.religar(), /^2 camadas/); assert.deepEqual([como(), trocas, x.S.sel], [[false, false, false], 2, [comum]]);
+  manda = false; assert.match(await x.X.pausar(), /^2 camadas/); assert.deepEqual([como(), trocas, x.S.sel], [[true, true, false], 3, [comum]], 'sem o menu, o script resolve');
+  // Um Ctrl+Z trouxe as duas de volta: Religar diz que não há nada, e esquece a anotação.
+  a.disabled = b.disabled = false; await assert.rejects(x.X.religar(), /Nenhuma/); assert.deepEqual(x.guardado(), {});
+  trocas = 0; let v = false; Object.defineProperty(a, 'disabled', { get: () => v, set(n) { v = n; x.anda(); } });
+  await x.X.pausar(); assert.deepEqual([como(), trocas], [[true, true, false], 0]);
+});
 test('camada apagada é avisada, e na dúvida não religa outra', () => {
   const g = [{ id: '1', nome: 'A', v: 1, ini: '0', inp: '0' }], l = [{ id: '8', nome: 'A', v: 2, ini: '5', inp: '0', fora: true }, { id: '9', nome: 'A', v: 2, ini: '9', inp: '0', fora: true }];
   assert.deepEqual([C.minhas(g, l).achadas.length, C.minhas(g, l).sumidas.length], [0, 1]);

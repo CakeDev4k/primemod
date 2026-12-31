@@ -45,6 +45,25 @@ int main(int c, char** v) {
     confere(!dormiu, "com RAM sobrando ninguem dorme");
     a = {}; for (int i = 0; i < 40; i++) dormiu += passo(.1) == Acao::dormir;
     confere(!dormiu, "trabalhando ninguem dorme");
+    // O Premiere tocando ou exportando: o After escondido espera a vez dele, e so dorme 30 s depois de tudo sossegar.
+    a = {}; dormiu = 0; auto rodada = [&](double uso, Bytes ram, bool emUso) { t += 3000; cpu += (Bytes)(uso * 3000 * 1e4); const Acao o = decidir(a, cpu, ram, t, 80, emUso); dormiu += o == Acao::dormir; return o; };
+    for (int i = 0; i < 40; i++) rodada(0, 300 * MB, true);
+    confere(!dormiu, "com o Premiere trabalhando, o After nao dorme");
+    for (int i = 0; i < 9; i++) rodada(0, 300 * MB, false);
+    confere(!dormiu, "nem logo que ele para"); for (int i = 0; i < 2; i++) rodada(0, 300 * MB, false); confere(dormiu == 1, "dorme 30 s depois");
+    confere(rodada(0, 20 * MB, true) == Acao::acordar, "o Premiere voltou a trabalhar: o After volta a prioridade normal");
+    // Uma hora com a memoria voltando sozinha logo depois de cada limpeza: esvaziar de novo so a faz ir e vir.
+    a = {}; dormiu = 0; for (int i = 0; i < 1200; i++) rodada(0, 100 * MB, false);
+    if (dormiu > 6) printf("      esvaziado %d vezes em uma hora\n", dormiu);
+    confere(dormiu >= 2 && dormiu <= 6, "memoria que volta logo: a espera dobra");
+    // Se da vez seguinte ela fica longe, a espera volta a ser a de sempre.
+    { const ULONGLONG fim = a.dormiu + (120000ull << 5); while (t < fim) rodada(0, 20 * MB, false);
+      auto ateDormir = [&] { const ULONGLONG ini = t; while (rodada(0, 100 * MB, false) != Acao::dormir && t - ini < 7200000) {} return t - ini; };  // a memoria encheu de novo por uso, e ele parou
+      confere(ateDormir() < 40000, "passada a espera, tenta de novo"); for (int i = 0; i < 40; i++) rodada(0, 20 * MB, false);  // desta vez ela fica longe
+      ateDormir(); rodada(0, 20 * MB, false); confere(ateDormir() <= 120000, "e, tendo ficado longe, volta aos 2 min"); }
+
+    confere(horaDoMapa(0, 4 * G, 0) && !horaDoMapa(4 * G, 4 * G + 300 * MB, 30000) && horaDoMapa(4 * G, 4 * G + 300 * MB, 60000), "mapa: na hora, e depois uma vez por minuto");
+    confere(horaDoMapa(4 * G, 5 * G, 8000) && horaDoMapa(4 * G, 3 * G, 8000) && !horaDoMapa(4 * G, 8 * G, 7000), "a memoria mudou de tamanho: refaz, sem passar de um a cada 8 s");
 
     const size_t n = 1200 * MB; char* p = (char*)VirtualAlloc(nullptr, n, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     unsigned x = 1; for (size_t i = 0; i < n; i += 8) { x = x * 1664525 + 1013904223; *(unsigned*)(p + i) = x; }
@@ -53,6 +72,8 @@ int main(int c, char** v) {
     char* guarda = (char*)VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE | PAGE_GUARD);
     Wh_ModInit();
     Sleep(3000);
+    { std::vector<Trecho> m; FILETIME c, f, k[2], u[2]; GetThreadTimes(GetCurrentThread(), &c, &f, &k[0], &u[0]); for (int i = 0; i < 8; i++) mapear(m); GetThreadTimes(GetCurrentThread(), &c, &f, &k[1], &u[1]);
+      const double ms = (k[1].dwLowDateTime - k[0].dwLowDateTime + u[1].dwLowDateTime - u[0].dwLowDateTime) / 1e4 / 8, gb = (double)naRam() / G; printf("      um mapa: %.0f ms de processador por GB\n", ms / gb); }
     const Bytes antes = naRam();
     VirtualFree(livre, 0, MEM_RELEASE);  // sumiu depois do mapa
     char eu[300], cmd[400]; GetModuleFileNameA(nullptr, eu, 300); sprintf(cmd, "\"%s\" %lu", eu, GetCurrentProcessId());

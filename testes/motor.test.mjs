@@ -58,18 +58,30 @@ for (const id of [TEMA, LEVE]) {
   const m = path.join(tmp, 'mods', NOVO);
   fs.mkdirSync(m, { recursive: true });
   for (const f of ['mod.json', 'mod.cpp']) fs.copyFileSync(path.join(pasta, 'mods', '_modelo', f), path.join(m, f));
+  // TH_DEMORA segura a entrada dele, como um mod que ainda procura as funções do Premiere.
+  const cpp = path.join(m, 'mod.cpp'), fonte = fs.readFileSync(cpp, 'utf8'), lento = fonte.replace(/BOOL Wh_ModInit\(\)\s*\{/, (x) => x + ' { wchar_t d[16]; if (GetEnvironmentVariableW(L"TH_DEMORA", d, 16)) Sleep(_wtoi(d)); }');
+  assert.notEqual(lento, fonte); fs.writeFileSync(cpp, lento);
   const s = spawnSync('pwsh', ['-NoProfile', '-File', path.join(pasta, 'build.ps1'), '-PastaMods', path.dirname(m), '-Saida', bin, '-So', NOVO], { encoding: 'utf8' });
   assert.equal(s.status, 0, s.stdout + s.stderr);
 }
 const env = { ...process.env, LOCALAPPDATA: tmp };
 let h, saida = '';
+// Como no Premiere: o carregador confere e deixa a cópia pronta, e quem a põe para dentro é o script (js/sistema.js).
+async function entrar(pasta, quem = h) {
+  const chama = (...a) => spawnSync(path.join(pasta, 'carregar.exe'), [String(quem.pid), ...a], { env }).status;
+  assert.equal(chama('--copia'), 7, 'a cópia ficou pronta');
+  const ouviu = new Promise((ok) => { let s = ''; const f = (d) => { s += d; const m = /^entrou .*$/m.exec(s); if (m) { quem.stdout.off('data', f); ok(m[0]); } }; quem.stdout.on('data', f); });
+  quem.stdin.write('94 0\n'); assert.equal(await ouviu, 'entrou 0 1');
+  assert.equal(chama(), 0, 'já está dentro: o gancho não é usado'); assert.equal(chama('--copia'), 0);
+}
 async function abrir() {
+  // O "ligado" da vez anterior continua no registro: sem isto, o teste seguiria antes de os mods entrarem nesta.
+  for (const id of [TEMA, LEVE, DUP, NOVO]) grava(id, 'Motor', '');
   h = spawn(exe, [], { env, stdio: ['pipe', 'pipe', 'inherit'] });
   saida = '';
   h.stdout.on('data', (d) => { saida += d; });
   await new Promise((f) => h.stdout.once('data', f));
-  const r = spawnSync(path.join(bin, 'carregar.exe'), [String(h.pid)], { env });
-  assert.equal(r.status, 0, 'carregar saiu com ' + r.status);
+  await entrar(bin);
 }
 const vivo = () => assert.equal(h.exitCode, null, 'o hospedeiro caiu');
 const log = () => fs.readFileSync(path.join(tmp, 'ThresholdMods', 'log.txt'), 'utf8');
@@ -168,6 +180,36 @@ test('queda na carga: modo seguro na próxima, e religar funciona', async () => 
   vivo();
 });
 
+test('fechado normalmente logo depois de abrir não é queda: os mods entram na próxima', async () => {
+  grava(LEVE, 'Estado', 'desligado'); grava('Config', 'Pulso', String(Date.now())); await ate(LEVE, 'Motor', 'ligado');
+  const sai = async () => { const f = new Promise((ok) => h.once('exit', ok)); h.stdin.write('98 0\n'); assert.equal(await f, 0); };
+  await sai(); await abrir(); await ate(TEMA, 'Motor', 'ligado'); await ate(LEVE, 'Motor', 'ligado');
+  assert.equal(le(TEMA, 'Estado'), 'carregando'); await sai(); assert.equal(le(TEMA, 'Estado'), 'ligado');
+  await abrir(); await ate(TEMA, 'Motor', 'ligado'); await ate(LEVE, 'Motor', 'ligado'); vivo();
+  // O Premiere de verdade se encerra na marra, sem o aviso do Windows. De dentro de um erro, é queda.
+  const mata = async (n) => { assert.equal(le(TEMA, 'Estado'), 'carregando'); const f = new Promise((ok) => h.once('exit', ok)); h.stdin.write(`${n} 0\n`); await f; };
+  await mata(97); assert.equal(le(TEMA, 'Estado'), 'ligado');
+  // Duas partes dele pedem para encerrar quase juntas: a segunda não pode matar o programa com a lista pela metade.
+  grava(NOVO, 'Estado', 'desligado'); // ficou no modo seguro no teste de cima
+  for (const us of [0, 15, 40, 80, 150, 300]) {
+    await abrir(); for (const id of [TEMA, LEVE, NOVO]) await ate(id, 'Motor', 'ligado');
+    assert.equal(le(NOVO, 'Estado'), 'carregando'); const f = new Promise((ok) => h.once('exit', ok)); h.stdin.write(`93 ${us}\n`); await f;
+    assert.deepEqual([TEMA, LEVE, NOVO].map((id) => le(id, 'Estado')), ['ligado', 'ligado', 'ligado'], `${us} microssegundos depois`);
+  }
+  // Fechado com um mod ainda entrando: ele também não caiu.
+  env.TH_DEMORA = '2500'; await abrir(); delete env.TH_DEMORA; await ate(NOVO, 'Estado', 'carregando'); assert.notEqual(le(NOVO, 'Motor'), 'ligado');
+  { const f = new Promise((ok) => h.once('exit', ok)); h.stdin.write('97 0\n'); await f; } assert.equal(le(NOVO, 'Estado'), 'ligado', 'fechado no meio da entrada');
+  // Dois Premieres abertos quase juntos: o "carregando" do primeiro não é queda para o segundo.
+  await abrir(); for (const id of [TEMA, LEVE, NOVO]) await ate(id, 'Motor', 'ligado'); assert.equal(le(TEMA, 'Estado'), 'carregando');
+  { const primeiro = h; await abrir(); for (const id of [TEMA, LEVE, NOVO]) await ate(id, 'Motor', 'ligado'); await mata(97); h = primeiro; vivo(); await sai(); }
+  await abrir(); await ate(TEMA, 'Motor', 'ligado'); await mata(96); assert.equal(le(TEMA, 'Estado'), 'carregando');
+  // Esta foi queda, e o motor a anotou: sai daqui para não aparecer nos testes de baixo.
+  const s = path.join(tmp, 'ThresholdMods', 'sessoes'), caidas = fs.readdirSync(s).filter((f) => /^caiu\t/m.test(fs.readFileSync(path.join(s, f), 'utf8')));
+  assert.equal(caidas.length, 1); assert.ok(caidas[0].startsWith(h.pid + '-')); fs.unlinkSync(path.join(s, caidas[0]));
+  grava(TEMA, 'Estado', 'desligado'); grava(LEVE, 'Estado', 'desligado');
+  await abrir(); await ate(TEMA, 'Motor', 'ligado'); await ate(LEVE, 'Motor', 'ligado'); vivo();
+});
+
 test('arquivo trocado e versão não testada ficam de fora; insistir vale só para esta versão', async () => {
   const dll = path.join(bin, 'mods', NOVO + '.dll'), certa = fs.readFileSync(dll), liga = async (v) => { grava(`Config\\${NOVO}`, 'Ligado', v); if (v === '0') await ate(NOVO, 'Motor', 'desligado'); };
   await liga('0');
@@ -201,12 +243,34 @@ test('trocar com o programa aberto: entra o mod novo; se não montar ou for recu
   await assert.rejects(trocar({ id: 'premiere-nada', bin, reg, montar: monta }), /não está ligado/);
 });
 
+// A reserva, para quando o script demora. A tabela de ganchos do Windows é uma só para a sessão: cheia, recusa todo mundo, e não há o que provar.
+test('sem o script, o gancho do Windows põe o motor para dentro', async (t) => {
+  const h2 = spawn(exe, [], { env, stdio: ['pipe', 'pipe', 'inherit'] });
+  try {
+    await new Promise((f) => h2.stdout.once('data', f));
+    const r = spawnSync(path.join(bin, 'carregar.exe'), [String(h2.pid)], { env }).status;
+    if (r === 4) { t.skip('o Windows recusou o gancho: a tabela desta sessão está cheia'); return; }
+    assert.equal(r, 0); assert.equal(spawnSync(path.join(bin, 'carregar.exe'), [String(h2.pid), '--copia'], { env }).status, 0);
+  } finally { h2.kill(); }
+});
+
 test('motor trocado não entra', () => {
   const f = path.join(bin, 'motor.dll'), b = fs.readFileSync(f), h2 = spawn(exe, [], { env, stdio: ['pipe', 'pipe', 'inherit'] });
   try {
     fs.writeFileSync(f, b.subarray(0, b.length - 100));
     assert.equal(spawnSync(path.join(bin, 'carregar.exe'), [String(h2.pid)], { env }).status, 6);
   } finally { fs.writeFileSync(f, b); h2.kill(); }
+});
+
+// A janela de erro da Adobe (2024 em diante) fica com o erro, e o registro do Windows não vê nada.
+test('queda dentro de um mod, sem o Windows saber: o motor anota e o culpado aparece', async () => {
+  const dados = path.join(tmp, 'ThresholdMods'), f = path.join(dados, 'sessoes', fs.readdirSync(path.join(dados, 'sessoes')).find((x) => x.startsWith(h.pid + '-')));
+  const fim = new Promise((ok) => h.once('exit', ok)); h.stdin.write('95 0\n'); assert.equal(await fim >>> 0, 0xC0000005);
+  assert.match(fs.readFileSync(f, 'utf8'), /^caiu\tc0000005\t[0-9a-f]{15,16}\t\\Device\\.*\\ThresholdMods\\exec\\premiere-timeline-leve-\d+-\d+\.dll$/m);
+  const r = Q.cruzar([{ nome: path.basename(f), texto: fs.readFileSync(f, 'utf8') }], '', () => false).novas;
+  assert.deepEqual([r.length, r[0].culpado, r[0].codigo, r[0].premiere], [1, LEVE, 'c0000005', '27.0.1']); assert.ok(Math.abs(Date.parse(r[0].quando) - Date.now()) < 5000);
+  fs.unlinkSync(f); for (const id of [TEMA, LEVE, NOVO]) grava(id, 'Estado', 'desligado');
+  await abrir(); for (const id of [TEMA, LEVE, NOVO]) await ate(id, 'Motor', 'ligado'); vivo();
 });
 
 // Como o Premiere cai de verdade (abort). Uma queda comum não serve aqui: quem roda o teste pode calar o aviso dela.
@@ -226,7 +290,7 @@ test('queda de verdade: o Windows anota, e ela aparece com os mods ligados', asy
   for (const t = Date.now(); !novas.length && Date.now() - t < 8000; await espera(200)) { for (const [f, x] of copia) fs.writeFileSync(path.join(s, f), x); novas = await ver(); }
   assert.equal(novas.length, 1);
   assert.deepEqual([novas[0].premiere, novas[0].codigo, novas[0].culpado], ['27.0.1', 'c0000409', '']);
-  assert.deepEqual(novas[0].mods.map((m) => m.id).sort(), [NOVO, TEMA], 'a Timeline leve estava no modo seguro e Duplicar, desligado');
+  assert.deepEqual(novas[0].mods.map((m) => m.id).sort(), [NOVO, TEMA, LEVE].sort(), 'Duplicar estava desligado');
   assert.deepEqual(sessoes(), []);
 });
 
@@ -246,7 +310,7 @@ test('mods instalados: entram com a assinatura certa, sem nada na pasta do paine
   grava('Motor', 'Pasta', painel);
   h = spawn(exe, [], { env, stdio: ['pipe', 'pipe', 'inherit'] }); h.stdout.on('data', (d) => { saida += d; });
   await new Promise((f) => h.stdout.once('data', f));
-  assert.equal(spawnSync(path.join(painel, 'carregar.exe'), [String(h.pid)], { env }).status, 0);
+  await entrar(painel);
   await ate(DUP, 'Motor', 'desligado');
   assert.equal(le('Motor', 'Paletas'), path.join(inst, TEMA, 'paletas.js'));
   const liga = async (r) => { grava(`Config\\${DUP}`, 'Ligado', '0'); await ate(DUP, 'Motor', 'desligado'); grava(`Config\\${DUP}`, 'Ligado', '1'); await ate(DUP, 'Motor', r); };

@@ -9,16 +9,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::System::Diagnostics::Debug::*;
 use windows_sys::Win32::System::Diagnostics::ToolHelp::*;
+use windows_sys::Win32::System::LibraryLoader::*;
 use windows_sys::Win32::System::Memory::*;
 use windows_sys::Win32::System::Threading::*;
 
 const SALTO: usize = 5;
-const VAGA: usize = 192;
+// O Premiere 2020 ocupa quase todos os 4 GB de baixo, onde ficam as DLLs dele: sobram uns poucos buracos de 64 KB. Por isso o
+// bloco é bem aproveitado: 480 ganchos, com os ponteiros na última página.
+const VAGA: usize = 128;
 const BLOCO: usize = 0x10000;
-const DADOS: usize = 0x8000; // código na metade de baixo, ponteiros na de cima
+const DADOS: usize = 0xF000;
 const VAGAS: usize = DADOS / VAGA;
+const _: () = assert!(DADOS + VAGAS * 8 <= BLOCO);
 
-struct Bloco { base: usize, usadas: usize }
+// vagas: quantas cabem; os ponteiros ficam logo depois de todas elas.
+struct Bloco { base: usize, usadas: usize, vagas: usize, dados: usize }
 
 pub struct Gancho {
     dono: usize,
@@ -33,12 +38,69 @@ pub struct Gancho {
 }
 
 #[derive(Default)]
-pub struct Motor { blocos: Vec<Bloco>, ganchos: Vec<Gancho> }
+pub struct Motor {
+    blocos: Vec<Bloco>,
+    ganchos: Vec<Gancho>,
+    sem_buraco: bool, // só os testes ligam: faz de conta que a memória perto acabou
+}
 
 fn salto_para(de: usize, para: usize) -> [u8; SALTO] {
     let d = (para as i64 - (de as i64 + SALTO as i64)) as i32;
     let b = d.to_le_bytes();
     [0xE9, b[0], b[1], b[2], b[3]]
+}
+
+/// Troca para onde o salto vai. Na sobra de uma DLL a página é só de execução, e por um instante passa a aceitar escrita.
+unsafe fn apontar(ponteiro: usize, para: usize) {
+    let mut velho = 0;
+    let abriu = VirtualProtect(ponteiro as _, 8, PAGE_EXECUTE_READWRITE, &mut velho) != 0;
+    (*(ponteiro as *const AtomicU64)).store(para as u64, Ordering::SeqCst);
+    let mut lixo = 0;
+    if abriu { VirtualProtect(ponteiro as _, 8, velho, &mut lixo); }
+}
+
+/// O fim da área de código de uma DLL: o arquivo termina antes da página, e o que sobra dela é zero e ninguém usa.
+unsafe fn sobra(modulo: usize) -> Option<Bloco> {
+    let ler = |a: usize| *(a as *const u32);
+    let pe = modulo + ler(modulo + 0x3C) as usize;
+    if *(modulo as *const u16) != 0x5A4D || ler(pe) != 0x4550 { return None; }
+    let n = *((pe + 6) as *const u16) as usize;
+    let secoes = pe + 24 + *((pe + 20) as *const u16) as usize;
+    for i in 0..n {
+        let o = secoes + i * 40;
+        let (tam, rva, marcas) = (ler(o + 8) as usize, ler(o + 12) as usize, ler(o + 36));
+        // Executável, e que não se escreve: as outras o próprio programa pode estar usando até o fim.
+        if marcas & 0x2000_0000 == 0 || marcas & 0x8000_0000 != 0 { continue; }
+        let base = (modulo + rva + tam + 15) & !15;
+        let fim = (modulo + rva + tam + 0xFFF) & !0xFFF;
+        let vagas = fim.saturating_sub(base) / (VAGA + 8);
+        if vagas == 0 || legivel(base).is_none_or(|r| r < fim - base) { continue; }
+        if std::slice::from_raw_parts(base as *const u8, fim - base).iter().any(|b| *b != 0) { continue; }
+        return Some(Bloco { base, usadas: 0, vagas, dados: base + vagas * VAGA });
+    }
+    None
+}
+
+/// As DLLs carregadas: primeiro a do alvo, depois as da pasta do programa. Só essas, porque um plugin pode ser descarregado
+/// e levar o gancho de outra junto.
+unsafe fn modulos(alvo: usize) -> Vec<usize> {
+    let s = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
+    if s == INVALID_HANDLE_VALUE { return Vec::new(); }
+    let mut e: MODULEENTRY32W = std::mem::zeroed();
+    e.dwSize = std::mem::size_of::<MODULEENTRY32W>() as u32;
+    let texto = |t: &[u16]| String::from_utf16_lossy(&t[..t.iter().position(|c| *c == 0).unwrap_or(t.len())]).to_lowercase();
+    let (mut dele, mut casa, mut pasta) = (Vec::new(), Vec::new(), None);
+    let mut tem = Module32FirstW(s, &mut e);
+    while tem != 0 {
+        let (base, onde) = (e.modBaseAddr as usize, texto(&e.szExePath));
+        let dir = onde.rfind('\\').map(|i| onde[..i].to_string());
+        if pasta.is_none() { pasta = dir.clone(); } // o primeiro é o próprio programa
+        if (base..base + e.modBaseSize as usize).contains(&alvo) { dele.push(base); } else if dir == pasta { casa.push(base); }
+        tem = Module32NextW(s, &mut e);
+    }
+    CloseHandle(s);
+    dele.extend(casa);
+    dele
 }
 
 fn perto(a: usize, b: usize) -> bool { (a as i64 - b as i64).unsigned_abs() < 0x7000_0000 }
@@ -53,29 +115,46 @@ unsafe fn legivel(alvo: usize) -> Option<usize> {
 
 impl Motor {
     unsafe fn vaga(&mut self, alvo: usize) -> Option<(usize, usize)> {
-        let i = match self.blocos.iter().position(|b| b.usadas < VAGAS && perto(b.base, alvo) && perto(b.base + BLOCO, alvo)) {
+        let livre = |b: &Bloco| b.usadas < b.vagas && perto(b.base, alvo) && perto(b.dados + b.vagas * 8, alvo);
+        let i = match self.blocos.iter().position(livre) {
             Some(i) => i,
             None => {
-                let mut achado = 0usize;
-                let centro = alvo & !(BLOCO - 1);
-                'busca: for passo in 1..0x6000usize {
-                    for a in [centro.checked_sub(passo * BLOCO), centro.checked_add(passo * BLOCO)].into_iter().flatten() {
-                        if a < BLOCO { continue; }
-                        let p = VirtualAlloc(a as _, BLOCO, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) as usize;
-                        if p != 0 { achado = p; break 'busca; }
-                    }
-                }
-                if achado == 0 { return None; }
-                let mut velho = 0;
-                VirtualProtect(achado as _, DADOS, PAGE_EXECUTE_READ, &mut velho);
-                self.blocos.push(Bloco { base: achado, usadas: 0 });
+                self.blocos.push(self.bloco_novo(alvo).or_else(|| self.bloco_na_sobra(alvo))?);
                 self.blocos.len() - 1
             }
         };
         let b = &mut self.blocos[i];
         let n = b.usadas;
         b.usadas += 1;
-        Some((b.base + n * VAGA, b.base + DADOS + n * 8))
+        Some((b.base + n * VAGA, b.dados + n * 8))
+    }
+
+    unsafe fn bloco_novo(&self, alvo: usize) -> Option<Bloco> {
+        if self.sem_buraco { return None; }
+        let centro = alvo & !(BLOCO - 1);
+        for passo in 1..0x7000usize {
+            for a in [centro.checked_sub(passo * BLOCO), centro.checked_add(passo * BLOCO)].into_iter().flatten() {
+                if a < BLOCO { continue; }
+                let p = VirtualAlloc(a as _, BLOCO, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) as usize;
+                if p == 0 { continue; }
+                let mut velho = 0;
+                VirtualProtect(p as _, DADOS, PAGE_EXECUTE_READ, &mut velho);
+                return Some(Bloco { base: p, usadas: 0, vagas: VAGAS, dados: p + DADOS });
+            }
+        }
+        None
+    }
+
+    /// Na hora em que os mods entram, o Premiere 2020 às vezes não tem buraco nenhum perto das DLLs dele.
+    unsafe fn bloco_na_sobra(&self, alvo: usize) -> Option<Bloco> {
+        modulos(alvo).into_iter().filter(|m| perto(*m, alvo)).find_map(|m| {
+            let b = sobra(m)?;
+            // As que já servem de bloco estão cheias, ou teriam sido escolhidas.
+            if self.blocos.iter().any(|x| x.base == b.base) || !perto(b.dados + b.vagas * 8, alvo) { return None; }
+            // Presa até o Premiere fechar.
+            let mut fica = std::ptr::null_mut();
+            (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, m as _, &mut fica) != 0).then_some(b)
+        })
     }
 
     /// Prepara o desvio; nada muda no alvo até `aplicar`. Devolve o endereço da original.
@@ -129,7 +208,7 @@ impl Motor {
         std::ptr::copy_nonoverlapping(corpo.as_ptr(), trampolim as *mut u8, corpo.len());
         VirtualProtect(codigo as _, VAGA, PAGE_EXECUTE_READ, &mut velho);
         FlushInstructionCache(GetCurrentProcess(), codigo as _, VAGA);
-        (*(ponteiro as *const AtomicU64)).store(trampolim as u64, Ordering::SeqCst);
+        apontar(ponteiro, trampolim);
 
         self.ganchos.push(Gancho { dono, alvo, novo, ponteiro, rele, trampolim, tamanho: n, mapa, aplicado: false });
         Ok(trampolim)
@@ -201,12 +280,13 @@ impl Motor {
             let s = salto_para(g.alvo, g.rele);
             std::ptr::copy_nonoverlapping(s.as_ptr(), g.alvo as *mut u8, SALTO);
             FlushInstructionCache(GetCurrentProcess(), g.alvo as _, g.tamanho);
-            (*(g.ponteiro as *const AtomicU64)).store(g.novo as u64, Ordering::SeqCst);
+            apontar(g.ponteiro, g.novo);
             g.aplicado = true;
         }
         for (t, p) in threads.iter().zip(paradas.iter()) { if *p { ResumeThread(*t); } }
         for t in threads { CloseHandle(t); }
-        for (k, &i) in pend.iter().enumerate() {
+        // De trás para a frente: duas funções na mesma página, e a primeira guardou a proteção de verdade.
+        for (k, &i) in pend.iter().enumerate().rev() {
             let g = &self.ganchos[i];
             let mut lixo = 0;
             if velhos[k] != 0 { VirtualProtect(g.alvo as _, g.tamanho, velhos[k], &mut lixo); }
@@ -218,7 +298,7 @@ impl Motor {
     /// Desliga tudo de um mod. O salto fica, apontando para a original.
     pub unsafe fn soltar(&mut self, dono: usize) {
         for g in self.ganchos.iter().filter(|g| g.dono == dono) {
-            (*(g.ponteiro as *const AtomicU64)).store(g.trampolim as u64, Ordering::SeqCst);
+            apontar(g.ponteiro, g.trampolim);
         }
         self.ganchos.retain(|g| g.dono != dono);
     }
@@ -248,4 +328,59 @@ unsafe fn outras_threads() -> Vec<HANDLE> {
     }
     CloseHandle(s);
     v
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    // Como no Premiere 2020, onde só há uns poucos buracos perto das DLLs: centenas de ganchos têm de caber num bloco só.
+    #[test]
+    fn centenas_de_ganchos_num_bloco() {
+        unsafe extern "system" fn novo() -> u32 { 7 }
+        unsafe {
+            // 300 funções de mentira: mov eax, i ; nop×6 ; ret
+            let p = VirtualAlloc(std::ptr::null(), 0x4000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE) as usize;
+            for i in 0..300u32 { let f = (p + 32 * i as usize) as *mut u8; let mut c = [0x90u8; 32]; c[0] = 0xB8; c[1..5].copy_from_slice(&i.to_le_bytes()); c[11] = 0xC3; std::ptr::copy_nonoverlapping(c.as_ptr(), f, 32); }
+            let mut m = Motor::default();
+            for i in 0..300u32 {
+                let original = m.preparar(1, p + 32 * i as usize, novo as *const () as usize).unwrap();
+                let f: extern "system" fn() -> u32 = std::mem::transmute(original);
+                assert_eq!(f(), i);
+            }
+            assert_eq!(m.blocos.len(), 1);
+        }
+    }
+    // Sem buraco nenhum, o gancho mora no fim da área de código das DLLs, e continua ligando e desligando.
+    #[test]
+    fn sem_memoria_perto_usa_a_sobra_das_dlls() {
+        unsafe extern "system" fn nossa() -> u32 { 4242 }
+        unsafe {
+            let k = LoadLibraryA(c"version.dll".as_ptr() as _) as usize;
+            let bs = modulos(k + 0x1000);
+            assert_eq!(bs[0], k, "a DLL do alvo vem primeiro");
+            let b = sobra(k).expect("version.dll tem sobra");
+            assert_eq!((b.dados + b.vagas * 8 - 1) & !0xFFF, b.base & !0xFFF, "não passa da página");
+            let alvo = GetProcAddress(k as _, c"GetFileVersionInfoSizeW".as_ptr() as _).unwrap() as usize;
+            let f: extern "system" fn(*const u16, *mut u32) -> u32 = std::mem::transmute(alvo);
+            let nome: Vec<u16> = "kernel32.dll\0".encode_utf16().collect();
+            let antes = f(nome.as_ptr(), std::ptr::null_mut());
+            assert!(antes > 0);
+            let mut m = Motor { sem_buraco: true, ..Default::default() };
+            let original = m.preparar(1, alvo, nossa as *const () as usize).unwrap();
+            assert_eq!(m.blocos[0].base, b.base);
+            assert!(m.aplicar());
+            assert_eq!(f(nome.as_ptr(), std::ptr::null_mut()), 4242);
+            let o: extern "system" fn(*const u16, *mut u32) -> u32 = std::mem::transmute(original);
+            assert_eq!(o(nome.as_ptr(), std::ptr::null_mut()), antes);
+            m.soltar(1);
+            assert_eq!(f(nome.as_ptr(), std::ptr::null_mut()), antes);
+            // A página volta a ser só de execução.
+            let mut i: MEMORY_BASIC_INFORMATION = std::mem::zeroed();
+            VirtualQuery(b.base as _, &mut i, std::mem::size_of_val(&i));
+            assert_eq!(i.Protect, PAGE_EXECUTE_READ);
+            // Cheia, ela não é escolhida de novo.
+            m.blocos[0].usadas = m.blocos[0].vagas;
+            if let Some(o) = m.bloco_na_sobra(alvo) { assert_ne!(o.base, b.base); }
+        }
+    }
 }

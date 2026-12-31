@@ -60,8 +60,7 @@ Agente.mod('premiere-arrastar-faixas', (A) => {
     if (vivas(e.mudas) === e.mudas.length) { delete antes[e.seq]; guardar(); return dizer(0, 0, e.seq); }
     dizer(1, vivas(e.mudas), e.seq);
   }
-  const falhou = (e) => console.log('solo: ' + e.message);
-  setInterval(() => { naVez(conferir).catch(falhou); }, 1000);
+  A.relogio(1000, () => naVez(conferir));
   dizer(0, 0, '');
   return { 'solo-video': (texto) => naVez(() => pedir(texto)) };
 });

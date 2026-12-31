@@ -2,10 +2,10 @@
 'use strict';
 Agente.mod('premiere-aninhar', (A) => {
   const chama = A.script('aninhar.jsx', 'thresholdAninhar');
-  const avisa = (t) => { console.log(t); chama('avisar', { texto: t }).catch(() => {}); };
+  const avisa = (t) => { console.log(t); chama('avisar', { texto: A.t(t) }).catch(() => {}); };
   const conta = (nome) => (t) => { try { A.escrever(nome + '-' + A.pid() + '.txt', t); } catch (e) { /* a janela segue sem os nomes */ } };
   const nest = Aninhar.criar({
-    espera: A.espera, avisa, chama, conta: conta('aninhar'),
+    espera: A.espera, avisa, chama, conta: conta('aninhar'), t: A.t,
     // Um arquivo por comando: a janela nativa apaga cada um ao cumprir.
     faz: (c) => { try { A.escrever('aninhar-' + A.pid() + '-' + c + '.fazer', ''); } catch (e) { /* o passo seguinte percebe */ } },
   });

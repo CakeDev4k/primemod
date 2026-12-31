@@ -6,12 +6,13 @@
   "icone": "mouse",
   "grupo": "edicao",
   "ordem": 55,
-  "premiere": { "de": "24.0" },
+  "premiere": { "de": "14.9" },
   "bibliotecas": ["gdi32"],
   "opcoes": [
     { "tipo": "liga", "chave": "zoom", "nome": "Zoom com a roda", "padrao": "true", "dica": "A roda dá zoom onde está o mouse. Alt + roda passa a fazer o que a roda fazia sozinha: andar pela timeline" },
     { "tipo": "liga", "chave": "meio", "nome": "Arrastar com o botão do meio", "padrao": "true", "dica": "Segure o botão do meio sobre as faixas e puxe. A timeline anda em passos, como na roda" },
     { "tipo": "liga", "chave": "clique", "nome": "Clique move a agulha", "padrao": "true", "dica": "Só com a ferramenta Seleção, e sem Shift, Ctrl ou Alt. Clicar na borda de um clipe ou arrastar continua igual" },
+    { "tipo": "liga", "chave": "ima", "nome": "Grudar nos cortes", "padrao": "true", "so": ["clique", "true"], "dica": "Com o ímã da timeline ligado (tecla S), clicar perto de um corte leva a agulha exatamente até ele. Com o ímã desligado, ela vai para onde o mouse está" },
     { "tipo": "liga", "chave": "quadro", "nome": "Quadro a quadro com a roda", "padrao": "true", "dica": "Shift + roda sobre a imagem dos monitores ou sobre os keyframes dos Controles de efeito" }
   ]
 }

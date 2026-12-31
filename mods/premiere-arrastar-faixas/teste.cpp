@@ -16,6 +16,9 @@ static bool g_falsoAlt = false;
 #define GetDC(h) g_tela
 #define ReleaseDC(h, d) 1
 #define GetDpiForWindow(h) (UINT)(96 * g_esc)
+static int g_fotos = 0, g_postos = 0;  // quantas vezes o mod olhou a tela, e quantas mexeu nos botões
+#define BitBlt(...) (g_fotos++, BitBlt(__VA_ARGS__))
+#define SetWindowPos(...) (g_postos++, SetWindowPos(__VA_ARGS__))
 #define WH_MOD
 #include "../../nativo/compat/windhawk_api.h"
 #define TH_SEM_DIARIO
@@ -69,7 +72,7 @@ static bool acha(LPARAM p, int& l, int& c) {
     for (int i = 0; i < (int)g_l.size(); i++) if (std::abs(g_l[i].y - y) <= 8) l = i;
     return l >= 0;
 }
-static bool g_noAperto = false; static int g_pintou = 0;
+static bool g_noAperto = false; static int g_pintou = 0; static RECT g_area{};  // fora da tela o Windows diz que nada foi pintado: aqui se diz onde
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM p) {
     int l, c;
     if (m >= WM_MOUSEFIRST && m <= WM_MOUSELAST && w >> 16) { printf("FALHOU: a marca chegou ao Premiere\n"); g_erros++; }
@@ -87,7 +90,7 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM p) {
         }
         g_ap = -1; return 0;
     case WM_TIMER: KillTimer(h, 1); pintar(); return 0;
-    case WM_PAINT: g_pintou++; break;
+    case WM_PAINT: { g_pintou++; PAINTSTRUCT ps; BeginPaint(h, &ps); if (g_area.right) ps.rcPaint = g_area; EndPaint_Hook(h, &ps); return 0; }
     }
     return DefWindowProcW(h, m, w, p);
 }
@@ -120,7 +123,7 @@ static void nova() {
 // Sem argumento: tudo. Com uma escala (1, 1.25…): só ela. O .ps1 roda as escalas lado a lado.
 int main(int n, char** v) {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    static ThApi api{}; api.inteiro = [](size_t, const wchar_t*) { return 1; }; Th_Conectar(&api, 0);
+    static ThApi api{}; api.inteiro = [](size_t, const wchar_t*) { return 1; }; api.ganchar = [](size_t, void* alvo, void*, void** o) { *o = alvo; return 1; }; EndPaint_Original = EndPaint; Th_Conectar(&api, 0);
     wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp); std::wstring casa = std::wstring(tmp) + L"mods-solo-" + std::to_wstring(GetCurrentProcessId()); CreateDirectoryW(casa.c_str(), nullptr); SetEnvironmentVariableW(L"LOCALAPPDATA", casa.c_str()); CreateDirectoryW(dados().c_str(), nullptr);
     { WNDCLASSW s{}; s.hInstance = eu(); std::wstring k = classe(L"ThSolo"); s.lpfnWndProc = procS; s.lpszClassName = k.c_str(); RegisterClassW(&s); }
     WNDCLASSW c{}; c.lpfnWndProc = proc; c.lpszClassName = L"FaixasFalsas"; RegisterClassW(&c);
@@ -179,6 +182,16 @@ int main(int n, char** v) {
             // Espera só o que o clique pede: a tela muda e o pedido sai, sem o agente responder nada.
             auto assenta = [] { for (int i = 0; i < 100 && g_lote.h; i++) bombear(10); return pedido(); };
             RECT r; GetClientRect(g_ps[0].bs[2].h, &r); CONFERE(r.right == (int)(24 * esc + .5f)); POINT o{}; ClientToScreen(g_ps[0].bs[2].h, &o); RECT jr; GetWindowRect(g_jan, &jr); CONFERE(std::abs(o.y - jr.top + r.bottom / 2.f - Y(2) * esc) < 1.2f * esc + .5f);  // um ponto da leitura e meio do arredondamento
+            // Com o Tema, o cabeçalho ao lado do S tem outro tom, e há uma linha entre as faixas: o botão continua os dois, sem remendo.
+            { const float div = std::floor(g_ps[0].bs[2].y - g_ps[0].alto + 1); const int cx = kX[kSolo];
+              auto enche = [&](float x0, float y0, float x1, float y1, COLORREF c) { RECT q = {(LONG)(x0 * esc), (LONG)(y0 * esc), (LONG)(x1 * esc), (LONG)(y1 * esc)}; HBRUSH b = CreateSolidBrush(c); FillRect(g_tela, &q, b); DeleteObject(b); };
+              enche((float)cx - 9, 0, 210, 700, 0x191919); enche(0, div - 1, 210, div + 1, 0x404040); GdiFlush();
+              g_ps[0].cru.clear(); arrumar(g_ps[0]); CONFERE(g_ps[0].bs.size() == 8);
+              GetClientRect(g_ps[0].bs[2].h, &r); BITMAPINFO bi{}; bi.bmiHeader = {sizeof(BITMAPINFOHEADER), r.right, -r.bottom, 1, 32, BI_RGB}; DWORD* q = nullptr; HDC md = CreateCompatibleDC(nullptr); HBITMAP mb = CreateDIBSection(md, &bi, DIB_RGB_COLORS, (void**)&q, nullptr, 0); HGDIOBJ mv = SelectObject(md, mb);
+              pintarS(g_ps[0].bs[2].h, md); GdiFlush(); int meio = 0, linha = 0, outro = 0;
+              for (int y = 0; y < r.bottom; y++) { const DWORD k = q[y * r.right + 1] & 0xFFFFFF; if (dif(k, 0x191919) <= 1) meio++; else if (dif(k, 0x404040) <= 0x28 && k > 0x191919) linha++; else outro++; CONFERE(k == (q[y * r.right + r.right - 2] & 0xFFFFFF)); }
+              if (outro || !linha || meio < r.bottom * 2 / 3) printf("  S ao lado: %d fundo, %d linha, %d outro, de %ld\n", meio, linha, outro, r.bottom); CONFERE(!outro && linha && meio >= r.bottom * 2 / 3);
+              SelectObject(md, mv); DeleteObject(mb); DeleteDC(md); pintar(); g_ps[0].cru.clear(); arrumar(g_ps[0]); }
             g_falsoBotao = false; agenteDiz(0, 0); g_cliques = 0; g_l[1].on[3] = true; pintar();
             // O S acende dentro do próprio clique, e os olhos mudam sem esperar ninguém.
             aperta(2); CONFERE(acesos() == "00100000"); bombear(1); CONFERE(olhos() == "11011111" && g_cliques == 6);
@@ -206,14 +219,35 @@ int main(int n, char** v) {
             { float pior = 0; for (int k = 0; k < 20; k++) { for (auto& l : g_l) l.y += k < 10 ? 5 : -5; pintar(); PostMessageW(g_jan, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM((int)(300 * esc), 300)); MSG m; for (int n = 0; n < 6 && PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE); n++) DispatchMessageW(&m);
                 if (g_ps[0].bs.size() != 8) { pior = 999; break; } for (int i = 0; i < 8; i++) { POINT q{}; ClientToScreen(g_ps[0].bs[i].h, &q); GetClientRect(g_ps[0].bs[i].h, &r); pior = std::max(pior, std::abs(q.y - jr.top + r.bottom / 2.f - Y(i) * esc) / esc); } }
               if (pior >= 2.2f) printf("  pior distancia %.1f\n", pior); CONFERE(pior < 2.2f); }
+            // Pintou direto, sem passar pela fila, e a thread segue ocupada: os S já estão no lugar quando a pintura acaba.
+            { float pior = 0; for (int k = 0; k < 6; k++) { for (auto& l : g_l) l.y += k < 3 ? 17 : -17; pintar(); InvalidateRect(g_jan, nullptr, FALSE); UpdateWindow(g_jan);
+                if (g_ps[0].bs.size() != 8) { pior = 999; break; } for (int i = 0; i < 8; i++) { POINT q{}; ClientToScreen(g_ps[0].bs[i].h, &q); GetClientRect(g_ps[0].bs[i].h, &r); pior = std::max(pior, std::abs(q.y - jr.top + r.bottom / 2.f - Y(i) * esc) / esc); } }
+              if (pior >= 2.2f) printf("  pior distancia pintando direto %.1f\n", pior); CONFERE(pior < 2.2f); }
             // Um programa que espia o redesenho antes de atender, como o Premiere: ele tem de acontecer, e logo.
             { bombear(30); g_pintou = 0; InvalidateRect(g_jan, nullptr, FALSE); MSG m; int voltas = 0;
               for (; voltas < 200 && !g_pintou; voltas++) { PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE); if (PeekMessageW(&m, nullptr, 0, WM_PAINT - 1, PM_REMOVE) || PeekMessageW(&m, nullptr, WM_PAINT + 1, 0xFFFF, PM_REMOVE) || PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m); }
               CONFERE(g_pintou && voltas < 40); }
             // Solta e fica parado: o relógio rápido se desliga.
             bombear(500); CONFERE(!g_rapido);
+            // Tocando: o relógio da timeline muda a cada quadro, e as faixas não. Um olhar por desenho, e nada se refaz.
+            { auto tique = [](int k) { RECT q = {(LONG)(17 * g_esc), (LONG)(9 * g_esc), (LONG)(93 * g_esc), (LONG)(18 * g_esc)}; HBRUSH b = CreateSolidBrush(RGB(60 + k * 7 % 190, 90, 200)); FillRect(g_tela, &q, b); DeleteObject(b); GdiFlush(); };
+              tique(99); arrumar(g_ps[0]); arrumar(g_ps[0]); g_fotos = g_postos = g_pintou = 0; const ULONGLONG t0 = GetTickCount64();
+              for (int k = 0; k < 40; k++) { tique(k); InvalidateRect(g_jan, nullptr, FALSE); bombear(16); }
+              const int batidas = (int)((GetTickCount64() - t0) / 100) + 3; if (g_postos || g_fotos > g_pintou + batidas) printf("  tocando: %d desenhos, %d olhares, %d botoes postos\n", g_pintou, g_fotos, g_postos); CONFERE(g_pintou > 20 && !g_postos && g_fotos <= g_pintou + batidas);
+              LARGE_INTEGER a, b, q; QueryPerformanceFrequency(&q); QueryPerformanceCounter(&a); for (int k = 0; k < 100; k++) { tique(k); arrumar(g_ps[0]); } QueryPerformanceCounter(&b); if (esc == 1 && !demora) printf("tocando %.2f ms por olhar\n", (b.QuadPart - a.QuadPart) * 10. / q.QuadPart);
+              // Só a agulha, nos clipes, ou só o relógio: nem se olha.
+              auto so = [](RECT q) { g_area = {(LONG)(q.left * g_esc), (LONG)(q.top * g_esc), (LONG)(q.right * g_esc), (LONG)(q.bottom * g_esc)}; g_fotos = 0; InvalidateRect(g_jan, nullptr, FALSE); UpdateWindow(g_jan); g_area = {}; return g_fotos; };
+              CONFERE(!so({300, 0, 310, 600}) && !so({17, 9, 93, 18}) && so({17, 9, 310, 600}) == 1);
+              // Rolou logo depois: os S andam, com o relógio diferente e tudo.
+              for (auto& l : g_l) l.y += 17; pintar(); InvalidateRect(g_jan, nullptr, FALSE); bombear(30); { POINT q{}; ClientToScreen(g_ps[0].bs[3].h, &q); GetClientRect(g_ps[0].bs[3].h, &r); CONFERE(std::abs(q.y - jr.top + r.bottom / 2.f - Y(3) * esc) / esc < 2.2f); } for (auto& l : g_l) l.y -= 17; pintar(); bombear(250); }
             g_comSolo = false; g_ps[0].cru.clear(); arrumar(g_ps[0]); CONFERE(g_ps[0].bs.empty()); g_comSolo = true;
         }
+        // Sessenta sequências abertas antes: as abas escondidas não atrasam os S da que acabou de abrir.
+        { largar(); std::vector<HWND> abas; for (int i = 0; i < 60; i++) { abas.push_back(CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 9, 9, nullptr, nullptr, nullptr, nullptr)); g_ps.emplace_back(); g_ps.back().h = abas.back(); g_ps.back().linhas = i % 2; }
+          g_ps.emplace_back(); g_ps.back().h = g_jan; g_procura = 0; g_batida = 0; int n = 0;
+          auto tem = [] { auto p = std::find_if(g_ps.begin(), g_ps.end(), [](const Painel& x) { return x.h == g_jan; }); return p != g_ps.end() && p->bs.size() == 8; };
+          while (n < 50 && !tem()) { batida(); n++; }
+          if (n > 8) printf("  a aba nova esperou %d batidas\n", n); CONFERE(n <= 8); for (HWND h : abas) DestroyWindow(h); }
         largar(); g_comNome = true; g_soloAtivo = false;
         if (g_erros > antes) printf("  (escala %.2f, demora %d)\n", esc, demora);
     }
