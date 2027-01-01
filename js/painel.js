@@ -206,6 +206,12 @@
       s.append(d, interruptor('Atualizar os mods sozinho', (registro.Config || {}).Atualizar !== '0', async (v) => { if (!(await Sistema.gravar({ Config: { Atualizar: v ? '1' : '0' } }))) recado('Não consegui salvar', 'ruim'); (registro.Config = registro.Config || {}).Atualizar = v ? '1' : '0'; }));
       q.append(s);
     }
+    if (Sistema.novidades) {
+      const s = el('div', 'linha'), d = el('span', 'cresce', 'Avisar de versão nova');
+      d.append(dica('Um aviso pequeno no canto do Premiere, que some sozinho. No máximo um por dia, e uma vez só para cada versão'));
+      s.append(d, interruptor('Avisar de versão nova', (registro.Config || {}).AvisarNovas !== '0', async (v) => { if (!(await Sistema.gravar({ Config: { AvisarNovas: v ? '1' : '0' } }))) recado('Não consegui salvar', 'ruim'); (registro.Config = registro.Config || {}).AvisarNovas = v ? '1' : '0'; }));
+      q.append(s);
+    }
     ver.append(el('summary', '', 'Ver o que vai ser enviado'), el('pre', '', Relato.emTexto(p)));
     manda.disabled = t.foi; manda.onclick = () => mandarTeste(t, manda);
     c.append(capa, q, ver, manda);
@@ -213,16 +219,46 @@
   // O que a atualização sozinha fez desde a última vez, ou o que ela deixou para a pessoa. Uma linha apagada, e some com um clique.
   function contar(c) {
     const s = Sistema.atualizacao, n = s && s.nota();
-    if (!n) return false;
+    if (!n) return esperam(c);
     const feito = n.mods.length > 0 || !!n.painel, falta = Avisos.falta(n);
-    if (!feito && (!falta || falta === n.dispensado)) return false;
+    if (!feito && (!falta || falta === n.dispensado)) return esperam(c);
     const a = el('div', 'caiu'), ok = el('button', 'some'), nomes = n.mods.map((m) => tr(nome(m.id)));
     a.append(el('span', 'cresce', !feito ? 'Há uma atualização para instalar pelo app PrimeMod' : !nomes.length ? 'O painel foi atualizado' : nomes.length > 3 ? nomes.length + ' mods atualizados' : 'Atualizado: ' + nomes.join(', ')));
     if (!feito) { const b = el('button', '', 'Abrir'); b.onclick = () => { if (!s.abrir()) recado('Não achei o app PrimeMod neste computador', 'ruim'); }; a.append(b); }
+    else if (temMudanca(n.mods)) a.append(oQueMudou(n.mods, 'Já instalado', () => s.viu({ mods: [], painel: '' })));
     ok.append(Icones.icone('limpar')); ok.setAttribute('aria-label', tr('Fechar')); ok.title = tr('Fechar');
     ok.onclick = () => { s.viu(feito ? { mods: [], painel: '' } : { dispensado: falta }); desenhar(); };
     a.append(ok); c.append(a);
     return true;
+  }
+  // Versão nova que ainda não entrou: a mesma linha apagada, uma vez por versão.
+  const lidas = (l) => l.map((m) => Object.assign({ textos: Avisos.mudancas(Sistema.novidades && Sistema.novidades.lista(), m.id, m.para, Idioma.qual()) }, m));
+  const temMudanca = (l) => lidas(l).some((m) => m.textos.length > 0);
+  // Ler já vale como ter visto: ao voltar, a linha não está mais lá.
+  function oQueMudou(l, quando, viu) { const b = el('button', '', 'O que mudou'); b.onclick = () => { mudou = { mods: lidas(l), quando }; viu(); ir('#mudou'); }; return b; }
+  function esperam(c) {
+    const N = Sistema.novidades;
+    if (!N) return false;
+    const l = Avisos.novas(N.lista(), Mods.CATALOGO), chave = Avisos.chaveDas(l);
+    if (!chave || N.estado().dispensado === chave) return false;
+    const sozinho = (registro.Config || {}).Atualizar !== '0', quando = sozinho ? 'Entra quando você fechar o Premiere' : 'Abra o app PrimeMod para atualizar', viu = () => N.anotar({ dispensado: chave });
+    const a = el('div', 'caiu'), ok = el('button', 'some'), diz = el('span', 'cresce', l.length > 1 ? l.length + ' mods com versão nova' : 'Versão nova: ' + tr(nome(l[0].id)));
+    diz.title = tr(quando); a.append(diz);
+    if (temMudanca(l)) a.append(oQueMudou(l, quando, viu));
+    ok.append(Icones.icone('limpar')); ok.setAttribute('aria-label', tr('Fechar')); ok.title = tr('Fechar'); ok.onclick = () => { viu(); desenhar(); };
+    a.append(ok); c.append(a);
+    return true;
+  }
+  let mudou = { mods: [], quando: '' };
+  function mudancas() {
+    const c = $('#corpo'); c.textContent = '';
+    barra('O que mudou'); c.append(el('p', 'nota', mudou.quando));
+    for (const m of mudou.mods) {
+      const a = el('section', 'capa'), u = el('ul', 'mudou'), v = el('small'); v.textContent = m.de ? m.de + ' → ' + m.para : m.para;
+      // Já vêm no idioma da pessoa: não passam pelo tradutor.
+      for (const t of m.textos) { const i = document.createElement('li'); i.textContent = t; u.append(i); }
+      a.append(el('b', '', nome(m.id)), v); if (m.textos.length) a.append(u); c.append(a);
+    }
   }
   // Na primeira abertura de cada versão, uma linha apagada pergunta uma vez, e aceita um não.
   function convidar(c) {
@@ -511,7 +547,7 @@
   const area = (texto) => { const t = el('textarea', 'fora'); t.value = texto || ''; document.body.append(t); t.focus(); t.select(); return t; };
   const copiar = (texto) => { const t = area(texto); document.execCommand('copy'); t.remove(); };
 
-  function desenhar() { const p = parceiros.find((x) => x.id === tela); if (p) parceiro(p); else if (tela === '#quedas') quedas(); else if (tela === '#relato') relato(); else if (tela === '#teste') teste(); else if (tela === '#ideia') ideias(); else if (tela === '#creditos') creditos(); else if (tela === '#apoiar') apoiar(); else if (tela && mod(tela)) opcoes(tela); else lista(); }
+  function desenhar() { const p = parceiros.find((x) => x.id === tela); if (p) parceiro(p); else if (tela === '#quedas') quedas(); else if (tela === '#relato') relato(); else if (tela === '#teste') teste(); else if (tela === '#mudou') mudancas(); else if (tela === '#ideia') ideias(); else if (tela === '#creditos') creditos(); else if (tela === '#apoiar') apoiar(); else if (tela && mod(tela)) opcoes(tela); else lista(); }
 
   // O idioma é o escolhido no app; sem escolha, o do Premiere.
   let idioma = '';

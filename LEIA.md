@@ -242,6 +242,12 @@ e nenhum mod instalado entra. Para o Mac: `node empacotar.mjs --mac <pasta vazia
 `.plugin` dentro da pasta, e o efeito que faltar só fica de fora. Para criar a chave, num terminal: `node empacotar.mjs --nova-chave <arquivo fora do projeto>` e depois `build.ps1`.
 **Perder a chave ou a senha é não poder mais atualizar quem já instalou:** guarde uma cópia fora do PC.
 
+## Avisar de versão nova
+
+Até quatro vezes por dia o painel escondido lê a lista assinada do site. Se um mod que a pessoa tem ganhou versão nova, o Premiere mostra um aviso pequeno (`setSDKEventMessage`), que some
+sozinho: uma vez por versão e no máximo um por dia. No painel fica uma linha com "O que mudou", que sai depois de lida ou fechada. Desliga em "Avisar de versão nova", na página do teste.
+Os textos vêm de `mods/<id>/mudou.json`. Quem desenvolve, com o mod na pasta do painel, não recebe aviso.
+
 ## Desligar à distância
 
 Para quando um mod derruba o Premiere ou estraga projeto e o conserto ainda não está pronto. Um arquivo pequeno, assinado com a chave do PrimeMod, diz o mod e até que versão:

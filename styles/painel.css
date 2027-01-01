@@ -217,6 +217,10 @@ summary:hover { color: var(--text); }
 .caiu button:hover { color: var(--text); }
 .caiu .cresce { padding-left: 0; text-align: left; }
 .caiu .some { margin-right: -6px; }
+.mudou { margin: 8px 0 0 16px; color: var(--soft); }
+.mudou li { padding: 2px 0; }
+.nota + .capa { margin-top: 8px; }
+.mudou li::marker { color: var(--muted); }
 .caiu .svg { display: block; width: 12px; height: 12px; }
 .solta { margin-top: 14px; }
 .capa > .menor + .menor { margin-left: 8px; }

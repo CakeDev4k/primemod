@@ -32,7 +32,7 @@ async function agente(reg, instalado) {
   w.Base = { cep, host: async (n) => { scripts.push('host ' + n); return { seq: 's', clipes: [{ id: 'a' }], filhos: [{ id: 'a' }] }; } };
   w.Vivo = { ligados: () => [], soltar: async (s, ids) => { scripts.push('soltar ' + ids); }, grafico() {}, pedido() {}, olha() {}, ritmo(p) { this.pulso = p; } };
   w.Gravador = { dormir: espera };
-  w.Sistema = { ler: async () => reg, gravar: async (m) => { for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); return reg.quedas || []; }, quedas: () => reg.quedas || [], relatos: { vistos: () => reg.vistos || {} }, avisos: { buscar: async () => { ordem.push('avisos'); } }, atualizacao: { procurar: () => { ordem.push('procurar'); } }, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
+  w.Sistema = { ler: async () => reg, gravar: async (m) => { for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); return reg.quedas || []; }, quedas: () => reg.quedas || [], relatos: { vistos: () => reg.vistos || {} }, avisos: { buscar: async () => { ordem.push('avisos'); } }, atualizacao: { procurar: () => { ordem.push('procurar'); } }, novidades: reg.novidades, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
   for (const f of ['js/idioma.js', ...fs.readdirSync(path.join(raiz, 'js/textos')).map((f) => 'js/textos/' + f), 'js/mods.js', 'js/quedas.js', 'js/relato.js', 'js/avisos.js', 'js/pulso.js', 'js/agente-mods.js', 'js/agente.js']) roda(f);
   for (let i = 0; i < 100 && !aviso; i++) await espera(10);
   assert.ok(aviso, 'o agente não terminou de abrir: ' + ditos);
@@ -53,6 +53,15 @@ test('duplicar: o script certo, com as opções da pessoa e os padrões', async 
   assert.match(a.scripts[0], /duplicar-nest\.jsx"\); \$\.thresholdNest\.duplicar\(\{"dentro":true\}\)$/);
   assert.deepEqual([fs.readdirSync(a.pedidos), a.ditos], [[], []]);
   a.fim();
+});
+
+test('versão nova: um aviso do próprio Premiere, e nunca o mesmo de novo', async () => {
+  const estado = { anunciado: '', dispensado: '', quando: 0 }, N = { buscar: async () => ({ mods: { [DUP]: { versao: '99.0.0', textos: {} } } }), estado: () => estado, anotar: (m) => !!Object.assign(estado, m) };
+  const fala = (a) => a.scripts.filter((s) => s.startsWith('app.setSDKEventMessage')), vai = async (o) => { const a = await agente({ rapido: true, novidades: N, local: 'en_US', ...on(DUP), ...o }, DUP); await espera(200); const r = fala(a); a.fim(); return r; };
+  assert.deepEqual(await vai({ Config: { AvisarNovas: '0' } }), [], 'a pessoa não quer'); assert.equal(estado.anunciado, '');
+  const l = await vai(); assert.equal(l.length, 1); assert.match(l[0], /new version of the .+ mod\. It installs when you close Premiere", "info"\)$/); assert.equal(estado.anunciado, DUP + ' 99.0.0');
+  assert.deepEqual(await vai(), [], 'na abertura seguinte fica quieto');
+  Object.assign(estado, { anunciado: '', quando: 0 }); assert.match((await vai({ Config: { Atualizar: '0' } }))[0], /Open the PrimeMod app to update/);
 });
 
 test('aninhar e tirar só o Parent: respondem à janela nativa', async () => {

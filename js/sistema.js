@@ -160,6 +160,25 @@
     },
   };
 
+  // Versão nova dos mods e o que mudou nelas. Só com o app instalado: sem ele não há o que atualizar.
+  const arqLista = path.join(doApp, 'versoes.json'), arqAnuncio = path.join(doApp, 'anuncio.json');
+  let versoes = null, versoesDe = -1;
+  const novidades = {
+    lista: () => { let q = 0; try { q = fs.statSync(arqLista).mtimeMs; } catch (e) { return null; } if (q !== versoesDe) { versoesDe = q; versoes = A.listaGuardada(raiz.Instalados.conferir, fs, require('crypto'), arqLista, chave()); } return versoes; },
+    // Uma busca a cada seis horas, mesmo com vários Premieres abertos.
+    buscar: async () => {
+      if (!programa()) return null;
+      const f = path.join(doApp, 'versoes-procurou');
+      try { if (Date.now() - fs.statSync(f).mtimeMs < 6 * 3600000) return novidades.lista(); } catch (e) { /* a primeira vez */ }
+      try { fs.writeFileSync(f, ''); } catch (e) { return null; }
+      await A.buscarLista({ conferir: raiz.Instalados.conferir, fs, https: require('https'), crypto: require('crypto'), arquivo: arqLista, chave: chave() });
+      return novidades.lista();
+    },
+    estado: () => { try { const e = JSON.parse(fs.readFileSync(arqAnuncio, 'utf8')); return { anunciado: String(e.anunciado || ''), dispensado: String(e.dispensado || ''), quando: Number(e.quando) || 0 }; } catch (e) { return { anunciado: '', dispensado: '', quando: 0 }; } },
+    // Falso se não deu para anotar: aí não se avisa, ou o mesmo aviso voltaria sempre.
+    anotar: (muda) => { try { fs.writeFileSync(arqAnuncio + '.novo', JSON.stringify(Object.assign(novidades.estado(), muda))); fs.renameSync(arqAnuncio + '.novo', arqAnuncio); return true; } catch (e) { return false; } },
+  };
+
   async function primeiraVez(reg) {
     if (!M.CATALOGO.length || M.CATALOGO.some((c) => reg['Config\\' + c.id])) return false;
     await gravar(M.doWindhawk(await lerWindhawk()));
@@ -186,5 +205,5 @@
     gravar(t) { try { fs.mkdirSync(dados, { recursive: true }); fs.writeFileSync(arqTemas + '.novo', JSON.stringify(t)); fs.renameSync(arqTemas + '.novo', arqTemas); return true; } catch (e) { return false; } },
   };
 
-  raiz.Sistema = { temas, temExtensao, site, ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, conferir, teste, verQuedas, quedas, esquecerQuedas, relatos, avisos, atualizacao, pid: () => pid };
+  raiz.Sistema = { temas, temExtensao, site, ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, conferir, teste, verQuedas, quedas, esquecerQuedas, relatos, avisos, atualizacao, novidades, pid: () => pid };
 })(window);

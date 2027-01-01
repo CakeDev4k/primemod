@@ -1,0 +1,13 @@
+{
+  "versao": "0.1.2",
+  "pt": ["Ctrl + V funciona com qualquer painel do Premiere em foco", "Cola também quando outro programa pega a tecla antes", "Arquivo .avif, que o Premiere não abre, é avisado na hora em vez de travar"],
+  "en": ["Ctrl + V works with any Premiere panel in focus", "It also pastes when another program grabs the key first", ".avif files, which Premiere cannot open, now show a notice right away instead of freezing"],
+  "es": ["Ctrl + V funciona con cualquier panel de Premiere activo", "También pega cuando otro programa captura antes la tecla", "Los archivos .avif, que Premiere no abre, se avisan al momento en vez de bloquearlo"],
+  "fr": ["Ctrl + V fonctionne quel que soit le panneau Premiere actif", "Colle aussi quand un autre programme intercepte la touche", "Les fichiers .avif, que Premiere n'ouvre pas, sont signalés aussitôt au lieu de tout bloquer"],
+  "de": ["Strg + V funktioniert, egal welches Premiere-Bedienfeld aktiv ist", "Fügt auch ein, wenn ein anderes Programm die Taste zuerst abfängt", ".avif-Dateien, die Premiere nicht öffnet, werden sofort gemeldet, statt alles einzufrieren"],
+  "it": ["Ctrl + V funziona con qualsiasi pannello di Premiere attivo", "Incolla anche quando un altro programma intercetta prima il tasto", "I file .avif, che Premiere non apre, vengono segnalati subito invece di bloccare tutto"],
+  "ja": ["Premiere のどのパネルを選択していても Ctrl + V が使えます", "ほかのプログラムが先にキーを受け取った場合も貼り付けられます", "Premiere で開けない .avif は、固まらずにすぐ知らせます"],
+  "ko": ["Premiere의 어떤 패널이 활성화되어 있어도 Ctrl + V가 작동합니다", "다른 프로그램이 키를 먼저 가로채도 붙여넣습니다", "Premiere가 열 수 없는 .avif 파일은 멈추지 않고 바로 알려 줍니다"],
+  "ru": ["Ctrl + V работает при любой активной панели Premiere", "Вставка работает, даже если клавишу перехватила другая программа", "О файлах .avif, которые Premiere не открывает, сообщается сразу, без зависания"],
+  "zh": ["无论哪个 Premiere 面板处于焦点，Ctrl + V 都有效", "即使其他程序先截获按键，也能粘贴", "Premiere 无法打开的 .avif 文件会立即提示，不再卡住"]
+}

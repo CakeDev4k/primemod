@@ -9,7 +9,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ler, paletas, marcaDoEfeito } from './catalogo.mjs';
+import { ler, lerMudou, paletas, marcaDoEfeito } from './catalogo.mjs';
 const { COMECO, sha, conferir, lerLacre } = createRequire(import.meta.url)('./js/instalados.js');
 const RAIZ = path.dirname(fileURLToPath(import.meta.url));
 // Escolhido um a um: o que não está aqui não sai deste PC.
@@ -65,7 +65,8 @@ export function empacotar(saida, k, { raiz = RAIZ, bin = path.join(raiz, 'bin'),
     for (const [a, b] of Object.entries(vai)) t += `arquivo:${a}=${por(`mods/${m.id}/${a}`, b)}\n`;
     const lacre = por(`mods/${m.id}/lacre.txt`, Buffer.from(t));
     por(`mods/${m.id}/lacre.assinatura`, assinar(k, Buffer.from(t)));
-    mods.push({ id: m.id, nome: m.nome, resumo: m.resumo, autor: m.autor, versao: m.versao, grupo: m.grupo || '', icone: m.icone || '', premiere: m.premiere, ...(efeito && { efeito }), ...(m.idiomas && { idiomas: Object.fromEntries(Object.entries(m.idiomas).map(([l, t]) => [l, Object.fromEntries([m.nome, m.resumo].filter((k) => t[k]).map((k) => [k, t[k]]))])) }), lacre });
+    const mudou = lerMudou(m, path.join(raiz, 'mods'));
+    mods.push({ id: m.id, nome: m.nome, resumo: m.resumo, autor: m.autor, versao: m.versao, ...(mudou && { mudou }), grupo: m.grupo || '', icone: m.icone || '', premiere: m.premiere, ...(efeito && { efeito }), ...(m.idiomas && { idiomas: Object.fromEntries(Object.entries(m.idiomas).map(([l, t]) => [l, Object.fromEntries([m.nome, m.resumo].filter((k) => t[k]).map((k) => [k, t[k]]))])) }), lacre });
   }
   fechar({ tipo: 'primemod-lista', pasta: raiz, painel, mods, app, nome: 'PrimeMod_<versão>_x64-setup.exe', k, chave, saida, por });
   return mods;

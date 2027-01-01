@@ -3,7 +3,7 @@
 Dá para ajudar de três jeitos:
 
 - **Ideia ou problema:** abra uma [issue](../../issues/new/choose). Não precisa saber programar.
-- **Melhorar um mod:** mude a pasta dele, suba a `versao` no `mod.json` e mande um pull request.
+- **Melhorar um mod:** mude a pasta dele, suba a `versao` no `mod.json`, conte o que mudou em `mudou.json` e mande um pull request.
 - **Fazer um mod novo:** é uma pasta só, e o painel a encontra sozinho. Siga abaixo.
 
 ## O que instalar

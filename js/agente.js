@@ -27,8 +27,20 @@
   // Logo ao abrir, e a cada três horas: um mod com problema sério não pode esperar a pessoa abrir o Premiere de novo.
   const avisar = () => Sistema.avisos.buscar().catch((e) => console.log('avisos: ' + e.message));
   avisar(); setInterval(avisar, 3 * 3600000);
+  // Versão nova de um mod da pessoa: um aviso pequeno do próprio Premiere, no canto, que some sozinho. Uma vez por versão, no máximo um por dia.
+  async function anunciar() {
+    try {
+      const N = Sistema.novidades, c = (await Sistema.ler()).Config || {}, l = N && Avisos.novas(await N.buscar(), Mods.CATALOGO), chave = l && Avisos.chaveDas(l);
+      if (!chave || c.AvisarNovas === '0' || !Avisos.podeAnunciar(N.estado(), chave, Date.now()) || !N.anotar({ anunciado: chave, quando: Date.now() })) return;
+      const nome = (Mods.CATALOGO.find((m) => m.id === l[0].id) || {}).nome;
+      // Cada frase por si: numa só, o nome do mod engoliria a segunda na tradução.
+      const t = Idioma.t(l.length > 1 ? 'PrimeMod: ' + l.length + ' mods com versão nova' : 'PrimeMod: versão nova do mod ' + nome) + '. ' + Idioma.t(c.Atualizar === '0' ? 'Abra o app PrimeMod para atualizar' : 'Entra quando você fechar o Premiere');
+      Base.cep.evalScript('app.setSDKEventMessage(' + JSON.stringify(t).replace(/[\u007f-\uffff]/g, (x) => '\\u' + ('000' + x.charCodeAt(0).toString(16)).slice(-4)) + ', "info")', () => {});
+    } catch (e) { console.log('novidades: ' + e.message); }
+  }
+  setInterval(anunciar, 3 * 3600000);
   // Depois de o projeto abrir: procurar versão nova não tem pressa.
-  setTimeout(async () => { try { Sistema.atualizacao.procurar(await Sistema.ler()); } catch (e) { console.log('atualizar: ' + e.message); } }, 60000);
+  setTimeout(async () => { try { Sistema.atualizacao.procurar(await Sistema.ler()); } catch (e) { console.log('atualizar: ' + e.message); } anunciar(); }, 60000);
 
   // O Windows disse em que mod o Premiere caiu: uma janela avisa e oferece relatar. Só nesta abertura, e depois de o projeto aparecer.
   if (Relato.deUmMod(caiu, Sistema.relatos.vistos(), Date.now(), Mods.CATALOGO.map((c) => c.id))) setTimeout(() => Base.cep.requestOpenExtension('com.threshold.modspremiere.queda', ''), 5000);

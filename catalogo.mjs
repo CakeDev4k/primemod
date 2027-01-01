@@ -132,6 +132,29 @@ export function errosDosIdiomas(m, t) {
   return r;
 }
 
+// mods/<id>/mudou.json: o que mudou na última versão, para quem atualiza. Só a última: { "versao": "0.1.2", "pt": ["..."], "en": ["..."] }.
+// Fica fora do pacote do mod e vai só na lista assinada: dá para corrigir uma frase sem subir a versão. De outra versão, não conta.
+export function errosDoMudou(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return ['mudou.json precisa ser um objeto'];
+  const r = [], linhas = Object.keys(t).filter((k) => k !== 'versao'), n = (t.pt || []).length;
+  if (typeof t.versao !== 'string' || !/^\d+\.\d+\.\d+$/.test(t.versao)) r.push('mudou.json: "versao" precisa ser como 0.1.2');
+  for (const l of ['pt', 'en']) if (!linhas.includes(l)) r.push(`mudou.json: falta "${l}"`);
+  for (const l of linhas) {
+    if (l !== 'pt' && !LINGUAS.includes(l)) { r.push(`mudou.json: idioma desconhecido "${l}"`); continue; }
+    if (!Array.isArray(t[l]) || !t[l].length || t[l].length > 5 || !t[l].every((x) => texto(x) && x.length <= 200)) r.push(`mudou.json: ${l}: de uma a cinco frases curtas`);
+    else if (t[l].length !== n) r.push(`mudou.json: ${l}: precisa ter tantas frases quanto em português`);
+  }
+  return r;
+}
+export function lerMudou(m, pasta = PASTA) {
+  const f = path.join(pasta, m.id, 'mudou.json');
+  if (!fs.existsSync(f)) return undefined;
+  let t; try { t = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(`${m.id}: mudou.json: ${e.message}`); }
+  const r = errosDoMudou(t); if (r.length) throw new Error(r.map((x) => `${m.id}: ${x}`).join('\n'));
+  const { versao, ...textos } = t;
+  return versao === m.versao ? { versao, textos } : undefined;
+}
+
 // De que partes do Premiere o mod precisa, lido do código dele: escrita à mão, a lista ficaria para trás no primeiro conserto.
 // js/conferencia.js diz o que é cada uma, e as confere na primeira abertura de cada versão.
 export function precisa(pasta) {

@@ -52,7 +52,7 @@
   }
 
   // O site responde com o endereço do GitHub, e ele com o de onde o arquivo está. null: não deu. Nunca lança.
-  function baixar(https, nome, prazo) {
+  function baixar(https, nome, prazo, maior) {
     return new Promise((ok) => {
       let q = null, acabou = false;
       const fim = (v) => { if (acabou) return; acabou = true; clearTimeout(t); if (!v && q) { q.on('error', () => {}); if (q.destroy) q.destroy(); else q.abort(); } ok(v); };
@@ -64,7 +64,7 @@
             if (r.statusCode >= 300 && r.statusCode < 400 && r.headers.location) { r.resume(); return pede(new URL(r.headers.location, url).href, voltas + 1); }
             if (r.statusCode !== 200) { r.resume(); return fim(null); }
             const b = []; let n = 0;
-            r.on('data', (d) => { b.push(d); if ((n += d.length) > MAIOR) fim(null); }); r.on('end', () => fim(Buffer.concat(b))); r.on('error', () => fim(null));
+            r.on('data', (d) => { b.push(d); if ((n += d.length) > (maior || MAIOR)) fim(null); }); r.on('end', () => fim(Buffer.concat(b))); r.on('error', () => fim(null));
           });
           q.on('error', () => fim(null));
         } catch (e) { fim(null); }
@@ -94,7 +94,46 @@
   // O que falta a pessoa fazer pelo app, num texto só: se ela dispensou este, só outro volta a aparecer.
   const falta = (n) => n.faltam.map((m) => m.id + ' ' + m.para).concat(n.app ? 'app ' + n.app : []).join(';');
 
-  const api = { ONDE, ler, bate, motivo, noRegistro, baixar, guardado, buscar, lerNota, falta };
+  // ---- Versão nova de um mod, e o que mudou nela. Vem da mesma lista assinada que o app lê (modspremiere/empacotar.mjs), e só para contar:
+  // quem troca os arquivos é o app, que confere tudo de novo.
+  const maior = (a, b) => { const x = partes(a), y = partes(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  function lerLista(conferir, crypto, chave, texto, assinatura, ultimo) {
+    if (!conferir(crypto, chave, texto, assinatura)) return null;
+    let l;
+    try { l = JSON.parse(texto.toString('utf8')); } catch (e) { return null; }
+    if (!l || l.tipo !== 'primemod-lista' || !Number.isInteger(l.numero) || l.numero < (ultimo || 0) || !Array.isArray(l.mods)) return null;
+    const mods = {};
+    for (const m of l.mods) {
+      if (!m || !ID.test(m.id) || !m.versao || !VERSAO.test(m.versao)) continue;
+      const t = {}, u = m.mudou && m.mudou.versao === m.versao && m.mudou.textos || {};
+      for (const k of Object.keys(u)) if (LINGUA.test(k) && Array.isArray(u[k])) t[k] = u[k].filter((x) => typeof x === 'string' && x.trim()).slice(0, 5).map((x) => x.replace(/\s+/g, ' ').trim().slice(0, 200));
+      mods[m.id] = { versao: m.versao, textos: t };
+    }
+    return { numero: l.numero, mods };
+  }
+  const abrirLista = (conferir, crypto, chave, g, ultimo) => { try { return lerLista(conferir, crypto, chave, Buffer.from(g.texto, 'base64'), Buffer.from(g.assinatura, 'base64'), ultimo); } catch (e) { return null; } };
+  function listaGuardada(conferir, fs, crypto, arquivo, chave) { try { return abrirLista(conferir, crypto, chave, JSON.parse(fs.readFileSync(arquivo, 'utf8')), 0); } catch (e) { return null; } }
+  async function buscarLista({ conferir, fs, https, crypto, arquivo, chave, prazo }) {
+    const velha = listaGuardada(conferir, fs, crypto, arquivo, chave), texto = await baixar(https, 'lista.json', prazo, 2 * 1024 * 1024);
+    if (!texto) return null;
+    const assinatura = await baixar(https, 'lista.assinatura', prazo), g = assinatura && { texto: texto.toString('base64'), assinatura: assinatura.toString('base64') };
+    const l = g && abrirLista(conferir, crypto, chave, g, velha && velha.numero);
+    if (!l) return null;
+    try { fs.writeFileSync(arquivo + '.novo', JSON.stringify(g)); fs.renameSync(arquivo + '.novo', arquivo); } catch (e) { /* busca de novo depois */ }
+    return l;
+  }
+  // Os mods que a pessoa tem e que já têm versão nova. Os da pasta de quem desenvolve não contam.
+  const novas = (lista, catalogo) => (lista ? catalogo.filter((m) => m.pasta && lista.mods[m.id] && maior(lista.mods[m.id].versao, m.versao)).map((m) => ({ id: m.id, de: m.versao, para: lista.mods[m.id].versao })) : []);
+  const chaveDas = (l) => l.map((m) => m.id + ' ' + m.para).sort().join(';');
+  // O que mudou naquela versão, no idioma da pessoa; [] se ninguém escreveu, ou se a lista já fala de outra.
+  function mudancas(lista, id, versao, lingua) {
+    const m = lista && lista.mods[id];
+    return m && m.versao === versao ? m.textos[lingua] || m.textos.en || m.textos.pt || [] : [];
+  }
+  // Um aviso no Premiere por vez: nunca a mesma versão de novo, e nunca dois no mesmo dia.
+  const podeAnunciar = (estado, chave, agora) => !!chave && estado.anunciado !== chave && estado.dispensado !== chave && !(agora - (estado.quando || 0) < 20 * 3600000 && agora >= (estado.quando || 0));
+
+  const api = { ONDE, ler, bate, motivo, noRegistro, baixar, guardado, buscar, lerNota, falta, maior, lerLista, listaGuardada, buscarLista, novas, chaveDas, mudancas, podeAnunciar };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   raiz.Avisos = api;
 })(typeof window !== 'undefined' ? window : globalThis);

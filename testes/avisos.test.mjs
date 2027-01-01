@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import { publica } from '../empacotar.mjs';
 import { assinarAvisos, mudar } from '../avisos.mjs';
+import { errosDoMudou, ler as catalogo, lerMudou } from '../catalogo.mjs';
 const exige = createRequire(import.meta.url), A = exige('../js/avisos.js'), I = exige('../js/instalados.js'), M = exige('../js/mods.js');
 const { privateKey: k } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }), chave = publica(k), ID = 'premiere-curvas';
 const assina = (b) => crypto.sign('sha256', b, { key: k, dsaEncoding: 'ieee-p1363' });
@@ -121,4 +122,36 @@ test('quem desliga e libera: o arquivo de origem e a assinatura', () => {
   assert.throws(() => mudar(a, { oque: 'desligar', id: ID, ate: '', motivo: { pt: 'x' } }), /versão/, 'sem limite, a versão consertada também ficaria desligada');
   assert.throws(() => mudar(a, { oque: 'desligar', id: ID, ate: '0.3.1', motivo: {} }), /motivo/);
   assert.throws(() => assinarAvisos({ barrados: [{ id: ID, ate: 'x' }] }, k, chave, agora), /não se entende/);
+});
+
+const lista = (o = {}, kk = k) => { const t = Buffer.from(JSON.stringify({ tipo: 'primemod-lista', numero: 5, mods: [{ id: ID, versao: '0.3.2', mudou: { versao: '0.3.2', textos: { pt: ['A curva  não some'], en: ['The curve stays'], x1: ['y'] } } }], ...o })); return [t, crypto.sign('sha256', t, { key: kk, dsaEncoding: 'ieee-p1363' })]; };
+test('versão nova: só de mod instalado, e com o que mudou no idioma da pessoa', () => {
+  const abre = (o, ultimo) => A.lerLista(I.conferir, crypto, chave, ...lista(o), ultimo), l = abre(), C = [{ id: ID, versao: '0.3.1', pasta: 'x' }, { id: 'premiere-b', versao: '0.1.0', pasta: 'x' }];
+  assert.deepEqual(A.novas(l, C), [{ id: ID, de: '0.3.1', para: '0.3.2' }]); assert.equal(A.chaveDas(A.novas(l, C)), ID + ' 0.3.2');
+  assert.deepEqual([A.novas(l, [{ id: ID, versao: '0.3.1' }]), A.novas(l, [{ id: ID, versao: '0.3.2', pasta: 'x' }]), A.novas(l, [{ id: ID, versao: '0.10.0', pasta: 'x' }]), A.novas(null, C)], [[], [], [], []], 'pasta de quem desenvolve, em dia, mais nova, sem lista');
+  assert.deepEqual([A.mudancas(l, ID, '0.3.2', 'pt'), A.mudancas(l, ID, '0.3.2', 'de'), A.mudancas(l, ID, '0.3.1', 'pt'), A.mudancas(null, ID, '0.3.2', 'pt')], [['A curva não some'], ['The curve stays'], [], []]);
+  assert.equal(abre({}, 6), null, 'mais velha'); assert.equal(abre({ tipo: 'primemod-avisos' }), null); assert.equal(abre({ mods: 3 }), null);
+  const [t] = lista(); assert.equal(A.lerLista(I.conferir, crypto, chave, t, Buffer.alloc(64)), null);
+  assert.deepEqual(A.mudancas(abre({ mods: [{ id: ID, versao: '0.3.2', mudou: { versao: '0.3.1', textos: { pt: ['velho'] } } }, null, { id: '../x', versao: '1' }] }), ID, '0.3.2', 'pt'), [], 'o texto de outra versão não conta');
+});
+test('o aviso no Premiere não se repete: uma vez por versão, e um por dia', () => {
+  const dia = 86400000, e = { anunciado: '', dispensado: '', quando: 0 };
+  assert.ok(A.podeAnunciar(e, 'a 1', 100 * dia)); assert.ok(!A.podeAnunciar(e, '', 100 * dia));
+  const depois = { ...e, anunciado: 'a 1', quando: 100 * dia };
+  assert.ok(!A.podeAnunciar(depois, 'a 1', 200 * dia), 'a mesma versão, nunca mais'); assert.ok(!A.podeAnunciar(depois, 'a 2', 100.5 * dia), 'outra, no mesmo dia'); assert.ok(A.podeAnunciar(depois, 'a 2', 101 * dia));
+  assert.ok(!A.podeAnunciar({ ...e, dispensado: 'a 1' }, 'a 1', 100 * dia), 'já fechou no painel'); assert.ok(A.podeAnunciar({ ...depois, quando: 300 * dia }, 'a 2', 101 * dia), 'relógio que andou para trás não cala para sempre');
+});
+test('a lista guarda só a que confere, e é conferida de novo ao ler', async () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'lista-')), arquivo = path.join(d, 'versoes.json'), o = { conferir: I.conferir, fs, crypto, arquivo, chave, prazo: 2000 }, site = (t, s) => rede({ [SITE + 'lista.json']: [200, t], [SITE + 'lista.assinatura']: [200, s] });
+  try {
+    assert.equal((await A.buscarLista({ ...o, https: site(...lista()) })).numero, 5);
+    assert.equal(await A.buscarLista({ ...o, https: site(...lista({ numero: 4 })) }), null); assert.equal(await A.buscarLista({ ...o, https: rede({}) }), null);
+    assert.equal(A.listaGuardada(I.conferir, fs, crypto, arquivo, chave).numero, 5); fs.writeFileSync(arquivo, '{"texto":"e30=","assinatura":""}'); assert.equal(A.listaGuardada(I.conferir, fs, crypto, arquivo, chave), null);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+test('mudou.json: só a última versão, curto, e com inglês', () => {
+  const certo = { versao: '0.1.2', pt: ['a'], en: ['b'] };
+  assert.deepEqual(errosDoMudou(certo), []); assert.equal(errosDoMudou({ versao: '1', pt: ['a', 'b'], en: ['b'], xx: ['c'] }).length, 3); assert.equal(errosDoMudou({ versao: '0.1.2', pt: ['a'] }).length, 1); assert.equal(errosDoMudou({ ...certo, pt: ['a'.repeat(201)] }).length, 1);
+  for (const m of catalogo()) assert.doesNotThrow(() => lerMudou(m), m.id);
+  const m = catalogo().find((x) => x.id === 'premiere-colar-arquivos'); if (lerMudou(m)) assert.equal(lerMudou(m).versao, m.versao); assert.equal(lerMudou({ ...m, versao: '99.0.0' }), undefined);
 });

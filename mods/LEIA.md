@@ -14,6 +14,7 @@ um mod novo não mexe em mais nada do projeto.
 | Arquivo | Para que serve |
 |---|---|
 | `mod.json` | Nome, versão, opções e o que mais o painel mostra |
+| `mudou.json` | O que mudou na última versão: `{ "versao": "0.1.2", "pt": ["..."], "en": ["..."] }`. Uma a cinco frases curtas, para quem usa. Troque a cada versão, sem guardar as antigas |
 | `mod.cpp` | O código que entra no Premiere |
 | `teste.ps1`, `*.test.mjs` | Testes, se tiver. `testar.ps1` acha sozinho |
 | `agente.js` e outros `.js`, `.jsx` | Só se o mod precisar da API de script do Premiere |
