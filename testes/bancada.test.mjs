@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { sessao, quais, velhas, premieres, resumo, separa, insiste } from '../bancada.mjs';
+import { sessao, quais, velhas, premieres, resumo, separa, CRIAR } from '../bancada.mjs';
 import { PROVAS } from '../testar-premiere.mjs';
 import { nova, tirar, lista, copias } from '../copia.mjs';
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url))), CLANG = 'C:\\Program Files\\Windhawk\\Compiler\\bin\\clang++.exe', FALSO = 'Premiere Falso ' + process.pid; // duas cópias podem testar juntas
@@ -106,10 +106,12 @@ test('escondido do 2025 em diante não roda o que acha as faixas pela imagem; no
   assert.ok(separa(Object.keys(tem), 25, false, tem).tela.length >= 12);
 });
 
-test('o Premiere que ainda recusa pedidos logo depois de abrir: insiste, e para no que não tem volta', async () => {
-  let n = 0; assert.equal(await insiste('x', () => { if (++n < 3) throw new Error('Unknown error exception'); return n < 4 ? '' : 'foi'; }, 5000, 5), 'foi'); assert.equal(n, 4);
-  await assert.rejects(insiste('O projeto não abriu', () => { throw new Error('Unknown error exception'); }, 30, 5), /O projeto não abriu: Unknown error exception/);
-  n = 0; await assert.rejects(insiste('x', () => { n++; throw Object.assign(new Error('Outro projeto aberto'), { definitivo: true }); }, 5000, 5), /Outro projeto/); assert.equal(n, 1);
+test('criar o projeto de teste não lê app.project: sem projeto aberto, o 2020 e o 2024 dão erro só de ler', () => {
+  const roda = (nomes, mais) => { const feitos = [], projects = { numProjects: nomes.length, ...nomes.map((name) => ({ name })) }, app = { projects, get project() { throw new Error('Unknown error exception'); }, ...mais(feitos) };
+    return { r: new Function('app', 'qe', CRIAR('"C:/x/teste-parent-bancada.prproj"'))(app, { newProject: (f) => { feitos.push('qe ' + f); return true; } }), feitos }; };
+  const novo = (l) => ({ newProject: (f) => { l.push('app ' + f); return true; } });
+  assert.deepEqual(roda([], novo), { r: 'true', feitos: ['app C:/x/teste-parent-bancada.prproj'] }); assert.deepEqual(roda(['teste-parent-1.prproj'], () => ({})).feitos, ['qe C:/x/teste-parent-bancada.prproj']);
+  assert.throws(() => roda(['cliente.prproj'], novo), /Outro projeto aberto: cliente/);
 });
 
 test('quais Premieres: o mais novo, uma lista ou todos', () => {

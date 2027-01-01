@@ -94,13 +94,8 @@ function limpar(casa) { const d = path.join(casa, 'sessoes'), l = fs.readdirSync
 // e a prova reprova sem defeito nenhum. São as que usam estas duas ferramentas. Escondido, só o 2020 e o 2024 as rodam.
 export function pelaImagem(nome, tem, raiz = RAIZ) { try { return /clipe\.ps1|gestos\.ps1/.test(fs.readFileSync(path.join(raiz, 'testes', 'bancada', tem[nome][0]), 'utf8')); } catch { return false; } }
 export const separa = (nomes, m, visivel, tem, raiz = RAIZ) => { const tela = visivel || m < 25 ? [] : nomes.filter((n) => pelaImagem(n, tem, raiz)); return { roda: nomes.filter((n) => !tela.includes(n)), tela }; };
-// Logo depois de abrir, o Premiere já responde e ainda recusa o que se pede ("Unknown error exception", no 2024). f devolve vazio enquanto não deu.
-export async function insiste(oque, f, ms = 90000, passo = 1000) {
-  for (const ate = Date.now() + ms; ; await dormir(passo)) {
-    let erro = 'sem resposta'; try { const v = await f(); if (v) return v; } catch (e) { if (e.definitivo) throw e; erro = e.message; }
-    if (Date.now() > ate) throw new Error(`${oque}: ${erro}`);
-  }
-}
+// Sem nenhum projeto aberto, o 2020 e o 2024 dão "Unknown error exception" só de ler app.project. A lista app.projects responde em todos.
+export const CRIAR = (f) => `var i,l=app.projects;for(i=0;l&&i<l.numProjects;i++)if(String(l[i].name)&&String(l[i].name).indexOf("teste-parent")!==0)throw new Error("Outro projeto aberto: "+l[i].name);return String(typeof app.newProject==="function"?app.newProject(${f}):qe.newProject(${f}));`;
 
 // Roda na mesma área de trabalho do Premiere, chamado pelo abrir.ps1.
 async function dentro(arquivo) {
@@ -110,16 +105,11 @@ async function dentro(arquivo) {
   diz('Premiere ' + p.versao);
   const js = (c, livre) => direto(p, c, livre);
   // Prova de que é esta foto que está rodando, e não a pasta de outra conversa: quem lê o arquivo é o próprio Premiere.
-  const lido = await insiste('O Premiere não leu a própria pasta', () => js('var f=new File(Folder.userData.fsName+"/Adobe/CEP/extensions/com.threshold.modspremiere/bin/copia.txt"),t="";if(f.open("r")){t=f.read();f.close();}return t;', true));
+  const lido = await js('var f=new File(Folder.userData.fsName+"/Adobe/CEP/extensions/com.threshold.modspremiere/bin/copia.txt"),t="";if(f.open("r")){t=f.read();f.close();}return t;', true);
   if (lido !== d.id) throw new Error(`O Premiere está lendo outra pasta: esperava ${d.id}, veio "${lido}"`);
   const projeto = path.join(d.pasta, 'projeto', 'teste-parent-bancada.prproj');
-  // Criar duas vezes o mesmo projeto abre uma pergunta que ninguém vê: depois que ele aceitou, só espera.
-  let criou = false; await insiste('O projeto de teste não abriu', async () => {
-    const nome = await js('return app.project?String(app.project.name):"";', true); if (nome.startsWith('teste-parent')) return nome;
-    if (nome) throw Object.assign(new Error('Outro projeto aberto: ' + nome), { definitivo: true });
-    if (!criou && !fs.existsSync(projeto)) { await js(`try{app.enableQE();}catch(e){}return String(typeof app.newProject==="function"?app.newProject(${esc(projeto)}):qe.newProject(${esc(projeto)}));`, true); criou = true; }
-    return '';
-  });
+  await js(CRIAR(esc(projeto)), true);
+  for (let i = 0; (await js('var l=app.projects;return l&&l.numProjects?String(l[0].name):"";', true)).indexOf('teste-parent') !== 0; i++) { if (i > 60) throw new Error('O projeto de teste não abriu'); await dormir(500); }
   diz('projeto de teste pronto');
   const { ler } = await import('./catalogo.mjs'), { peloAgente } = await import('./trocar.mjs'), dados = path.join(process.env.LOCALAPPDATA, 'ThresholdMods');
   // O motor entra alguns segundos depois do Premiere. Prova que começa antes reprova sem defeito.
