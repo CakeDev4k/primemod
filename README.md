@@ -1,3 +1,5 @@
+<p align="center"><b>Português</b> · <a href="docs/idiomas/README.en.md">English</a> · <a href="docs/idiomas/README.es.md">Español</a> · <a href="docs/idiomas/README.fr.md">Français</a> · <a href="docs/idiomas/README.de.md">Deutsch</a> · <a href="docs/idiomas/README.it.md">Italiano</a> · <a href="docs/idiomas/README.ja.md">日本語</a> · <a href="docs/idiomas/README.ko.md">한국어</a> · <a href="docs/idiomas/README.ru.md">Русский</a> · <a href="docs/idiomas/README.zh.md">简体中文</a></p>
+
 <p align="center"><img src="docs/icone.png" width="140" alt="Ícone do PrimeMod: uma peça de encaixe branca com um círculo vermelho"></p>
 
 <h1 align="center">PrimeMod</h1>

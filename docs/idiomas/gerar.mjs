@@ -1,0 +1,93 @@
+// Os READMEs nos outros idiomas. A lista, a ordem e os GIFs vêm do README.md; o que cada mod faz e como usar vem dos textos do painel
+// (js/explica.js, js/textos e mods/<id>/idiomas.json). Aqui só mora o que o painel não diz: textos.mjs.
+//   node docs/idiomas/gerar.mjs      refaz README.<idioma>.md nesta pasta
+// Mudou o README.md ou um texto do painel? Rode de novo: testes/readme.test.mjs cobra.
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { GIFS } from '../gifs/gerar.mjs';
+import { TEXTOS } from './textos.mjs';
+const AQUI = path.dirname(fileURLToPath(import.meta.url)), RAIZ = path.join(AQUI, '..', '..'), req = createRequire(import.meta.url);
+const E = req('../../js/explica.js'), { LINGUAS } = req('../../js/idioma.js');
+const BAIXAR = 'https://www.threshold-editor.com/api/primemod/download?os=';
+
+function dicionario(l) {
+  const d = { ...req(`../../js/textos/${l}.js`)[l] };
+  for (const m of fs.readdirSync(path.join(RAIZ, 'mods'))) { const f = path.join(RAIZ, 'mods', m, 'idiomas.json'); if (fs.existsSync(f)) Object.assign(d, JSON.parse(fs.readFileSync(f, 'utf8'))[l]); }
+  return d;
+}
+// Os grupos (###) e os mods (####) do README.md, na ordem dele.
+function grupos() {
+  const md = fs.readFileSync(path.join(RAIZ, 'README.md'), 'utf8').replace(/\r/g, '');
+  return md.split(/^### /m).slice(1).map((g) => g.split(/^## /m)[0].split(/^#### /m).slice(1).map((m) => ({ nome: m.split('\n')[0].trim(), gif: (/docs\/gifs\/([\w-]+)\.gif/.exec(m) || [])[1] })).filter((m) => m.gif)).filter((g) => g.length);
+}
+// A escolha de idioma, a mesma em todos. de: de onde se parte até a raiz.
+export const escolha = (l, raiz) => '<p align="center">' + LINGUAS.map(([k, nome]) => (k === l ? `<b>${nome}</b>` : `<a href="${k === 'pt' ? raiz + 'README.md' : raiz + 'docs/idiomas/README.' + k + '.md'}">${nome}</a>`)).join(' · ') + '</p>';
+const aspas = (s) => s.replace(/\*\*/g, '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+export function montar(l) {
+  const T = TEXTOS[l], dic = dicionario(l), gs = grupos();
+  const t = (s) => { const r = dic[s] || (T.nomes || {})[s]; if (!r) throw new Error(`${l}: falta traduzir "${s}"`); return r; };
+  const ponto = (s) => (/[.!?。！？]$/.test(s) ? s : s + (l === 'ja' || l === 'zh' ? '。' : '.'));
+  if (gs.length !== T.grupos.length) throw new Error('O README.md mudou de grupos: acerte textos.mjs');
+  const mod = ({ nome, gif }) => {
+    const [o, id] = GIFS[gif], c = E[o][id], extra = T.curtos[gif], passos = c.passos || [];
+    const faz = c.com ? ponto(t(c.com)) : extra; if (!faz) throw new Error(`${l}: falta dizer o que faz "${nome}" (curtos.${gif})`);
+    return `#### ${t(nome)}\n\n${faz}\n\n${passos.length ? passos.map((p, i) => `${i + 1}. ${ponto(t(p))}`).join('\n') + '\n\n' : ''}<p align="center"><img src="../gifs/${gif}.gif" width="100%" alt="${aspas(t(nome) + ': ' + faz)}"></p>`;
+  };
+  return `<!-- Gerado por docs/idiomas/gerar.mjs: não edite aqui. -->
+${escolha(l, '../../')}
+
+<p align="center"><img src="../icone.png" width="140" alt="PrimeMod"></p>
+
+<h1 align="center">PrimeMod</h1>
+
+<p align="center"><b>${T.frase}</b><br>
+${T.frase2}</p>
+
+<p align="center">
+<a href="${BAIXAR}windows"><b>⬇ ${T.baixar} · Windows (.exe)</b></a>
+&nbsp;&nbsp;|&nbsp;&nbsp;
+<a href="${BAIXAR}mac"><b>⬇ ${T.baixar} · Mac (.dmg)</b></a>
+</p>
+
+<p align="center"><sub>${T.mac}</sub></p>
+
+> [!WARNING]
+${T.aviso.map((x) => '> ' + x).join('\n')}
+
+## ${T.instalar[0]}
+
+${T.instalar.slice(1).map((x, i) => `${i + 1}. ${x}`).join('\n')}
+
+<p align="center"><img src="../painel.png" width="100%" alt="PrimeMod"></p>
+
+## ${T.mods[0]}
+
+${T.mods[1]}
+
+${gs.map((g, i) => `### ${T.grupos[i][0]}\n\n${T.grupos[i][1]}\n\n${g.map(mod).join('\n\n')}`).join('\n\n')}
+
+## ${T.saber[0]}
+
+${T.saber.slice(1).map((x) => '- ' + x).join('\n')}
+
+## ${T.outros[0]}
+
+**[MultiCam Switch](https://github.com/GPiason/MultiCam-Switch)**, [GPiason (@GuiPiason)](https://x.com/GuiPiason). ${T.outros[1]}
+
+## ${T.parte[0]}
+
+${T.parte[1]} [CONTRIBUTING.md](../../CONTRIBUTING.md) · [Issues](https://github.com/CakeDev4k/primemod/issues)
+
+## ${T.licenca[0]}
+
+${T.licenca[1]} [LICENCA](../../LICENCA) · [AVISOS.md](../../AVISOS.md)
+`;
+}
+export const IDIOMAS = LINGUAS.map(([l]) => l).filter((l) => l !== 'pt');
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  for (const l of IDIOMAS) { fs.writeFileSync(path.join(AQUI, `README.${l}.md`), montar(l)); console.log(`README.${l}.md`); }
+}
