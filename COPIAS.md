@@ -47,10 +47,11 @@ instalado; `--mudou` só repete o que mudou desde que passou.
 - **Pode continuar mexendo** enquanto espera: o que vai provado é a foto do momento do pedido.
 - **Demora:** rode em segundo plano e espere o aviso. `node bancada.mjs` mostra a fila e os últimos resultados; `parar` fecha a prova de agora.
 - **NÃO VALEU** não é reprovação: o Premiere da pessoa foi aberto no meio, ou o tempo acabou. Peça de novo.
-- **Escondido ou na tela:** ela abre escondido, onde ninguém vê. Do 2025 em diante o Windows não guarda a imagem de um Premiere escondido, e metade das
-  provas depende dela (`menus`, `gestos`, `puppet`, `expressoes`…): com uma dessas no pedido, ele abre na tela. O dono deixou, em 01/01/2027.
-  Diga a ele que vai abrir, e que não passe o mouse por cima nem abra outro. `--escondido` nunca abre na tela: o que depender da imagem sai como
-  **falta ver na tela**, que não é reprovação.
+- **Ninguém vê o Premiere dela.** Ela o abre numa área escondida. Do 2025 em diante o Windows não guarda a imagem de um Premiere ali, e metade das
+  provas depende dela (`menus`, `gestos`, `puppet`, `expressoes`…): com uma dessas no pedido, ele abre na área da pessoa, mas invisível e sem o mouse
+  pegar nele. Dá para usar o PC; só não dá para abrir outro Premiere, porque aí a prova não vale. Se ele pegar o teclado, a bancada devolve na hora.
+- `--visivel` mostra o Premiere, para quem quer olhar: aí o mouse por cima estraga a prova. `--escondido` nunca sai da área escondida, e o que depender
+  da imagem sai como **falta ver**, que não é reprovação.
 - **Foto tirada escondido do 2025 em diante não vale nada**, e pode trazer pedaço de outra janela da pessoa. Não mande nem publique.
 - **Efeito que não está instalado:** aponte `PRIMEMOD_PREMIERES` para uma pasta com cópias do Premiere (`2020`, `2024`…) que já o tenham.
 

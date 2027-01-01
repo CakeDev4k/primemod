@@ -4,7 +4,8 @@
 //        --mudou                        só as provas do que mudou desde que passaram
 //        --pular-fora                   sem os testes de fora do Premiere
 //        --minutos 40                   quanto uma vez pode durar
-//        --visivel | --escondido        sem isto, abre escondido, e na tela só do 2025 em diante e quando uma das provas lê a imagem dela
+//        --visivel | --escondido        sem isto ninguém vê o Premiere: ele abre noutra área ou, quando a prova lê a imagem do 2025 em diante,
+//                                       invisível na área da pessoa. --visivel mostra; --escondido é sempre noutra área
 //   node bancada.mjs                    quem está usando, quem espera e os últimos resultados
 //   node bancada.mjs parar              fecha a prova de agora e passa a vez
 //   node bancada.mjs arrumar            devolve os atalhos que uma prova interrompida deixou trocados
@@ -71,13 +72,13 @@ const pwsh = (args) => new Promise((ok) => {
 });
 
 // Uma vez na fila: uma foto, um Premiere. Devolve o que foi, ou { ocupado } se a pessoa está com um Premiere aberto.
-export async function sessao({ ano, exe, provas, raiz = RAIZ, casa = CASA, mais = {}, marca = '', limite = 40, visivel = false, manter = false }) {
+export async function sessao({ ano, exe, provas, raiz = RAIZ, casa = CASA, mais = {}, marca = '', limite = 40, visivel = false, vidro = false, manter = false }) {
   const id = `${new Date().toISOString().replace(/\D/g, '').slice(2, 14)}-${ano}-${process.pid}`, pasta = path.join(casa, 'sessoes', id), copia = path.join(pasta, 'copia');
   fs.mkdirSync(path.join(pasta, 'projeto'), { recursive: true });
   const de = mais.foto || null; if (de) fs.renameSync(de, copia); else foto(raiz, copia, id);
   fs.writeFileSync(path.join(copia, 'bin', 'copia.txt'), id);
   const pedido = {
-    id, casa, pasta, copia, ano, maior: maior(ano), exe, provas, marca, visivel, minutos: limite, dono: process.pid, node: process.execPath, corredor: path.join(copia, 'bancada.mjs'), area: 'PrimeModBancada',
+    id, casa, pasta, copia, ano, maior: maior(ano), exe, provas, marca, visivel, vidro, minutos: limite, dono: process.pid, node: process.execPath, corredor: path.join(copia, 'bancada.mjs'), area: 'PrimeModBancada',
     atalhos: [{ nome: 'com.threshold.modspremiere', para: copia }, { nome: 'com.threshold.bancada', para: path.join(copia, 'testes', 'bancada', 'ponte-cep') }],
     // As provas passam direto pela fila: a vez já é nossa.
     env: { TH_PREMIERE: String(maior(ano)), PRIMEMOD_FILA: process.env.PRIMEMOD_FILA || '' }, ...mais.pedido,
@@ -89,7 +90,7 @@ export async function sessao({ ano, exe, provas, raiz = RAIZ, casa = CASA, mais 
   const f = le(path.join(pasta, 'resultado.json')) || {}, janelas = (() => { try { return fs.readFileSync(path.join(pasta, 'janelas.txt'), 'utf8').trim(); } catch { return ''; } })();
   // Queda ao fechar também é defeito, mesmo com as provas todas certas.
   const caiu = /^0x[c8]/i.test(e.saiu || ''), certo = e.fase === 'pronto' && f.codigo === 0 && !caiu;
-  const fim = { id, ano, versao: f.versao || '', marca, provas: provas.join(' ') || 'todas', certo, tela: f.tela || [], vale: e.fase === 'pronto' || e.motivo === 'O Premiere fechou no meio das provas', motivo: e.motivo || (caiu ? 'O Premiere caiu ao fechar' : ''), saiu: e.saiu, ms: Date.now() - t, quando: new Date().toISOString(), pasta };
+  const fim = { id, ano, versao: f.versao || '', marca, provas: provas.join(' ') || 'todas', certo, tela: f.tela || [], vale: e.fase === 'pronto' || e.motivo === 'O Premiere fechou no meio das provas', motivo: e.motivo || (caiu ? 'O Premiere caiu ao fechar' : ''), saiu: e.saiu, teclado: e.teclado, ms: Date.now() - t, quando: new Date().toISOString(), pasta };
   fs.appendFileSync(path.join(casa, 'historico.jsonl'), JSON.stringify(fim) + '\n');
   if (!manter) { apaga(copia); limpar(casa); }
   return { ...fim, saida, janelas };
@@ -101,6 +102,7 @@ function limpar(casa) { const q = path.join(casa, 'fotos'); for (const n of fs.e
 
 // Do 2025 em diante o Premiere desenha direto na placa de vídeo, e numa área que ninguém vê o Windows não junta essa imagem: lá o mod não acha as faixas
 // nem a barra de ferramentas, e a prova reprova sem defeito nenhum. São as que usam estas quatro ferramentas. Escondido, só o 2020 e o 2024 as rodam.
+// Para elas o Premiere abre na área da pessoa, mas invisível e sem o mouse pegar nele (o Vidro do abrir.ps1).
 export function pelaImagem(nome, tem, raiz = RAIZ) { try { return /(clipe|gestos|puppet|expressoes)\.ps1/.test(fs.readFileSync(path.join(raiz, 'testes', 'bancada', tem[nome][0]), 'utf8')); } catch { return false; } }
 export const naTela = (nomes, ano, { visivel, escondido }, tem, raiz = RAIZ) => visivel || (!escondido && separa(nomes.length ? nomes : Object.keys(tem), maior(ano), false, tem, raiz).tela.length > 0);
 export const separa = (nomes, m, visivel, tem, raiz = RAIZ) => { const tela = visivel || m < 25 ? [] : nomes.filter((n) => pelaImagem(n, tem, raiz)); return { roda: nomes.filter((n) => !tela.includes(n)), tela }; };
@@ -137,8 +139,8 @@ async function dentro(arquivo) {
   diz('fim');
 }
 
-const NA_TELA = 'Dependem da imagem da tela, que escondido não existe do 2025 em diante. Repita sem --escondido: o Premiere abre na tela';
-export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}${r.tela && r.tela.length ? '  falta ver na tela: ' + r.tela.join(' ') : ''}`;
+const NA_TELA = 'Dependem da imagem, que escondido não existe do 2025 em diante. Repita sem --escondido: o Premiere abre invisível';
+export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}${r.tela && r.tela.length ? '  falta ver sem --escondido: ' + r.tela.join(' ') : ''}`;
 function situacao() {
   const { dono, espera } = criarFila().estado(), ha = (d) => `${d.quem}, ${quanto(d)}`;
   console.log(dono ? 'Usando: ' + ha(dono) : 'Livre'); for (const e of espera) console.log('Espera: ' + ha(e));
@@ -175,11 +177,11 @@ async function provar(a) {
   const sobra = () => { for (const f of fotos) if (f) apaga(f); }; process.on('exit', sobra);
   let ruins = 0, faltou = 0;
   for (const [i, p] of alvos.entries()) {
-    const visivel = naTela(a, p.ano, modo, PROVAS('')), so = separa(a, maior(p.ano), visivel, PROVAS(''));
+    const visivel = naTela(a, p.ano, modo, PROVAS('')), vidro = visivel && !modo.visivel, so = separa(a, maior(p.ano), visivel, PROVAS(''));
     if (a.length && !so.roda.length) { faltou++; console.log(`NÃO PROVEI no Premiere ${p.ano}: ${so.tela.join(' ')}. ${NA_TELA}`); continue; }
     const desde = Date.now(); for (let avisei = ''; ;) {
       const solta = await criarFila().entrar(`${nome}: ${a.join(' ') || 'todas as provas'} no Premiere ${p.ano}`, { prazo: 12 * 3600000, desde, diz: (x) => console.log(x) });
-      let r; try { console.log(`Provando no Premiere ${p.ano}, ${visivel ? 'na tela: não passe o mouse por cima nem abra outro' : 'escondido'}…`); r = await sessao({ ...p, provas: [...(mudou ? ['--mudou'] : []), ...a], marca, limite, visivel, manter, mais: { foto: fotos[i] } }); } finally { solta(); }
+      let r; try { console.log(`Provando no Premiere ${p.ano}, ${vidro ? 'invisível: dá para usar o PC, só não abra outro Premiere' : visivel ? 'na tela: não passe o mouse por cima nem abra outro' : 'escondido'}…`); r = await sessao({ ...p, provas: [...(mudou ? ['--mudou'] : []), ...a], marca, limite, visivel, vidro, manter, mais: { foto: fotos[i] } }); } finally { solta(); }
       if (r.ocupado) {
         // Passa a vez enquanto não dá, para quem prova no que está aberto não ficar preso atrás, e volta ao mesmo lugar da fila.
         fotos[i] = r.foto; if (avisei !== r.motivo) console.log(r.motivo + '. Passo a vez e tento de novo'); avisei = r.motivo; await dormir(30000); continue;

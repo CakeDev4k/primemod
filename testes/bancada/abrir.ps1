@@ -1,5 +1,5 @@
-# Uma sessao da bancada: aponta a extensao para a copia pedida, abre o Premiere numa area de trabalho que ninguem ve, roda as provas
-# la dentro, fecha e devolve tudo como estava. Quem chama e o bancada.mjs, na vez dele; a mao, so:
+# Uma sessao da bancada: aponta a extensao para a copia pedida, abre o Premiere onde a pessoa nao ve, roda as provas
+# la, fecha e devolve tudo como estava. Quem chama e o bancada.mjs, na vez dele; a mao, so:
 #   abrir.ps1 -Arrumar     devolve os atalhos que uma sessao interrompida deixou trocados
 # Fica num processo a parte, e nao no node, por dois motivos: se a conversa que pediu morrer, ele ainda fecha o Premiere e devolve os
 # atalhos; e um app empacotado ve copias do registro e do AppData que o Premiere nao ve.
@@ -78,6 +78,31 @@ public static class Area {
       o.Add(c + " " + (r.R - r.L) + "x" + (r.B - r.T) + " " + t); return true; }, IntPtr.Zero));
     return o.ToArray();
   }
+  // Do 2025 em diante o Premiere desenha na placa de video, e isso so funciona na area da pessoa. Ali ele fica invisivel e o mouse atravessa:
+  // o desenho continua inteiro para quem le a janela, a pessoa nao ve nada e o mouse dela nao entra nas provas. Medido com janelas de video:
+  // fora das telas elas param de desenhar; invisiveis, nao. As janelinhas dos mods que ja sao transparentes ficam como sao: mexer nelas as quebra.
+  [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] static extern IntPtr Estilo(IntPtr h, int i);
+  [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr PorEstilo(IntPtr h, int i, IntPtr v);
+  [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint cor, byte alfa, uint f);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern bool AttachThreadInput(int a, int b, bool junta);
+  [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
+  static volatile bool vidro; public static int Pegou, Devolveu;
+  public static void Vidro(int pid) {
+    vidro = true;
+    var t = new Thread(() => { while (vidro) { EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); if (p != pid) return true; long e = (long) Estilo(h, -20);
+      if ((e & 0x280000) == 0) { PorEstilo(h, -20, new IntPtr(e | 0x80020)); SetLayeredWindowAttributes(h, 0, 0, 2); } return true; }, IntPtr.Zero); Thread.Sleep(15); } });
+    t.IsBackground = true; t.Start();
+    // Noutra thread: devolver o teclado fala com a thread do Premiere, que as vezes demora. O campo de um mod precisa dele por um instante, e devolve sozinho.
+    var f = new Thread(() => { IntPtr dela = IntPtr.Zero; int ha = 0; while (vidro) { var h = GetForegroundWindow(); int p = 0, th = h == IntPtr.Zero ? 0 : GetWindowThreadProcessId(h, out p);
+      if (th != 0 && p != pid) { dela = h; ha = 0; }
+      else if (th != 0 && !T(h, true).StartsWith("Th") && ++ha == 3) { Pegou++; if (IsWindow(dela)) { int eu = GetCurrentThreadId(); bool j = AttachThreadInput(eu, th, true); if (SetForegroundWindow(dela)) Devolveu++; if (j) AttachThreadInput(eu, th, false); } ha = -20; }
+      Thread.Sleep(25); } });
+    f.IsBackground = true; f.Start();
+  }
+  public static void SemVidro() { vidro = false; }
   public static void Fechar(int pid) { La(() => EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h) && T(h, true).StartsWith("Premiere Pro")) PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero)); }
 }
 '@
@@ -119,6 +144,7 @@ try {
 
   if (!$d.visivel) { [Area]::Criar($d.area) }
   $script:meu = [Area]::Abrir("`"$($d.exe)`"$(if ($d.argumentos) { " $($d.argumentos)" })", (Split-Path $d.exe), $true); $estado.pid = $script:meu
+  if ($d.vidro) { [Area]::Vidro($script:meu) }
   $p = Get-Process -Id $script:meu -ErrorAction SilentlyContinue; if ($p) { [void] $p.Handle }  # aberto ja: depois que ele sai, o codigo de saida se perde
   Write-Estado 'aberto'
   foreach ($v in $d.env.PSObject.Properties) { [Environment]::SetEnvironmentVariable($v.Name, [string] $v.Value) }
@@ -154,6 +180,7 @@ try {
     # O relatorio de erro da Adobe fica aberto na area escondida, e a prenderia ate a pessoa sair da conta.
     foreach ($q in Get-CimInstance Win32_Process -Filter "ParentProcessId=$($script:meu)" -ErrorAction SilentlyContinue) { if ($q.Name -match 'Crash|^CR') { Stop-Process -Id $q.ProcessId -Force -ErrorAction SilentlyContinue } }
   }
+  if ($d.vidro) { [Area]::SemVidro(); $estado.teclado = "$([Area]::Pegou) $([Area]::Devolveu)" }
   # Com outro Premiere aberto, o atalho e o layout sao devolvidos assim mesmo: o certo e o da pessoa.
   try { [void](Restore-Atalhos); Remove-Marca } catch { Write-Estado 'erro' "Nao devolvi os atalhos: $($_.Exception.Message)"; $codigo = 1 }
   if ($guardei) {
