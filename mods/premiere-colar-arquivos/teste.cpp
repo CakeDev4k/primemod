@@ -83,10 +83,14 @@ int main() {
     CONFERE(aperta()); auto p = pedidos(); CONFERE(p.size() == 1 && p[0] == L"arquivos\nC:\\vídeos\\ação 1.mp4\nC:\\b.png\n");
     // segurar a tecla cola uma vez só, e a repetição também não vaza
     CONFERE(aperta(1 | 1 << 30)); CONFERE(pedidos().empty());
+    // com o gancho de mensagens mudo, a entrega pega; e a tecla já pega por ele não cola de novo
+    { MSG m{tl, WM_KEYDOWN, 'V', 1, 0, {}}; CONFERE(aCaminho(&m)); CONFERE(pedidos().size() == 1); m.message = WM_NULL; CONFERE(!aCaminho(&m)); m.message = WM_KEYDOWN; m.wParam = 'C'; CONFERE(!aCaminho(&m)); CONFERE(pedidos().empty()); }
     // o que não é nosso segue para o Premiere
     CONFERE(!aperta(1, 'C')); CONFERE(!aperta(1, 'V', PM_NOREMOVE));
     g_ctrl = false; CONFERE(!aperta()); g_ctrl = true; g_shift = true; CONFERE(!aperta()); g_shift = false;
-    g_ehTl = false; CONFERE(!aperta()); CONFERE(!aperta(1 | 1 << 30)); g_ehTl = true;
+    // fora da timeline também cola, menos quando há texto junto: aí pode ser um campo de texto do Premiere
+    g_ehTl = false; CONFERE(aperta()); CONFERE(pedidos().size() == 1);
+    { const wchar_t s[] = L"texto"; const Bytes u((BYTE*)s, (BYTE*)s + sizeof s); area(tl, {{CF_HDROP, drop(dois)}, {CF_UNICODETEXT, u}}); CONFERE(!aperta()); CONFERE(!aperta(1 | 1 << 30)); g_ehTl = true; CONFERE(aperta()); CONFERE(pedidos().size() == 1); area(tl, {{CF_HDROP, drop(dois)}}); }
     g_foco = campo; CONFERE(!aperta()); g_foco = solta; CONFERE(!aperta()); g_foco = nullptr; CONFERE(!aperta()); g_foco = tl;
     g_dono = tl; CONFERE(!aperta()); g_dono = nullptr;  // copiado pelo próprio Premiere
     { const wchar_t s[] = L"texto"; area(tl, {{CF_UNICODETEXT, Bytes((BYTE*)s, (BYTE*)s + sizeof s)}}); CONFERE(!aperta()); }

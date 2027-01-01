@@ -3,9 +3,9 @@
 Agente.mod('premiere-colar-arquivos', (A) => {
   const fs = require('fs'), path = require('path'), os = require('os');
   const chama = A.script('colar.jsx', 'thresholdColar');
-  const SOM = /\.(wav|mp3|m4a|aac|aiff?|flac|ogg|wma)$/i, IMAGEM = /\.(png|jpe?g|jfif|gif|bmp|dib|tiff?|tga|psd|ai|eps|webp|heic|heif|exr|dpx|svg|avif)$/i;
-  // Abririam outra janela ou trariam um projeto inteiro.
-  const NAO = /\.(prproj|prin|aep|aepx|aet|mogrt|xml|edl|aaf|omf|exe|msi|bat|cmd|ps1|lnk|url|zip|rar|7z|txt|docx?|pdf)$/i;
+  const SOM = /\.(wav|mp3|m4a|aac|aiff?|flac|ogg|wma)$/i, IMAGEM = /\.(png|jpe?g|jfif|gif|bmp|dib|tiff?|tga|psd|ai|eps|webp|heic|heif|exr|dpx|svg)$/i;
+  // Abririam outra janela ou trariam um projeto inteiro. O avif o Premiere não abre, e leva uns 40 s para dizer isso.
+  const NAO = /\.(prproj|prin|aep|aepx|aet|mogrt|xml|edl|aaf|omf|exe|msi|bat|cmd|ps1|lnk|url|zip|rar|7z|txt|docx?|pdf|avif)$/i;
   const dois = (n) => String(n).padStart(2, '0');
   const agora = (d = new Date()) => `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())} ${dois(d.getHours())}.${dois(d.getMinutes())}.${dois(d.getSeconds())}`;
   let fila = Promise.resolve();

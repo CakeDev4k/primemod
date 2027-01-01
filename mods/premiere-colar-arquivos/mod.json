@@ -2,7 +2,7 @@
   "nome": "Colar arquivos",
   "resumo": "Copie uma imagem ou um arquivo em qualquer lugar e aperte Ctrl + V na timeline: ele entra na agulha",
   "autor": "Threshold Editor",
-  "versao": "0.1.0",
+  "versao": "0.1.2",
   "icone": "colar",
   "grupo": "edicao",
   "ordem": 58,

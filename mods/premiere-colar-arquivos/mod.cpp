@@ -1,8 +1,9 @@
 // Ctrl + V na timeline cola a imagem ou os arquivos copiados fora do Premiere.
 //
-// O Premiere só cola o que ele mesmo copiou. Aqui a tecla é olhada antes dele: com a timeline em foco e uma imagem ou arquivos
-// de outro programa na área de transferência, ela não chega ao Premiere, e o agente (agente.js) importa e põe na agulha.
-// Em qualquer outro caso (texto, clipes do próprio Premiere, outro painel, um campo de texto) a tecla segue como sempre.
+// O Premiere só cola o que ele mesmo copiou. Aqui a tecla é olhada antes dele: com uma imagem ou arquivos de outro programa na
+// área de transferência, ela não chega ao Premiere, e o agente (agente.js) importa e põe na agulha.
+// Vale em qualquer painel do Premiere, e não só na timeline: importar leva o foco para outro painel, e o segundo Ctrl + V não
+// fazia nada. Texto, clipes do próprio Premiere, janelas de diálogo e campos de texto seguem como sempre.
 #include <windhawk_utils.h>
 #include <shellapi.h>
 #include <gdiplus.h>
@@ -189,22 +190,38 @@ DWORD WINAPI trabalhar(void* p) {
 
 // ------------------------------------------------------------------ a tecla
 
-// O painel em foco, se for a timeline e a pessoa não estiver escrevendo nele.
-HWND timelineEmFoco() {
+// Por que um Ctrl + V não foi nosso. Só grava se existir o arquivo vazio %LOCALAPPDATA%\\ThresholdMods\\colar-registrar.
+void anotar(const char* o) {
+    const std::wstring d = dados();
+    if (GetFileAttributesW((d + L"\\colar-registrar").c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    HANDLE f = CreateFileW((d + L"\\colar-registro.txt").c_str(), FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    const std::string s = std::to_string(GetTickCount64()) + " " + o + "\n";
+    DWORD n;
+    WriteFile(f, s.data(), (DWORD)s.size(), &n, nullptr);
+    CloseHandle(f);
+}
+
+// O painel em foco, se a tecla puder ser nossa.
+HWND painelEmFoco() {
     HWND f = GetFocus(), h = f;
     wchar_t c[64] = L"";
     if (!f) return nullptr;
     GetClassNameW(f, c, 64);
     if (wcsstr(_wcslwr(c), L"edit")) return nullptr;
     while (h && !achar::ehPainel(h)) h = GetAncestor(h, GA_PARENT);
-    return h && achar::ehTimeline(h, true) ? h : nullptr;
+    if (!h) return nullptr;
+    // Os campos de texto do Premiere são desenhados no painel, sem janela própria. Fora da timeline, havendo texto copiado junto
+    // (uma célula do Excel leva os dois), é ele que a pessoa quer colar.
+    return !IsClipboardFormatAvailable(CF_UNICODETEXT) || achar::ehTimeline(h, true) ? h : nullptr;
 }
 bool colar() {
-    if (!temDeFora()) return false;
-    HWND h = timelineEmFoco();
-    if (!h) return false;
+    if (!temDeFora()) { anotar("nada copiado de fora"); return false; }
+    HWND h = painelEmFoco();
+    if (!h) { anotar("foco fora dos paineis, ou texto copiado junto fora da timeline"); return false; }
     Copiado* c = new Copiado(ler(h));
-    if (!c->tem()) { delete c; return false; }
+    if (!c->tem()) { anotar("nao consegui ler o que foi copiado"); delete c; return false; }
+    anotar("colado");
     g_emVoo++;
     if (HANDLE t = CreateThread(nullptr, 0, trabalhar, c, 0, nullptr)) CloseHandle(t);
     else trabalhar(c);
@@ -219,9 +236,21 @@ bool daGente(const MSG& m) {
 LRESULT CALLBACK mensagens(int n, WPARAM w, LPARAM l) {
     EmVoo v;
     MSG* m = (MSG*)l;
-    if (n == HC_ACTION && w == PM_REMOVE && !g_fim && daGente(*m)) { m->message = WM_NULL; m->wParam = 0; m->lParam = 0; }
+    if (n == HC_ACTION && w == PM_REMOVE && !g_fim && daGente(*m)) { anotar("pelo gancho de mensagens"); m->message = WM_NULL; m->wParam = 0; m->lParam = 0; }
     return CallNextHookEx(nullptr, n, w, l);
 }
+
+// O gancho acima fica mudo se outro programa puser o dele depois e não repassar. O Premiere entrega toda tecla por aqui, então a que
+// passou por lá sem ser vista ainda é nossa. Quem já foi vista virou WM_NULL.
+decltype(&DispatchMessageW) DispatchMessageW_Original;
+decltype(&DispatchMessageA) DispatchMessageA_Original;
+bool aCaminho(const MSG* m) {
+    if (!m || m->message != WM_KEYDOWN || g_fim || !daGente(*m)) return false;
+    anotar("na entrega");
+    return true;
+}
+LRESULT WINAPI DispatchMessageW_Hook(const MSG* m) { EmVoo v; return aCaminho(m) ? 0 : DispatchMessageW_Original(m); }
+LRESULT WINAPI DispatchMessageA_Hook(const MSG* m) { EmVoo v; return aCaminho(m) ? 0 : DispatchMessageA_Original(m); }
 
 // ------------------------------------------------------------------ entrar e sair
 
@@ -251,6 +280,8 @@ DWORD WINAPI esperar(void*) {
 }  // namespace
 
 BOOL Wh_ModInit() {
+    if (!WindhawkUtils::SetFunctionHook(DispatchMessageW, DispatchMessageW_Hook, &DispatchMessageW_Original) ||
+        !WindhawkUtils::SetFunctionHook(DispatchMessageA, DispatchMessageA_Hook, &DispatchMessageA_Original)) return FALSE;
     g_parar = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_espera = g_parar ? CreateThread(nullptr, 0, esperar, nullptr, 0, nullptr) : nullptr;
     return g_espera != nullptr;

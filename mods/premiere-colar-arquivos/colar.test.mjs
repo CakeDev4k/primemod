@@ -76,10 +76,10 @@ test('a imagem vai para a pasta do projeto, e a temporária sai', async () => {
 test('arquivos: ordem do nome, tipo certo, pasta e projeto ficam de fora, e o temporário é guardado', async () => {
   const X = agente({ falhas: [0] }), f = (n) => { const p = path.join(X.t, n); fs.writeFileSync(p, n); return p; };
   fs.mkdirSync(path.join(X.t, 'pasta'));
-  await X.cola(['arquivos', f('10.mp4'), f('2.wav'), f('1.jpg'), path.join(X.t, 'pasta'), f('x.prproj'), path.join(X.t, 'sumiu.png')].join('\r\n'));
+  await X.cola(['arquivos', f('10.mp4'), f('2.wav'), f('1.jpg'), path.join(X.t, 'pasta'), f('x.prproj'), f('y.avif'), path.join(X.t, 'sumiu.png')].join('\r\n'));
   assert.deepEqual(X.pedidos[0].map((x) => [path.basename(x.f), x.tipo]), [['1.jpg', 'imagem'], ['2.wav', 'som'], ['10.mp4', 'video']]);
   assert.ok(X.pedidos[0][0].f.includes('Colados'), 'estava na pasta temporária');
-  assert.deepEqual(X.avisos, ['Não deu para colar: pasta, x.prproj, sumiu.png e mais 1']); X.fim();
+  assert.deepEqual(X.avisos, ['Não deu para colar: pasta, x.prproj, y.avif e mais 2']); X.fim();
   const fixo = new URL('./agente.js', import.meta.url), Y = agente(), aqui = path.resolve(process.platform === 'win32' ? fixo.pathname.slice(1).replaceAll('%20', ' ') : fixo.pathname), real = decodeURIComponent(aqui);
   await Y.cola('arquivos\n' + real); assert.equal(Y.pedidos[0][0].f, real, 'fora da temporária, vale o original'); Y.fim();
 });
