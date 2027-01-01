@@ -205,9 +205,11 @@ BOOL mostrar(HMENU menu, UINT flags, HWND dono, F original) {
     const int fora = pausadas();
     for (int i = 0; i < kQuantos; i++) {
         if (i == kReligar && !fora) continue;
-        // O null move os outros clipes pelo Parenting, que só existe do 25.6 em diante.
-        if (i == kNull && g_versao && g_versao < 2506) continue;
         std::wstring nome = nomeDo(i);
+        // O null move os outros clipes pelo Parenting, que só existe do 25.6 em diante. Antes disso o item fica e diz o que falta: sumindo
+        // calado, parecia defeito. O motivo vai no lugar dos atalhos, depois da tabulação: até ali o mod Menus reconhece o nome. E não vai
+        // apagado porque o Menus, de fábrica, esconde os apagados; quem clicar recebe o motivo do agente.
+        if (i == kNull && g_versao && g_versao < 2506) nome += L"\tPremiere 25.6+";
         if (i == kReligar) nome += L" (" + std::to_wstring(fora) + L")";
         MENUITEMINFOW item = {};
         item.cbSize = sizeof(item);

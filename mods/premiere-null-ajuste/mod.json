@@ -2,7 +2,7 @@
   "nome": "Null e camadas de ajuste",
   "resumo": "No botão direito do clipe: criar um null para os selecionados e pausar as camadas de ajuste",
   "autor": "Threshold Editor",
-  "versao": "0.1.0",
+  "versao": "0.1.1",
   "icone": "nulo",
   "grupo": "edicao",
   "ordem": 65,

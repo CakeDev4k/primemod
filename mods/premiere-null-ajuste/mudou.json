@@ -1,0 +1,13 @@
+{
+  "versao": "0.1.1",
+  "pt": ["O item de criar null agora aparece também nos Premieres antigos e avisa que precisa do Premiere 25.6 ou mais novo"],
+  "en": ["The create null item now also shows in older Premiere versions and says it needs Premiere 25.6 or newer"],
+  "es": ["La opción de crear un nulo ahora también aparece en versiones antiguas de Premiere y avisa de que necesita Premiere 25.6 o posterior"],
+  "fr": ["L'option de création d'un Null apparaît aussi dans les anciennes versions de Premiere et indique qu'il faut Premiere 25.6 ou plus récent"],
+  "de": ["Der Eintrag zum Erstellen eines Nulls erscheint jetzt auch in älteren Premiere-Versionen und weist darauf hin, dass Premiere 25.6 oder neuer nötig ist"],
+  "it": ["La voce per creare un Null ora appare anche nelle versioni precedenti di Premiere e avvisa che serve Premiere 25.6 o successivo"],
+  "ja": ["Null を作成する項目が古い Premiere にも表示され、Premiere 25.6 以降が必要なことを知らせるようになりました"],
+  "ko": ["Null 만들기 항목이 이전 버전의 Premiere에도 표시되며, Premiere 25.6 이상이 필요하다고 알려 줍니다"],
+  "ru": ["Пункт создания Null теперь виден и в старых версиях Premiere и сообщает, что нужен Premiere 25.6 или новее"],
+  "zh": ["创建 Null 的菜单项现在也会显示在旧版 Premiere 中，并提示需要 Premiere 25.6 或更高版本"]
+}
