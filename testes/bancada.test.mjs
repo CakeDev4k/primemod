@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { sessao, quais, velhas, premieres, resumo } from '../bancada.mjs';
+import { sessao, quais, velhas, premieres, resumo, separa, insiste } from '../bancada.mjs';
+import { PROVAS } from '../testar-premiere.mjs';
 import { nova, tirar, lista, copias } from '../copia.mjs';
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url))), CLANG = 'C:\\Program Files\\Windhawk\\Compiler\\bin\\clang++.exe', FALSO = 'Premiere Falso ' + process.pid; // duas cópias podem testar juntas
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bancada é ')), dormir = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -57,6 +58,10 @@ test('bancada', { ...op, timeout: 400000 }, async (t) => {
   await t.test('prova que falha reprova, e a saída vem inteira', async () => {
     const b = monta(`console.log('FALHOU ção');fim(1);`), r = await b.roda(); assert.equal(r.certo, false); assert.equal(r.vale, true); assert.match(r.saida, /FALHOU ção/); b.igual();
   });
+  await t.test('o que escondido não dá para provar aparece no resultado, e não vira falha', async () => {
+    const b = monta(`fs.writeFileSync(path.join(d.pasta,'resultado.json'),JSON.stringify({codigo:0,versao:'27.0',tela:['menus']}));`), r = await b.roda();
+    assert.equal(r.certo, true); assert.deepEqual(r.tela, ['menus']); assert.match(resumo(r), /^ok .*falta ver na tela: menus/); b.igual();
+  });
   await t.test('o Premiere cai no meio: para logo, reprova e devolve tudo', async () => {
     const b = monta(`await espera(60000);fim(0);`, { argumentos: 'cai 2500' }), t0 = Date.now(), r = await b.roda();
     assert.equal(r.certo, false); assert.equal(r.vale, true); assert.match(r.motivo, /fechou no meio/); assert.equal(r.saiu, '0xc0000005'); assert.ok(Date.now() - t0 < 30000); b.igual();
@@ -92,6 +97,19 @@ test('bancada', { ...op, timeout: 400000 }, async (t) => {
     const b = monta('fim(0);'), f = path.join(b.ext, 'com.threshold.modspremiere'); fs.rmdirSync(f); fs.mkdirSync(f); fs.writeFileSync(path.join(f, 'instalado.txt'), 'x');
     const r = await b.roda(); assert.equal(r.certo, false); assert.match(r.motivo, /pasta de verdade/); assert.equal(fs.readFileSync(path.join(f, 'instalado.txt'), 'utf8'), 'x'); assert.equal(abertos(), 0);
   });
+});
+
+test('escondido do 2025 em diante não roda o que acha as faixas pela imagem; no 2024, e na tela, roda tudo', () => {
+  const tem = PROVAS(''), l = ['versao', 'menus', 'curvas', 'gestos', 'exportar'], s = (m, v) => separa(l, m, v, tem);
+  assert.deepEqual(s(27, false), { roda: ['versao', 'curvas', 'exportar'], tela: ['menus', 'gestos'] }); for (const r of [s(24, false), s(14, false), s(27, true)]) assert.deepEqual(r, { roda: l, tela: [] });
+  // A lista sai do texto das provas: se uma ferramenta mudar de nome, isto avisa.
+  assert.ok(separa(Object.keys(tem), 25, false, tem).tela.length >= 12);
+});
+
+test('o Premiere que ainda recusa pedidos logo depois de abrir: insiste, e para no que não tem volta', async () => {
+  let n = 0; assert.equal(await insiste('x', () => { if (++n < 3) throw new Error('Unknown error exception'); return n < 4 ? '' : 'foi'; }, 5000, 5), 'foi'); assert.equal(n, 4);
+  await assert.rejects(insiste('O projeto não abriu', () => { throw new Error('Unknown error exception'); }, 30, 5), /O projeto não abriu: Unknown error exception/);
+  n = 0; await assert.rejects(insiste('x', () => { n++; throw Object.assign(new Error('Outro projeto aberto'), { definitivo: true }); }, 5000, 5), /Outro projeto/); assert.equal(n, 1);
 });
 
 test('quais Premieres: o mais novo, uma lista ou todos', () => {

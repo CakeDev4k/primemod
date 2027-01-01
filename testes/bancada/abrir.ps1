@@ -130,7 +130,7 @@ try {
     if ($motivo) { Stop-Arvore $filho; Write-Estado 'parou' $motivo; break }
     # Um aviso do Premiere aberto para tudo ate alguem responder, e aqui ninguem ve. Fica escrito qual e.
     $j = @([Area]::Janelas($script:meu) | Where-Object { $_ -like '#32770*' }) -join ' | '
-    if ($j -ne $avisado) { $avisado = $j; if ($j) { Add-Content -LiteralPath "$($d.pasta)\janelas.txt" "$([int] $relogio.Elapsed.TotalSeconds) s  $j" } }
+    if ($j -ne $avisado) { $avisado = $j; Add-Content -LiteralPath "$($d.pasta)\janelas.txt" "$([int] $relogio.Elapsed.TotalSeconds) s  $(if ($j) { $j } else { 'nenhum' })" }
   }
   if (!$estado.motivo) { Write-Estado 'fechando' }
   $codigo = 0
@@ -152,7 +152,7 @@ try {
   if ($guardei) {
     # Com o da pessoa ja aberto, so as escolhas dela: o resto e o motor dele que acabou de escrever.
     $volta = if (Get-Abertos) { "$reg.config" } else { $reg }
-    if (Test-Path -LiteralPath $volta) { reg.exe import $volta 2>&1 | Out-Null }
+    if (Test-Path -LiteralPath $volta) { reg.exe import $volta 2>&1 | Out-Null; reg.exe export 'HKCU\Software\ThresholdMods\Config' "$reg.depois" /y 2>&1 | Out-Null }  # o depois fica ao lado, para conferir
     foreach ($o in Get-ChildItem $perfil -Directory -ErrorAction SilentlyContinue) { $para = [IO.File]::ReadAllText("$($o.FullName)\de.txt"); foreach ($x in Get-ChildItem $o.FullName | Where-Object Name -ne 'de.txt') { Copy-Item -LiteralPath $x.FullName $para -Recurse -Force } }
   }
   Write-Estado $(if ($estado.motivo) { $estado.fase } else { 'pronto' })

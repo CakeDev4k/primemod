@@ -39,7 +39,7 @@ node bancada.mjs provar curvas preset --premiere 2025,2027
 ```
 
 Monta o que estiver velho, roda os testes de fora do Premiere, tira uma foto da cópia e espera a vez. Na vez, abre o Premiere escondido com
-essa foto, prova, fecha e diz o resultado. Sai com 0 só se tudo passou. Sem nome de prova, roda todas; `--premiere todos` passa por cada um
+essa foto, prova, fecha e diz o resultado. Sai com 0 só se tudo rodou e passou. Sem nome de prova, roda todas; `--premiere todos` passa por cada um
 instalado; `--mudou` só repete o que mudou desde que passou.
 
 - **Não segure a vez.** A fila (`testes/bancada/fila.mjs`) é a mesma de antes, e quem a segura enquanto pensa para todo mundo. A bancada só
@@ -47,6 +47,10 @@ instalado; `--mudou` só repete o que mudou desde que passou.
 - **Pode continuar mexendo** enquanto espera: o que vai provado é a foto do momento do pedido.
 - **Demora:** rode em segundo plano e espere o aviso. `node bancada.mjs` mostra a fila e os últimos resultados; `parar` fecha a prova de agora.
 - **NÃO VALEU** não é reprovação: o Premiere da pessoa foi aberto no meio, ou o tempo acabou. Peça de novo.
+- **Falta ver na tela** também não é reprovação. Do 2025 em diante, escondido, o Windows não guarda a imagem do Premiere, e as provas que acham
+  as faixas por ela (`menus`, `alinhar`, `gestos`, `icones`… a bancada diz quais) não rodam: ela sai com 2. Com o dono avisado, peça só essas
+  com `--visivel`, que abre o Premiere na frente dele. No 2020 e no 2024 tudo roda escondido.
+- **Foto tirada escondido do 2025 em diante não vale nada**, e pode trazer pedaço de outra janela da pessoa. Não mande nem publique.
 - **Efeito que não está instalado:** aponte `PRIMEMOD_PREMIERES` para uma pasta com cópias do Premiere (`2020`, `2024`…) que já o tenham.
 
 ### O que ela troca, e como devolve

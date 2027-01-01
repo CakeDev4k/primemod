@@ -4,7 +4,7 @@
 //        --mudou                        só as provas do que mudou desde que passaram
 //        --pular-fora                   sem os testes de fora do Premiere
 //        --minutos 40                   quanto uma vez pode durar
-//        --visivel                      na tela, e não escondido: para olhar o que acontece
+//        --visivel                      na tela da pessoa, e não escondido. Do 2025 em diante, só assim rodam as provas que acham as faixas pela imagem
 //   node bancada.mjs                    quem está usando, quem espera e os últimos resultados
 //   node bancada.mjs parar              fecha a prova de agora e passa a vez
 //   node bancada.mjs arrumar            devolve os atalhos que uma prova interrompida deixou trocados
@@ -82,13 +82,25 @@ export async function sessao({ ano, exe, provas, raiz = RAIZ, casa = CASA, mais 
   const f = le(path.join(pasta, 'resultado.json')) || {}, janelas = (() => { try { return fs.readFileSync(path.join(pasta, 'janelas.txt'), 'utf8').trim(); } catch { return ''; } })();
   // Queda ao fechar também é defeito, mesmo com as provas todas certas.
   const caiu = /^0x[c8]/i.test(e.saiu || ''), certo = e.fase === 'pronto' && f.codigo === 0 && !caiu;
-  const fim = { id, ano, versao: f.versao || '', marca, provas: provas.join(' ') || 'todas', certo, vale: e.fase === 'pronto' || e.motivo === 'O Premiere fechou no meio das provas', motivo: e.motivo || (caiu ? 'O Premiere caiu ao fechar' : ''), saiu: e.saiu, ms: Date.now() - t, quando: new Date().toISOString(), pasta };
+  const fim = { id, ano, versao: f.versao || '', marca, provas: provas.join(' ') || 'todas', certo, tela: f.tela || [], vale: e.fase === 'pronto' || e.motivo === 'O Premiere fechou no meio das provas', motivo: e.motivo || (caiu ? 'O Premiere caiu ao fechar' : ''), saiu: e.saiu, ms: Date.now() - t, quando: new Date().toISOString(), pasta };
   fs.appendFileSync(path.join(casa, 'historico.jsonl'), JSON.stringify(fim) + '\n');
   if (!manter) { fs.rmSync(copia, { recursive: true, force: true }); limpar(casa); }
   return { ...fim, saida, janelas };
 }
 // Guarda as 30 últimas: o texto de cada uma é pequeno, e é por ele que se descobre uma falha depois.
 function limpar(casa) { const d = path.join(casa, 'sessoes'), l = fs.readdirSync(d).sort(); for (const n of l.slice(0, -30)) { const e = le(path.join(d, n, 'estado.json')); if (!e || /^(pronto|parou|erro)$/.test(e.fase)) fs.rmSync(path.join(d, n), { recursive: true, force: true }); } }
+
+// Do 2025 em diante o Premiere desenha direto na placa de vídeo, e numa área que ninguém vê o Windows não junta essa imagem: lá o mod não acha as faixas,
+// e a prova reprova sem defeito nenhum. São as que usam estas duas ferramentas. Escondido, só o 2020 e o 2024 as rodam.
+export function pelaImagem(nome, tem, raiz = RAIZ) { try { return /clipe\.ps1|gestos\.ps1/.test(fs.readFileSync(path.join(raiz, 'testes', 'bancada', tem[nome][0]), 'utf8')); } catch { return false; } }
+export const separa = (nomes, m, visivel, tem, raiz = RAIZ) => { const tela = visivel || m < 25 ? [] : nomes.filter((n) => pelaImagem(n, tem, raiz)); return { roda: nomes.filter((n) => !tela.includes(n)), tela }; };
+// Logo depois de abrir, o Premiere já responde e ainda recusa o que se pede ("Unknown error exception", no 2024). f devolve vazio enquanto não deu.
+export async function insiste(oque, f, ms = 90000, passo = 1000) {
+  for (const ate = Date.now() + ms; ; await dormir(passo)) {
+    let erro = 'sem resposta'; try { const v = await f(); if (v) return v; } catch (e) { if (e.definitivo) throw e; erro = e.message; }
+    if (Date.now() > ate) throw new Error(`${oque}: ${erro}`);
+  }
+}
 
 // Roda na mesma área de trabalho do Premiere, chamado pelo abrir.ps1.
 async function dentro(arquivo) {
@@ -98,11 +110,16 @@ async function dentro(arquivo) {
   diz('Premiere ' + p.versao);
   const js = (c, livre) => direto(p, c, livre);
   // Prova de que é esta foto que está rodando, e não a pasta de outra conversa: quem lê o arquivo é o próprio Premiere.
-  const lido = await js('var f=new File(Folder.userData.fsName+"/Adobe/CEP/extensions/com.threshold.modspremiere/bin/copia.txt"),t="";if(f.open("r")){t=f.read();f.close();}return t;', true);
+  const lido = await insiste('O Premiere não leu a própria pasta', () => js('var f=new File(Folder.userData.fsName+"/Adobe/CEP/extensions/com.threshold.modspremiere/bin/copia.txt"),t="";if(f.open("r")){t=f.read();f.close();}return t;', true));
   if (lido !== d.id) throw new Error(`O Premiere está lendo outra pasta: esperava ${d.id}, veio "${lido}"`);
   const projeto = path.join(d.pasta, 'projeto', 'teste-parent-bancada.prproj');
-  await js(`if(app.project&&String(app.project.name)&&String(app.project.name).indexOf("teste-parent")!==0)throw new Error("Outro projeto aberto");try{app.enableQE();}catch(e){}return String(typeof app.newProject==="function"?app.newProject(${esc(projeto)}):qe.newProject(${esc(projeto)}));`, true);
-  for (let i = 0; (await js('return app.project?String(app.project.name):"";', true)).indexOf('teste-parent') !== 0; i++) { if (i > 60) throw new Error('O projeto de teste não abriu'); await dormir(500); }
+  // Criar duas vezes o mesmo projeto abre uma pergunta que ninguém vê: depois que ele aceitou, só espera.
+  let criou = false; await insiste('O projeto de teste não abriu', async () => {
+    const nome = await js('return app.project?String(app.project.name):"";', true); if (nome.startsWith('teste-parent')) return nome;
+    if (nome) throw Object.assign(new Error('Outro projeto aberto: ' + nome), { definitivo: true });
+    if (!criou && !fs.existsSync(projeto)) { await js(`try{app.enableQE();}catch(e){}return String(typeof app.newProject==="function"?app.newProject(${esc(projeto)}):qe.newProject(${esc(projeto)}));`, true); criou = true; }
+    return '';
+  });
   diz('projeto de teste pronto');
   const { ler } = await import('./catalogo.mjs'), { peloAgente } = await import('./trocar.mjs'), dados = path.join(process.env.LOCALAPPDATA, 'ThresholdMods');
   // O motor entra alguns segundos depois do Premiere. Prova que começa antes reprova sem defeito.
@@ -111,14 +128,17 @@ async function dentro(arquivo) {
     faltam = resta;
   }
   diz(faltam.length ? 'sem resposta do motor: ' + faltam.map((m) => m.nome).join(', ') : 'mods no lugar');
-  const codigo = await new Promise((ok) => { const c = spawn(process.execPath, [path.join(RAIZ, 'testar-premiere.mjs'), '--pular-fora', ...d.provas], { stdio: 'inherit', windowsHide: true }); c.on('error', () => ok(-1)); c.on('close', ok); });
-  fs.writeFileSync(path.join(d.pasta, 'resultado.json'), JSON.stringify({ codigo, versao: p.versao }));
+  const { PROVAS, DO_PARENTING } = await import('./testar-premiere.mjs'), tem = PROVAS(''), [m, menor] = p.versao.split('.').map(Number), pedidas = d.provas.filter((x) => !x.startsWith('--'));
+  const { roda, tela } = separa(pedidas.length ? pedidas : Object.keys(tem).filter((x) => m > 25 || (m === 25 && menor >= 6) || !DO_PARENTING.includes(x)), m, d.visivel, tem);
+  const codigo = !roda.length ? 0 : await new Promise((ok) => { const c = spawn(process.execPath, [path.join(RAIZ, 'testar-premiere.mjs'), '--pular-fora', ...d.provas.filter((x) => x.startsWith('--')), ...roda], { stdio: 'inherit', windowsHide: true }); c.on('error', () => ok(-1)); c.on('close', ok); });
+  fs.writeFileSync(path.join(d.pasta, 'resultado.json'), JSON.stringify({ codigo, versao: p.versao, tela }));
   // Sem salvar e sem perguntar: o aviso de "salvar?" ficaria aberto onde ninguém vê.
   await js('try{app.project.closeDocument(0,0);}catch(e){app.project.closeDocument();}return 1;').catch(() => {});
   diz('fim');
 }
 
-export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}`;
+const NA_TELA = 'Ela acha as faixas pela imagem, que escondido não existe do 2025 em diante. Com o dono avisado, repita com --visivel: o Premiere abre na frente dele';
+export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}${r.tela && r.tela.length ? '  falta ver na tela: ' + r.tela.join(' ') : ''}`;
 function situacao() {
   const { dono, espera } = criarFila().estado(), ha = (d) => `${d.quem}, ${quanto(d)}`;
   console.log(dono ? 'Usando: ' + ha(dono) : 'Livre'); for (const e of espera) console.log('Espera: ' + ha(e));
@@ -153,8 +173,10 @@ async function provar(a) {
   // Uma foto por Premiere, todas tiradas agora: o que mudar na pasta depois disto não entra.
   const fotos = alvos.map((p) => { const f = path.join(CASA, 'fotos', `${Date.now()}-${process.pid}-${p.ano}`); foto(RAIZ, f, ''); return f; });
   const sobra = () => { for (const f of fotos) if (f) fs.rmSync(f, { recursive: true, force: true }); }; process.on('exit', sobra);
-  let ruins = 0;
+  let ruins = 0, faltou = 0;
   for (const [i, p] of alvos.entries()) {
+    const so = separa(a, maior(p.ano), visivel, PROVAS(''));
+    if (a.length && !so.roda.length) { faltou++; console.log(`NÃO PROVEI no Premiere ${p.ano}: ${so.tela.join(' ')}. ${NA_TELA}`); continue; }
     for (let avisei = false; ;) {
       const solta = await criarFila().entrar(`${nome}: ${a.join(' ') || 'todas as provas'} no Premiere ${p.ano}`, { prazo: 12 * 3600000, diz: (x) => console.log(x) });
       let r; try { console.log(`Provando no Premiere ${p.ano}…`); r = await sessao({ ...p, provas: [...(mudou ? ['--mudou'] : []), ...a], marca, limite, visivel, manter, mais: { foto: fotos[i] } }); } finally { solta(); }
@@ -163,10 +185,11 @@ async function provar(a) {
         fotos[i] = r.foto; if (!avisei) console.log('Há um Premiere aberto fora da bancada. Espero ele fechar'); avisei = true; await dormir(30000); continue;
       }
       fotos[i] = ''; if (r.saida) console.log(r.saida.split('\n').map((x) => '  ' + x).join('\n')); if (r.janelas && !r.certo) console.log('  Avisos abertos no Premiere:\n' + r.janelas.split('\n').map((x) => '    ' + x).join('\n'));
-      console.log(resumo(r)); if (!r.certo) { ruins++; console.log('  Guardado em ' + r.pasta); } break;
+      console.log(resumo(r)); if (r.tela && r.tela.length) { faltou++; console.log('  Não provei: ' + r.tela.join(' ') + '. ' + NA_TELA); }
+      if (!r.certo) { ruins++; console.log('  Guardado em ' + r.pasta); if (r.vale && !visivel && p.ano >= 2025) console.log('  Escondido, a foto do Premiere 2025 em diante vem errada. Se a falha for de imagem, repita com --visivel antes de procurar defeito'); } break;
     }
   }
-  return ruins ? 1 : 0;
+  return ruins ? 1 : faltou ? 2 : 0;
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(EU)) {
