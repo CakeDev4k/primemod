@@ -8,7 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { sessao, quais, velhas, premieres, resumo } from '../bancada.mjs';
 import { nova, tirar, lista, copias } from '../copia.mjs';
-const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url))), CLANG = 'C:\\Program Files\\Windhawk\\Compiler\\bin\\clang++.exe', FALSO = 'Premiere Falso';
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url))), CLANG = 'C:\\Program Files\\Windhawk\\Compiler\\bin\\clang++.exe', FALSO = 'Premiere Falso ' + process.pid; // duas cópias podem testar juntas
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bancada é ')), dormir = (ms) => new Promise((f) => setTimeout(f, ms));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10 }));
 const exe = path.join(tmp, FALSO + '.exe'), semClang = process.platform !== 'win32' || !fs.existsSync(CLANG);

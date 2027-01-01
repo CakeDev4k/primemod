@@ -25,8 +25,8 @@ node copia.mjs tirar curvas-2025
 Apaga a pasta e o cache dela. Recusa se há arquivo sem registro. O ramo só sai junto se já estiver todo em outro.
 
 - O conserto pronto entra na pasta principal por `git merge curvas-2025`, sozinho, sem esperar os outros.
-- `bin/`, o cache do Rust e a pasta temporária dos testes são de cada cópia. `motor.test.mjs` e `mods.test.mjs` usam uma chave fixa do
-  registro, e por isso rodam um por vez entre as cópias; o `testar.ps1` espera sozinho.
+- `bin/`, o cache do Rust e a pasta temporária dos testes são de cada cópia. Os testes em si rodam **uma cópia por vez**, e o `testar.ps1`
+  espera sozinho: a área de transferência, o foco e a trava de cada mod são uma só no Windows, e duas cópias juntas reprovavam sem defeito.
 - Os efeitos (`.aex`) e o `bin/mac` vêm prontos da pasta principal. Mexeu num efeito? Rode o `montar.ps1` dele na cópia.
 - `trocar.mjs` troca o mod na pasta em que o Premiere aberto está, e não numa cópia. Numa cópia, prove pela bancada.
 
