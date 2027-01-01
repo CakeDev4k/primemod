@@ -1,10 +1,14 @@
 # Como contribuir
 
-Dá para ajudar de três jeitos:
+O PrimeMod quer juntar num lugar só os melhores mods do Premiere e, mais para a frente, os do After Effects. Fez um mod, melhorou algo
+ou só teve uma ideia? Mande. Dá para ajudar de quatro jeitos:
 
-- **Ideia ou problema:** abra uma [issue](../../issues/new/choose). Não precisa saber programar.
+- **Ideia ou problema:** abra uma [issue](../../issues/new/choose). Não precisa saber programar. Ideia para o After Effects também vale.
 - **Melhorar um mod:** mude a pasta dele, suba a `versao` no `mod.json`, conte o que mudou em `mudou.json` e mande um pull request.
+- **Melhorar o projeto:** painel, motor, tradução ou texto. Mande um pull request contando o motivo.
 - **Fazer um mod novo:** é uma pasta só, e o painel a encontra sozinho. Siga abaixo.
+
+Usa o Claude Code? Abra-o na pasta do projeto: ele lê o [CLAUDE.md](CLAUDE.md), ajuda a fazer o mod e, se você quiser, manda o pull request.
 
 ## O que instalar
 

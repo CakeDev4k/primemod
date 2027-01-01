@@ -13,6 +13,6 @@ __pycache__/
 /testes/bancada/projeto/
 
 # Só deste PC: regras de quem cuida do projeto e onde fica a ponte da bancada
-/CLAUDE.md
+/CLAUDE.local.md
 /testes/bancada/ponte.local
 /mods/premiere-menus/figuras.local.h
