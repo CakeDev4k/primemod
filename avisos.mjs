@@ -46,7 +46,8 @@ export async function confirmar(texto, palavra) {
   const r = readline.createInterface({ input: process.stdin, output: process.stdout });
   try { return (await r.question(`${texto}\nPara enviar, escreva ${palavra}: `)).trim() === palavra; } finally { r.close(); }
 }
-export const REPO = 'CakeDev4k/primemod', gh = (...a) => execFileSync('gh', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+// No repositório do app, com os arquivos da atualização: a página de download mostra só os instaladores.
+export const REPO = 'CakeDev4k/primemod-app', gh = (...a) => execFileSync('gh', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const existe = (chama, ...a) => { try { chama(...a); return true; } catch (e) { if (/release not found|404/i.test(String(e.stderr || e.message))) return false; throw e; } };
 // A etiqueta é fixa. "prerelease" e --latest=false: ela nunca pode ser a versão mais nova, que é de onde saem o instalador e as atualizações.
 export function enviarAvisos({ texto, assinatura }, chama = gh) {
