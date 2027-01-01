@@ -34,7 +34,7 @@ export const casa = (principal) => path.resolve(process.env.PRIMEMOD_COPIAS || p
 const mesma = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
 
 // Só deste PC e fora do git: sem eles a cópia não tem as regras do projeto nem acha a ponte.
-export const soDaqui = (raiz) => git(raiz, 'ls-files', '-o', '-i', '--exclude-standard', '--directory').split(/\r?\n/).filter((f) => f && !f.endsWith('/') && (/^CLAUDE\.md$/.test(f) || /\.local(\.[^/]*)?$/.test(f)));
+export const soDaqui = (raiz) => git(raiz, 'ls-files', '-o', '-i', '--exclude-standard', '--directory').split(/\r?\n/).filter((f) => f && !f.endsWith('/') && /\.local(\.[^/]*)?$/.test(f));
 
 // fs.cpSync derruba o Node com "Extensões" no caminho. A data vai junto: o cargo decide por ela o que compilar de novo.
 export function copiar(de, para) {
