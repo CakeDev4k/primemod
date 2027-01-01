@@ -101,6 +101,8 @@ static void conferirVersoes() {
         // Lidos à mão no 14.9.0 e no 24.0.0. No 2020 e no 2024 o nome é largo, e a DLL já diz isso antes do primeiro nome.
         if (ano == 2020) CONFERE(f.efeitos == 0x68 && f.filhos == 0x38 && f.topo == 0x70 && f.naoVale == 0x95 && f.rolou == 0xac && f.caixa == 0x3c8 && f.altura == 5 && f.desenha == 32 && g_largas);
         if (ano == 2024) CONFERE(f.efeitos == 0x90 && f.filhos == 0x40 && f.topo == 0x78 && f.naoVale == 0xa5 && f.rolou == 0xbc && f.caixa == 0x530 && f.altura == 4 && f.desenha == 28 && g_largas);
+        // No 25.5.0 a DLL do Effect Controls não diz mais o nome das funções dela, e o mod recusava carregar. O nome do efeito já é estreito.
+        if (ano == 2025) CONFERE(f.efeitos == 0x80 && f.filhos == 0x30 && f.topo == 0x68 && f.naoVale == 0x7d && f.rolou == 0x94 && f.caixa == 0x4c8 && f.altura == 2 && f.desenha == 29 && !g_largas);
     });
     g_largas = false;
     // O nome em letras largas, curto e comprido.
@@ -276,6 +278,20 @@ int main(int, char** v) {
     auto m1 = partir(partir(itens(s)[2], '|')[1], ':');
     CONFERE(s[0] == 'G' && std::llabs(atoll(m1[0].c_str()) - std::llround(1.5 * kTicks)) < 2 && atoll(m1[6].c_str()) == std::llround(kTicks) && numero(m1[7]) < 150 && numero(m1[7]) > 80);
     volta();
+    // arrastar o último para cima de outro junta os dois, e a lista encolhe com o mouse ainda no número antigo: a dica lia depois do fim
+    // da memória, e com muitos keyframes o Premiere caía. Com o F9 por cima de uma virada, o mesmo
+    {
+        x = px(2); y = py(g_d.ps[1], 100);
+        mouse(WM_MOUSEMOVE, (int)x, (int)y); CONFERE((g_sobre == Acerto{kKf, 1, 2, 0}) && !dica().empty());
+        arrasta(x, y, px(1) - px(2), 0);
+        CONFERE(g_d.ps[1].ks.size() == 2 && g_sobre.b == 2 && dica().empty());
+        SendMessageW(g_graf.h, WM_CAPTURECHANGED, 0, 0); ReleaseCapture(); CONFERE(g_d.ps[1].ks.size() == 3);
+        volta();
+        const auto eram = g_ativas; g_ativas = {"n1,1,0,M"};
+        aplicar(kProntas[7].c); CONFERE(g_d.ps[0].ks.size() == 3);
+        g_sobre = {kKf, 0, 2, 0}; comando(kSuave); CONFERE(g_d.ps[0].ks.size() == 2 && g_sobre.b == 2 && dica().empty());
+        gravacao(p); g_sobre = {}; g_gravando = 0; g_ativas = eram; volta();
+    }
     // mover na lista do Premiere: ele guarda a velocidade, e a curva passaria do ponto
     {
         struct T { double seg, v, a[4]; int m = 5; };
