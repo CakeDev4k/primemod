@@ -60,7 +60,7 @@ O Premiere chega aos mods pelo atalho `com.threshold.modspremiere`, em `%APPDATA
 foto, e o próprio Premiere confirma que leu a foto certa antes de qualquer prova. No fim voltam o atalho, as opções dos mods no registro e o
 layout do Premiere.
 
-- Com um Premiere aberto fora da bancada, ela não mexe em nada: devolve a vez e espera ele fechar.
+- Com um Premiere aberto fora da bancada, ou menos de 8 GB de memória virtual livres, ela não mexe em nada: passa a vez, espera e volta ao lugar que tinha.
 - Se a pessoa abrir o Premiere no meio, o da bancada fecha e tudo volta. O mesmo ano só abre uma vez: se o dela não aparecer, abra de novo.
 - Se a conversa que pediu morrer, o `abrir.ps1` fecha o Premiere e devolve tudo sozinho.
 - Se o computador desligar no meio, a próxima prova devolve antes de começar. Para devolver já: `node bancada.mjs arrumar`.

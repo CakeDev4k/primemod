@@ -25,6 +25,8 @@ export const CASA = process.env.PRIMEMOD_BANCADA || path.join(os.homedir(), 'Pri
 const DA_LOJA = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WindowsApps', 'pwsh.exe'), PWSH = fs.existsSync(DA_LOJA) ? DA_LOJA : 'pwsh.exe';
 const dormir = (ms) => new Promise((f) => setTimeout(f, ms));
 const le = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+// Uma pasta que não sai agora não pode esconder o resultado: a limpeza de outra vez a leva.
+const apaga = (f) => { try { fs.rmSync(f, { recursive: true, force: true, maxRetries: 3 }); } catch { /* fica para a limpeza */ } };
 const minutos = (ms) => (ms < 90000 ? Math.round(ms / 1000) + ' s' : Math.round(ms / 60000) + ' min');
 export const maior = (ano) => (ano === 2020 ? 14 : ano - 2000);
 
@@ -83,17 +85,19 @@ export async function sessao({ ano, exe, provas, raiz = RAIZ, casa = CASA, mais 
   fs.writeFileSync(path.join(pasta, 'pedido.json'), JSON.stringify(pedido));
   const t = Date.now(), r = await pwsh([ABRIR, '-Pedido', path.join(pasta, 'pedido.json')]), e = le(path.join(pasta, 'estado.json')) || { fase: 'erro', motivo: r.saida.slice(-600) || 'o abridor não respondeu' };
   let saida = ''; try { saida = fs.readFileSync(path.join(pasta, 'saida.txt'), 'utf8').trim(); } catch { /* nem começou */ }
-  if (e.fase === 'ocupado') { const volta = path.join(casa, 'fotos', id); fs.mkdirSync(path.dirname(volta), { recursive: true }); fs.renameSync(copia, volta); fs.rmSync(pasta, { recursive: true, force: true }); return { ocupado: true, foto: volta }; }
+  if (e.fase === 'ocupado') { const volta = path.join(casa, 'fotos', id); fs.mkdirSync(path.dirname(volta), { recursive: true }); fs.renameSync(copia, volta); apaga(pasta); return { ocupado: true, foto: volta, motivo: e.motivo }; }
   const f = le(path.join(pasta, 'resultado.json')) || {}, janelas = (() => { try { return fs.readFileSync(path.join(pasta, 'janelas.txt'), 'utf8').trim(); } catch { return ''; } })();
   // Queda ao fechar também é defeito, mesmo com as provas todas certas.
   const caiu = /^0x[c8]/i.test(e.saiu || ''), certo = e.fase === 'pronto' && f.codigo === 0 && !caiu;
   const fim = { id, ano, versao: f.versao || '', marca, provas: provas.join(' ') || 'todas', certo, tela: f.tela || [], vale: e.fase === 'pronto' || e.motivo === 'O Premiere fechou no meio das provas', motivo: e.motivo || (caiu ? 'O Premiere caiu ao fechar' : ''), saiu: e.saiu, ms: Date.now() - t, quando: new Date().toISOString(), pasta };
   fs.appendFileSync(path.join(casa, 'historico.jsonl'), JSON.stringify(fim) + '\n');
-  if (!manter) { fs.rmSync(copia, { recursive: true, force: true }); limpar(casa); }
+  if (!manter) { apaga(copia); limpar(casa); }
   return { ...fim, saida, janelas };
 }
 // Guarda as 30 últimas: o texto de cada uma é pequeno, e é por ele que se descobre uma falha depois.
-function limpar(casa) { const d = path.join(casa, 'sessoes'), l = fs.readdirSync(d).sort(); for (const n of l.slice(0, -30)) { const e = le(path.join(d, n, 'estado.json')); if (!e || /^(pronto|parou|erro)$/.test(e.fase)) fs.rmSync(path.join(d, n), { recursive: true, force: true }); } }
+// As fotos que sobraram de um pedido que caiu saem depois de um dia: nenhum espera tanto.
+function limpar(casa) { const q = path.join(casa, 'fotos'); for (const n of fs.existsSync(q) ? fs.readdirSync(q) : []) if (Date.now() - fs.statSync(path.join(q, n)).mtimeMs > 24 * 3600000) apaga(path.join(q, n));
+  const d = path.join(casa, 'sessoes'), l = fs.readdirSync(d).sort(); for (const n of l.slice(0, -30)) { const e = le(path.join(d, n, 'estado.json')); if (!e || /^(pronto|parou|erro)$/.test(e.fase)) apaga(path.join(d, n)); } }
 
 // Do 2025 em diante o Premiere desenha direto na placa de vídeo, e numa área que ninguém vê o Windows não junta essa imagem: lá o mod não acha as faixas
 // nem a barra de ferramentas, e a prova reprova sem defeito nenhum. São as que usam estas quatro ferramentas. Escondido, só o 2020 e o 2024 as rodam.
@@ -168,17 +172,17 @@ async function provar(a) {
 
   // Uma foto por Premiere, todas tiradas agora: o que mudar na pasta depois disto não entra.
   const fotos = alvos.map((p) => { const f = path.join(CASA, 'fotos', `${Date.now()}-${process.pid}-${p.ano}`); foto(RAIZ, f, ''); return f; });
-  const sobra = () => { for (const f of fotos) if (f) fs.rmSync(f, { recursive: true, force: true }); }; process.on('exit', sobra);
+  const sobra = () => { for (const f of fotos) if (f) apaga(f); }; process.on('exit', sobra);
   let ruins = 0, faltou = 0;
   for (const [i, p] of alvos.entries()) {
     const visivel = naTela(a, p.ano, modo, PROVAS('')), so = separa(a, maior(p.ano), visivel, PROVAS(''));
     if (a.length && !so.roda.length) { faltou++; console.log(`NÃO PROVEI no Premiere ${p.ano}: ${so.tela.join(' ')}. ${NA_TELA}`); continue; }
-    for (let avisei = false; ;) {
-      const solta = await criarFila().entrar(`${nome}: ${a.join(' ') || 'todas as provas'} no Premiere ${p.ano}`, { prazo: 12 * 3600000, diz: (x) => console.log(x) });
+    const desde = Date.now(); for (let avisei = ''; ;) {
+      const solta = await criarFila().entrar(`${nome}: ${a.join(' ') || 'todas as provas'} no Premiere ${p.ano}`, { prazo: 12 * 3600000, desde, diz: (x) => console.log(x) });
       let r; try { console.log(`Provando no Premiere ${p.ano}, ${visivel ? 'na tela: não passe o mouse por cima nem abra outro' : 'escondido'}…`); r = await sessao({ ...p, provas: [...(mudou ? ['--mudou'] : []), ...a], marca, limite, visivel, manter, mais: { foto: fotos[i] } }); } finally { solta(); }
       if (r.ocupado) {
-        // A vez volta para a fila enquanto a pessoa usa o Premiere: quem prova no que está aberto não fica preso atrás.
-        fotos[i] = r.foto; if (!avisei) console.log('Há um Premiere aberto fora da bancada. Espero ele fechar'); avisei = true; await dormir(30000); continue;
+        // Passa a vez enquanto não dá, para quem prova no que está aberto não ficar preso atrás, e volta ao mesmo lugar da fila.
+        fotos[i] = r.foto; if (avisei !== r.motivo) console.log(r.motivo + '. Passo a vez e tento de novo'); avisei = r.motivo; await dormir(30000); continue;
       }
       fotos[i] = ''; if (r.saida) console.log(r.saida.split('\n').map((x) => '  ' + x).join('\n')); if (r.janelas && !r.certo) console.log('  Avisos abertos no Premiere:\n' + r.janelas.split('\n').map((x) => '    ' + x).join('\n'));
       console.log(resumo(r)); if (r.tela && r.tela.length) { faltou++; console.log('  Não provei: ' + r.tela.join(' ') + '. ' + NA_TELA); }

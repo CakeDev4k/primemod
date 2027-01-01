@@ -93,7 +93,10 @@ function Stop-Arvore([int] $id) { if (Test-Vivo $id) { taskkill.exe /PID $id /T 
 
 $relogio = [Diagnostics.Stopwatch]::StartNew(); $script:meu = 0; $filho = 0; $codigo = 1; $p = $null
 # Fora do try: aqui o finally nao pode devolver nada, porque trocaria o atalho debaixo de um Premiere aberto.
-if (Get-Abertos) { Write-Estado 'ocupado' 'Ha um Premiere aberto'; exit 3 }
+if (Get-Abertos) { Write-Estado 'ocupado' 'Ha um Premiere aberto fora da bancada'; exit 3 }
+# Quando a memoria acaba, o Windows fecha programas da pessoa e as provas falham sem defeito. Um Premiere com os auxiliares passa de 6 GB.
+$minimo = if ($null -ne $d.memoria) { $d.memoria } else { 8 }; $livre = (Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB
+if ($livre -lt $minimo) { Write-Estado 'ocupado' "Falta memoria no PC: preciso de $minimo GB"; exit 3 }
 $reg = "$($d.pasta)\registro.reg"; $perfil = "$($d.pasta)\perfil"; $guardei = $false
 try {
   [void](Restore-Atalhos)  # de uma sessao que caiu antes de devolver

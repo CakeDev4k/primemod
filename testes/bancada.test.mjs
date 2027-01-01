@@ -39,7 +39,7 @@ function monta(dentro, mais = {}) {
   fs.writeFileSync(corredor, `import fs from 'node:fs';import path from 'node:path';const d=JSON.parse(fs.readFileSync(process.argv[3],'utf8')),espera=(ms)=>new Promise((f)=>setTimeout(f,ms));
 const fim=(codigo)=>fs.writeFileSync(path.join(d.pasta,'resultado.json'),JSON.stringify({codigo,versao:'99.0'}));\n${dentro}`);
   const atalho = (x) => { const f = path.join(ext, 'com.threshold.' + x); return fs.existsSync(f) ? fs.realpathSync(f) : ''; };
-  const roda = (o = {}) => sessao({ ano: 2099, exe, provas: ['uma'], casa, marca: 'teste', limite: 2, ...o, mais: { foto, pedido: { ensaio: true, processo: FALSO, extensoes: ext, corredor, dados: path.join(d, 'dados'), area: `PrimeModTeste${process.pid}-${n}`, ...mais, ...o.pedido } } });
+  const roda = (o = {}) => sessao({ ano: 2099, exe, provas: ['uma'], casa, marca: 'teste', limite: 2, ...o, mais: { foto, pedido: { ensaio: true, memoria: 0, processo: FALSO, extensoes: ext, corredor, dados: path.join(d, 'dados'), area: `PrimeModTeste${process.pid}-${n}`, ...mais, ...o.pedido } } });
   const igual = () => { assert.deepEqual(fs.readdirSync(path.join(d, 'dados')).filter((x) => x !== 'da-pessoa'), []); assert.equal(atalho('modspremiere'), fs.realpathSync(da)); assert.equal(atalho('bancada'), ''); assert.equal(fs.readFileSync(path.join(da, 'dela.txt'), 'utf8'), 'da pessoa'); assert.ok(!fs.existsSync(path.join(casa, 'atalhos.json'))); };
   return { d, ext, casa, foto, roda, igual, atalho };
 }
@@ -70,6 +70,9 @@ test('bancada', { ...op, timeout: 400000 }, async (t) => {
   await t.test('com um Premiere da pessoa aberto não mexe em nada, e guarda a foto', async () => {
     const b = monta('fim(0);'), p = dela(); await dormir(700);
     try { const r = await b.roda(); assert.equal(r.ocupado, true); assert.ok(fs.existsSync(path.join(r.foto, 'bin'))); b.igual(); assert.equal(abertos(), 1); } finally { p.kill(); }
+  });
+  await t.test('sem memória no PC não abre nada, e diz por quê', async () => {
+    const b = monta('fim(0);', { memoria: 1e6 }), r = await b.roda(); assert.equal(r.ocupado, true); assert.match(r.motivo, /Falta memoria/); assert.ok(fs.existsSync(path.join(r.foto, 'bin'))); b.igual(); assert.equal(abertos(), 0);
   });
   await t.test('a pessoa abre o Premiere durante a prova: o dela fica, o da bancada sai, e o resultado não vale', async () => {
     const b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(60000);fim(0);`), q = b.roda(); let p;

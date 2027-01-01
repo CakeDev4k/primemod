@@ -25,27 +25,29 @@ export function criar({ pasta = PASTA, env = process.env, pid = process.pid, est
   const dono = path.join(pasta, 'dono.json'), vezDesde = path.join(pasta, 'pegou.json');
   // O Windows reaproveita o número do processo: sem sinal há muito tempo, não é mais ele.
   // O prazo é longo porque quem compila ou testa fica minutos sem poder dar sinal.
-  const morto = (f, d) => { try { return !d || !estaVivo(d.pid) || Date.now() - fs.statSync(f).mtimeMs > velho; } catch { return false; } };
+  // Sem memória, o Windows recusa até ler um arquivo (em 01/01/2027, "UNKNOWN: unknown error"). Ficha que não se deixou ler não é de morto:
+  // apagar a de quem está na vez poria duas provas juntas. De morto é a que se lê e não faz sentido.
+  const morto = (f, d) => { try { if (!d) { JSON.parse(fs.readFileSync(f, 'utf8')); return false; } } catch (e) { return e instanceof SyntaxError; } try { return !estaVivo(d.pid) || Date.now() - fs.statSync(f).mtimeMs > velho; } catch { return false; } };
   const espera = () => {
     const r = [];
-    for (const n of fs.readdirSync(pasta).filter((x) => /^espera-.*\.json$/.test(x)).sort()) { const f = path.join(pasta, n), d = le(f); if (morto(f, d)) some(f); else r.push({ ...d, arquivo: n }); }
+    for (const n of fs.readdirSync(pasta).filter((x) => /^espera-.*\.json$/.test(x)).sort()) { const f = path.join(pasta, n), d = le(f); if (morto(f, d)) some(f); else if (d) r.push({ ...d, arquivo: n }); }  // a que não abre é pulada: uma apagada que o Windows não soltou prenderia a fila inteira
     return r;
   };
   const estado = () => { fs.mkdirSync(pasta, { recursive: true }); const d = le(dono), p = le(vezDesde); return { dono: d && !morto(dono, d) ? { ...d, pegou: p && p.vez === d.vez ? p.pegou : 0 } : null, espera: espera() }; };
 
-  // Devolve a função que solta. `prazo` é quanto se espera pela vez.
-  async function entrar(quem, { prazo = 30 * 60000, diz = () => {} } = {}) {
+  // Devolve a função que solta. `prazo` é quanto se espera pela vez. `desde`: quem pegou a vez e não pôde usar volta ao lugar que tinha.
+  async function entrar(quem, { prazo = 30 * 60000, diz = () => {}, desde = Date.now() } = {}) {
     fs.mkdirSync(pasta, { recursive: true });
     const meu = env.PRIMEMOD_FILA, atual = le(dono);
     if (meu && atual && atual.vez === meu) return () => {};
-    const vez = randomUUID(), eu = { vez, pid, quem, desde: Date.now() };
+    const vez = randomUUID(), eu = { vez, pid, quem, desde };
     const senha = `espera-${String(eu.desde).padStart(15, '0')}-${vez}.json`, ficha = path.join(pasta, senha), novo = path.join(pasta, `novo-${vez}`);
     // Escrito à parte e posto no lugar já inteiro: ninguém lê pela metade.
     fs.writeFileSync(novo, JSON.stringify(eu)); fs.renameSync(novo, ficha);
     let dito = '', ultimo = Date.now();
     try {
       for (;;) {
-        const f = espera();
+        let f = []; try { f = espera(); } catch { /* recusado agora; tenta na próxima volta */ }
         if (f[0] && f[0].arquivo === senha) {
           const d = le(dono);
           if (fs.existsSync(dono) && morto(dono, d)) some(dono);

@@ -197,6 +197,19 @@ test('fila: dois processos nunca juntos, e na ordem de chegada', async (t) => {
   assert.equal(fs.readFileSync(log, 'utf8').trim(), 'e1 s1 e2 s2 e3 s3 e4 s4');
   assert.equal(F.estado().dono, null);
 });
+test('fila: quem não pôde usar a vez volta ao lugar dele, e ficha que não se deixa ler não é de morto', async (t) => {
+  const d = pasta(t), novo = () => criar({ pasta: d, env: {}, volta: 10 }), antes = Date.now() - 60000, ordem = [], a = await novo().entrar('a');
+  const fila = [novo().entrar('chegou depois').then((s) => { ordem.push('depois'); s(); }), novo().entrar('voltou', { desde: antes }).then((s) => { ordem.push('voltou'); s(); })];
+  await new Promise((f) => setTimeout(f, 60)); a(); await Promise.all(fila); assert.deepEqual(ordem, ['voltou', 'depois']);
+  // O Windows sem memória: a leitura falha por um instante. O dono continua na vez.
+  const b = await novo().entrar('na vez'), le = fs.readFileSync, lista = fs.readdirSync, ruim = () => { throw Object.assign(new Error('UNKNOWN: unknown error'), { code: 'UNKNOWN' }); };
+  const c = novo().entrar('espera', { prazo: 5000 }); fs.readFileSync = ruim; fs.readdirSync = ruim; try { await new Promise((f) => setTimeout(f, 80)); } finally { fs.readFileSync = le; fs.readdirSync = lista; }
+  assert.equal(novo().estado().dono.quem, 'na vez'); b(); (await c)();
+  // Apagada e presa pelo Windows: aparece na pasta e não abre. Quem vem atrás passa.
+  fs.writeFileSync(path.join(d, 'espera-000000000000001-presa.json'), '{}'); fs.readFileSync = (f, ...o) => (String(f).includes('presa') ? ruim() : le(f, ...o));
+  try { (await novo().entrar('atrás da presa', { prazo: 2000 }))(); assert.deepEqual(novo().estado().espera, []); } finally { fs.readFileSync = le; }
+});
+
 test('fila: filho passa direto, dono morto não prende, e a espera tem fim', async (t) => {
   const d = pasta(t), env = {}, F = criar({ pasta: d, env, volta: 10 }), a = await F.entrar('pai');
   (await criar({ pasta: d, env: { ...env }, volta: 10 }).entrar('filho', { prazo: 50 }))(); assert.equal(F.estado().dono.quem, 'pai');
