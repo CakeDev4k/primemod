@@ -1,5 +1,5 @@
 <!-- Gerado por docs/idiomas/gerar.mjs: não edite aqui. -->
-<p align="center"><a href="../../README.md">Português</a> · <a href="../../docs/idiomas/README.en.md">English</a> · <a href="../../docs/idiomas/README.es.md">Español</a> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <a href="../../docs/idiomas/README.ja.md">日本語</a> · <a href="../../docs/idiomas/README.ko.md">한국어</a> · <b>Русский</b> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="../../docs/idiomas/README.pt.md">Português</a> · <a href="../../docs/idiomas/README.es.md">Español</a> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <a href="../../docs/idiomas/README.ja.md">日本語</a> · <a href="../../docs/idiomas/README.ko.md">한국어</a> · <b>Русский</b> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
 
 <p align="center"><img src="../icone.png" width="140" alt="PrimeMod"></p>
 
@@ -349,7 +349,7 @@ Ctrl + V — и она на временной шкале.
 - Для Parenting и меток Parent нужен Premiere 25.6 или новее.
 - Выражения превращаются в ключевые кадры, поэтому видео экспортируется одинаково на любом ПК. Ctrl+Z их не отменяет: удаляйте их в самом поле.
 - Если монитор мерцает, отключите «Красить вокруг видео» в Теме.
-- Все подробности о каждом моде — в [README на португальском](../../README.md).
+- Все подробности о каждом моде — в [README на португальском](README.pt.md).
 
 ## От других авторов
 
