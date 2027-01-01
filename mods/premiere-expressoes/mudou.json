@@ -1,0 +1,13 @@
+{
+  "versao": "0.2.1",
+  "pt": ["Agora funciona no Premiere 2025, onde o mod não ligava"],
+  "en": ["Now works in Premiere 2025, where the mod would not turn on"],
+  "es": ["Ahora funciona en Premiere 2025, donde el mod no se activaba"],
+  "fr": ["Fonctionne maintenant dans Premiere 2025, où le mod ne s'activait pas"],
+  "de": ["Funktioniert jetzt in Premiere 2025, wo sich der Mod nicht einschalten ließ"],
+  "it": ["Ora funziona in Premiere 2025, dove la mod non si attivava"],
+  "ja": ["モッドが有効にならなかった Premiere 2025 でも使えるようになりました"],
+  "ko": ["모드가 켜지지 않던 Premiere 2025에서도 이제 작동합니다"],
+  "ru": ["Теперь работает в Premiere 2025, где мод не включался"],
+  "zh": ["现在可在 Premiere 2025 中使用，此前该模组无法启用"]
+}

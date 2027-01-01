@@ -75,9 +75,10 @@ struct Forma {
 inline Forma g_forma;
 using Achar = void* (*)(const char*, unsigned, unsigned);
 inline std::atomic<bool> g_largas{false};
-// Até o 24, a primeira linha de cada efeito que aceita máscara é a fileira de desenhar máscaras, sem nome (visto no 14.9 e no 24.0). Contada
+// Até o 25, a primeira linha de cada efeito que aceita máscara é a fileira de desenhar máscaras, sem nome (visto no 14.9, no 24.0 e no 25.5; no 26.5 já não há). Contada
 // como propriedade, o sinal saía na linha de baixo, e o clique numa caixinha, que também não tem nome no painel, abria a vizinha.
 inline bool g_fileiraDeMascaras = false;
+inline bool temFileira(int premiere) { return premiere < 26; }
 // No Premiere feito de DLLs as funções que tocam cada campo têm nome: o lugar do campo é lido na instrução delas.
 inline bool lerForma(Achar achar) {
     HMODULE efeitos = GetModuleHandleW(L"HandlerEffectControls.dll"), hsl = GetModuleHandleW(L"HSL.dll"), janelas = GetModuleHandleW(L"UIFramework.dll");
@@ -85,7 +86,8 @@ inline bool lerForma(Achar achar) {
     if (!efeitos || !hsl || !janelas) return false;
     auto campo = [](HMODULE m, const char* nome, std::initializer_list<int> abre, int bytes) {
         auto* p = (const unsigned char*)GetProcAddress(m, nome);
-        for (int i = 0; p && i < 64; i++) {
+        // Dois 0xcc seguidos: a função acabou, e o que vem depois é de outra.
+        for (int i = 0; p && i < 64 && (p[i] != 0xcc || p[i + 1] != 0xcc); i++) {
             if (!std::equal(abre.begin(), abre.end(), p + i, [](int a, unsigned char b) { return a == b; })) continue;
             int v = 0;
             memcpy(&v, p + i + abre.size(), bytes);
@@ -100,10 +102,35 @@ inline bool lerForma(Achar achar) {
         const int ini = campo(efeitos, n, {0x48, 0x8b, 0x59}, 1), fim = campo(efeitos, n, {0x48, 0x3b, 0x59}, 1);
         f.efeitos = fim == ini + 8 ? ini : 0;
     }
+    // No 25 a DLL do painel só exporta uma função (são 198 no 24.0). A lista herda do SubView, que continua com nome, e cada função fica na
+    // mesma posição nas duas tabelas. Repetida na tabela, não diz qual é.
+    auto posicao = [&](const char* nome) {
+        void **t = (void**)GetProcAddress(janelas, "??_7SubView@UIF@@6BCommander@1@@"), *q = (void*)GetProcAddress(janelas, nome);
+        int r = -1;
+        for (int i = 0; t && q && i < 60; i++) if (t[i] == q) { if (r >= 0) return -1; r = i; }
+        return r;
+    };
+    // Lá quem percorre a lista pergunta a ela onde começa e onde acaba. O lugar dela vale se for o mesmo nas duas perguntas.
+    if (const int n = f.efeitos <= 0 ? posicao("?SetBoundsSelf@SubView@UIF@@MEAAXAEBV?$RectT@H@geom@dvacore@@@Z") : -1; n >= 0) {
+        auto* p = (const unsigned char*)achar("EffectControlsListView@HandlerEffectControls@@", 8, n);
+        int ini = 0, fim = 0;
+        for (int i = 0; p && i < 96 && !fim; i++) {
+            if (p[i] == 0x48 && p[i + 1] == 0x83 && p[i + 2] == 0xe9 && p[i + 4] == 0xff && p[i + 5] == 0x15) ini = -(signed char)p[i + 3];  // sub rcx,-N ; call
+            if (p[i] == 0x48 && p[i + 1] == 0x81 && p[i + 2] == 0xc1 && p[i + 7] == 0xff && p[i + 8] == 0x15) memcpy(&ini, p + i + 3, 4);     // add rcx,N ; call
+            if ((p[i] & 0xfe) == 0x48 && p[i + 1] == 0x8d && (p[i + 2] & 0xf8) == 0x88 && p[i + 7] == 0xff && p[i + 8] == 0x15) memcpy(&fim, p + i + 3, 4);  // lea rcx,[lista+N] ; call
+        }
+        f.efeitos = ini == fim && fim > 0 && fim < 0x2000 ? fim : 0;
+    }
     f.filhos = campo(hsl, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@std@@@Z", {0x48, 0x83, 0xc1}, 1);
     if (!f.filhos) f.filhos = campo(hsl, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@boost@@@Z", {0x48, 0x83, 0xc1}, 1);  // 2020
+    // No 25 ela lê direto o fim e o compara com o que cabe, que vem logo depois. O começo é o vizinho de antes.
+    if (const char* n = "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@std@@@Z"; !f.filhos) {
+        const int fim = campo(hsl, n, {0x48, 0x8b, 0x51}, 1), cabe = campo(hsl, n, {0x48, 0x3b, 0x51}, 1);
+        f.filhos = fim > 8 && cabe == fim + 8 ? fim - 8 : 0;
+    }
     f.topo = campo(hsl, "?Top@EffectItem@HSL@@UEBAHXZ", {0x8b, 0x41}, 1);
     f.naoVale = campo(hsl, "?IsSetAside@EffectItem@HSL@@QEBA_NXZ", {0x0f, 0xb6, 0x81}, 4);
+    if (!f.naoVale) f.naoVale = campo(hsl, "?IsSetAside@EffectItem@HSL@@QEBA_NXZ", {0x0f, 0xb6, 0x41}, 1);  // no 25 o lugar cabe num byte
     f.rolou = campo(hsl, "?SetViewTopAndBottom@EffectItem@HSL@@UEAAXHH@Z", {0x89, 0x91}, 4);
     f.lugar = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?GetBounds@SubView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
     auto indice = [&](const char* classe, int base, std::initializer_list<int> onde, HMODULE m, const char* nome) {
@@ -113,6 +140,9 @@ inline bool lerForma(Achar achar) {
     };
     f.altura = indice("EffectItem@HSL@@", 0, {4, 3, 5, 2}, hsl, "?Height@EffectItem@HSL@@UEBAIXZ");
     f.desenha = indice("EffectControlsListView@HandlerEffectControls@@", 8, {28, 29, 27, 30, 32, 31, 33}, efeitos, "?PaintSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEAVDC@UIF@@@Z");
+    // Quem não tem a própria traz ali um salto (jmp [..]) para a do SubView, que serve a todos os painéis: essa não se intercepta.
+    if (const int n = f.desenha < 0 ? posicao("?PaintSelf@SubView@UIF@@MEAAXAEAVDC@2@@Z") : -1; n >= 0)
+        if (auto* p = (const unsigned char*)achar("EffectControlsListView@HandlerEffectControls@@", 8, n); p && (p[0] != 0xff || p[1] != 0x25)) f.desenha = n;
     if (f.desenha < 0 || !f.lugar || f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || f.altura < 0) return false;
     g_forma = f;
     // A letra do nome: quem desfaz o item deixa o nome vazio, e nele cabem 7 só se for larga. Sem isto, num Premiere em português, em que

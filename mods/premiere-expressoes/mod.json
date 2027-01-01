@@ -2,7 +2,7 @@
   "nome": "Expressões",
   "resumo": "No Effect Controls, em qualquer propriedade: Alt + clique no cronômetro abre a expressão, como no After",
   "autor": "Threshold Editor",
-  "versao": "0.2.0",
+  "versao": "0.2.1",
   "icone": "expressao",
   "grupo": "edicao",
   "ordem": 25,

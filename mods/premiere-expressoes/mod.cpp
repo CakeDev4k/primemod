@@ -839,7 +839,6 @@ decltype(&DispatchMessageA) DispatchMessageA_Original;
 LRESULT WINAPI DispatchMessageW_Hook(const MSG* m) { EmVoo voo; return m && !g_fim && barra(*m) ? 0 : DispatchMessageW_Original(m); }
 LRESULT WINAPI DispatchMessageA_Hook(const MSG* m) { EmVoo voo; return m && !g_fim && barra(*m) ? 0 : DispatchMessageA_Original(m); }
 
-// O 2025 trocou o visual do Premiere.
 int versaoMaior() {
     wchar_t exe[1024];
     const DWORD n = GetModuleFileNameW(nullptr, exe, 1024), t = n && n < 1024 ? GetFileVersionInfoSizeW(exe, nullptr) : 0;
@@ -852,7 +851,7 @@ int versaoMaior() {
 }  // namespace
 
 BOOL Wh_ModInit() {
-    lista::g_fileiraDeMascaras = versaoMaior() < 25;
+    lista::g_fileiraDeMascaras = lista::temFileira(versaoMaior());
     HMODULE motor = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void*)g_thApi->ganchar, &motor);
     auto achar = (lista::Achar)(void*)GetProcAddress(motor, "thVirtual");

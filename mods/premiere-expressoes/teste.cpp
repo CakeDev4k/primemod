@@ -63,15 +63,18 @@ template <class Forma, class Lista> static void conferirForma(int ano, const cha
     const Forma f = forma;
     printf("Premiere %d, %s: efeitos %x filhos %x topo %x vale %x rolou %x altura %d desenha %d letra %d\n", ano, quem, f.efeitos, f.filhos, f.topo, f.naoVale, f.rolou, f.altura, f.desenha, largas ? 2 : 1);
     CONFERE(ok && f.lugar);
-    // Lidos à mão no 14.9.0 e no 24.0.0.
+    // Lidos à mão no 14.9.0, no 24.0.0 e no 25.5.0. No 25 a DLL do painel só exporta uma função, e nada se acha pelo nome dela.
     if (ano == 2020) CONFERE(f.efeitos == 0x68 && f.filhos == 0x38 && f.topo == 0x70 && f.naoVale == 0x95 && f.rolou == 0xac && f.altura == 5 && f.desenha == 32);
-    if (ano == 2024) CONFERE(f.efeitos == 0x90 && f.filhos == 0x40 && f.topo == 0x78 && f.naoVale == 0xa5 && f.rolou == 0xbc && f.altura == 4 && f.desenha == 28);
+    if (ano == 2024) CONFERE(f.efeitos == 0x90 && f.filhos == 0x40 && f.topo == 0x78 && f.naoVale == 0xa5 && f.rolou == 0xbc && f.altura == 4 && f.desenha == 28 && largas);
+    if (ano == 2025) CONFERE(f.efeitos == 0x80 && f.filhos == 0x30 && f.topo == 0x68 && f.naoVale == 0x7d && f.rolou == 0x94 && f.altura == 2 && f.desenha == 29 && !largas);
     // Em português o primeiro nome da lista já é comprido, e tem de sair certo sem um curto antes dele. A tabela mora no programa.
     void** vt = g_programa.vt; void* era = vt[f.altura]; vt[f.altura] = (void*)+[](void*) { return 20; };
     alignas(8) static char ef[0x200], linha[0x200], painel[0x200]; for (char* p : {ef, linha, painel}) memset(p, 0, 0x200);
     alignas(8) static wchar_t texto[16] = L"Movimento"; void *par[] = {ef, nullptr}, *dentro[] = {linha, nullptr};
-    *(void***)ef = vt; char* n = ef + f.topo - 0x20; *(wchar_t**)n = texto; *(size_t*)(n + 0x10) = 9; *(size_t*)(n + 0x18) = 15; *(int*)(ef + f.topo) = 40; *(int*)(ef + f.rolou) = 12;
-    *(void***)linha = vt; n = linha + f.topo - 0x20; wcscpy((wchar_t*)n, L"Posição"); *(size_t*)(n + 0x10) = 7; *(size_t*)(n + 0x18) = 7;
+    // Do 25 em diante o nome é UTF-8, e até 15 letras ficam dentro do próprio objeto.
+    auto nomear = [&](char* n, const wchar_t* largo, const char* fino) { if (!largas) { strcpy(n, fino); *(size_t*)(n + 0x10) = strlen(fino); *(size_t*)(n + 0x18) = 15; return; } const size_t t = wcslen(largo); *(size_t*)(n + 0x10) = t; *(size_t*)(n + 0x18) = t > 7 ? 15 : 7; if (t > 7) *(const wchar_t**)n = largo; else wcscpy((wchar_t*)n, largo); };
+    *(void***)ef = vt; nomear(ef + f.topo - 0x20, texto, "Movimento"); *(int*)(ef + f.topo) = 40; *(int*)(ef + f.rolou) = 12;
+    *(void***)linha = vt; nomear(linha + f.topo - 0x20, L"Posição", "Posição");
     *(void***)(ef + f.filhos) = dentro; *(void***)(ef + f.filhos + 8) = dentro + 2;
     *(void***)(painel + f.efeitos) = par; *(void***)(painel + f.efeitos + 8) = par + 2;
     Lista l; CONFERE(ler(painel, l) && l.rolou == 12 && nome(l) == "Movimento");
@@ -86,6 +89,8 @@ int main() {
 
     cadaPremiereDeDlls([](int ano) {
         conferirForma<lista::Forma, lista::Lista>(ano, "Expressões", lista::g_forma, lista::g_largas, lista::lerForma, lista::ler, [](const lista::Lista& l) { return l.ps.empty() ? "" : l.ps[0].efeito; });
+        // A correção do 2025 saiu primeiro no Expressões. Até a deles sair, o Puppet e o Texto animado precisam recusar lá, e não ler o lugar errado.
+        if (ano == 2025) { CONFERE(!listaPuppet::lerForma(acharNaDll)); CONFERE(!listaTexto::lerForma(acharNaDll)); return; }
         conferirForma<listaPuppet::Forma, listaPuppet::Lista>(ano, "Puppet", listaPuppet::g_forma, listaPuppet::g_largas, listaPuppet::lerForma, listaPuppet::ler, [](const listaPuppet::Lista& l) { return l.efeitos.empty() ? "" : l.efeitos[0].nome; });
         conferirForma<listaTexto::Forma, listaTexto::Lista>(ano, "Texto animado", listaTexto::g_forma, listaTexto::g_largas, listaTexto::lerForma, listaTexto::ler, [](const listaTexto::Lista& l) { return l.efeitos.empty() ? "" : l.efeitos[0].nome; });
     });
@@ -106,7 +111,9 @@ int main() {
         CONFERE(e(0, "Motion", "Position", 0, 2, 0, 1, 20)); CONFERE(e(1, "Motion", "Scale Width", 0, 2, 0, 1, -1)); CONFERE(e(2, "Motion", "Rotation", 0, 2, 0, 1, 40));
         CONFERE(e(3, "Um efeito de nome bem comprido", "Amount", 0, 1, 0, 2, 140)); CONFERE(e(4, "Um efeito de nome bem comprido", "Amount", 0, 1, 1, 2, 160)); CONFERE(e(6, "Motion", "Position", 1, 2, 0, 1, -1));
     }
-    // Até o 24, a fileira das máscaras vem antes das propriedades: não conta na ordem nem entre as sem nome, e não se clica nela.
+    // Até o 25, a fileira das máscaras vem antes das propriedades: não conta na ordem nem entre as sem nome, e não se clica nela.
+    for (int p : {14, 24, 25}) CONFERE(lista::temFileira(p));
+    for (int p : {26, 27}) CONFERE(!lista::temFileira(p));
     { std::vector<Item*> fs = {item("Motion", 0, 60, true, false, {item("Position", 20, 20)}), item("Blur", 60, 100, true, false, {item("", 80, 20), item("Amount", 100, 20), item("", 120, 20)})}; std::vector<void*> qs; for (Item* e : fs) { qs.push_back(e->m); qs.push_back(nullptr); }
       char* outro = new char[0x200](); *(void***)outro = g_vt; *(void**)(outro + 0x90) = qs.data(); *(void**)(outro + 0x98) = qs.data() + qs.size();
       for (bool m : {true, false}) { lista::Lista x; lista::g_fileiraDeMascaras = m; CONFERE(lista::ler(outro, x) && x.ps.size() == 4); if (x.ps.size() != 4) continue; const int k = m ? 1 : 0;
