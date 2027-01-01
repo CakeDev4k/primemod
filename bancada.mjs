@@ -4,7 +4,7 @@
 //        --mudou                        só as provas do que mudou desde que passaram
 //        --pular-fora                   sem os testes de fora do Premiere
 //        --minutos 40                   quanto uma vez pode durar
-//        --visivel                      na tela da pessoa, e não escondido. Do 2025 em diante, só assim rodam as provas que acham as faixas pela imagem
+//        --visivel                      na tela da pessoa, e não escondido. Do 2025 em diante, só assim rodam as provas que leem a imagem da tela
 //   node bancada.mjs                    quem está usando, quem espera e os últimos resultados
 //   node bancada.mjs parar              fecha a prova de agora e passa a vez
 //   node bancada.mjs arrumar            devolve os atalhos que uma prova interrompida deixou trocados
@@ -54,6 +54,11 @@ export function velhas(raiz = RAIZ) {
 export function foto(raiz, para, id) {
   const lista = git(raiz, 'ls-files', '-z', '-c', '-o', '--exclude-standard').split('\0').filter((f) => f && !/^(docs|\.github)\//.test(f));
   for (const f of [...new Set([...lista, ...soDaqui(raiz)])]) if (fs.existsSync(path.join(raiz, f))) copiar(path.join(raiz, f), path.join(para, f));
+  // Os projetos prontos de cada versão ficam fora do git, e só na pasta principal. Aqui vai uma cópia, sem as pastas que o Premiere cria ao lado.
+  for (const d of [raiz, (copias(raiz)[0] || { pasta: raiz }).pasta]) for (const v of ['', '14', '24', '25', '26']) {
+    const de = path.join(d, 'testes', 'bancada', 'projeto', v), ate = path.join(para, 'testes', 'bancada', 'projeto', v);
+    for (const n of fs.existsSync(de) ? fs.readdirSync(de) : []) if (/^teste-parent(-\d+|-pesado)?\.prproj$/.test(n) && !fs.existsSync(path.join(ate, n))) copiar(path.join(de, n), path.join(ate, n));
+  }
   copiar(path.join(raiz, 'bin'), path.join(para, 'bin')); fs.writeFileSync(path.join(para, 'bin', 'copia.txt'), id);
 }
 
@@ -90,9 +95,9 @@ export async function sessao({ ano, exe, provas, raiz = RAIZ, casa = CASA, mais 
 // Guarda as 30 últimas: o texto de cada uma é pequeno, e é por ele que se descobre uma falha depois.
 function limpar(casa) { const d = path.join(casa, 'sessoes'), l = fs.readdirSync(d).sort(); for (const n of l.slice(0, -30)) { const e = le(path.join(d, n, 'estado.json')); if (!e || /^(pronto|parou|erro)$/.test(e.fase)) fs.rmSync(path.join(d, n), { recursive: true, force: true }); } }
 
-// Do 2025 em diante o Premiere desenha direto na placa de vídeo, e numa área que ninguém vê o Windows não junta essa imagem: lá o mod não acha as faixas,
-// e a prova reprova sem defeito nenhum. São as que usam estas duas ferramentas. Escondido, só o 2020 e o 2024 as rodam.
-export function pelaImagem(nome, tem, raiz = RAIZ) { try { return /clipe\.ps1|gestos\.ps1/.test(fs.readFileSync(path.join(raiz, 'testes', 'bancada', tem[nome][0]), 'utf8')); } catch { return false; } }
+// Do 2025 em diante o Premiere desenha direto na placa de vídeo, e numa área que ninguém vê o Windows não junta essa imagem: lá o mod não acha as faixas
+// nem a barra de ferramentas, e a prova reprova sem defeito nenhum. São as que usam estas quatro ferramentas. Escondido, só o 2020 e o 2024 as rodam.
+export function pelaImagem(nome, tem, raiz = RAIZ) { try { return /(clipe|gestos|puppet|expressoes)\.ps1/.test(fs.readFileSync(path.join(raiz, 'testes', 'bancada', tem[nome][0]), 'utf8')); } catch { return false; } }
 export const separa = (nomes, m, visivel, tem, raiz = RAIZ) => { const tela = visivel || m < 25 ? [] : nomes.filter((n) => pelaImagem(n, tem, raiz)); return { roda: nomes.filter((n) => !tela.includes(n)), tela }; };
 // Sem nenhum projeto aberto, o 2020 e o 2024 dão "Unknown error exception" só de ler app.project. A lista app.projects responde em todos.
 export const CRIAR = (f) => `var i,l=app.projects;for(i=0;l&&i<l.numProjects;i++)if(String(l[i].name)&&String(l[i].name).indexOf("teste-parent")!==0)throw new Error("Outro projeto aberto: "+l[i].name);return String(typeof app.newProject==="function"?app.newProject(${f}):qe.newProject(${f}));`;
@@ -127,7 +132,7 @@ async function dentro(arquivo) {
   diz('fim');
 }
 
-const NA_TELA = 'Ela acha as faixas pela imagem, que escondido não existe do 2025 em diante. Com o dono avisado, repita com --visivel: o Premiere abre na frente dele';
+const NA_TELA = 'Dependem da imagem da tela, que escondido não existe do 2025 em diante. Com o dono avisado, repita com --visivel: o Premiere abre na frente dele';
 export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}${r.tela && r.tela.length ? '  falta ver na tela: ' + r.tela.join(' ') : ''}`;
 function situacao() {
   const { dono, espera } = criarFila().estado(), ha = (d) => `${d.quem}, ${quanto(d)}`;

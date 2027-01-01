@@ -29,12 +29,15 @@ function Restore-Atalhos {
   Remove-Item -LiteralPath $guarda -Force
   $true
 }
+# O efeito do Puppet so aceita a posicao que a prova manda se este arquivo ja existir quando o Premiere abre. O texto diz que e nosso.
+$marca = "$(if ($d.dados) { $d.dados } else { "$env:LOCALAPPDATA\ThresholdMods" })\puppet-registrar"
+function Remove-Marca { if ((Test-Path -LiteralPath $marca) -and (Get-Content -LiteralPath $marca -Raw) -eq 'bancada') { Remove-Item -LiteralPath $marca -Force } }
 function Get-Abertos { @(Get-Process $nomeDoPremiere -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $script:meu } | ForEach-Object Id) }
 
 if ($Arrumar) {
   if (!(Test-Path -LiteralPath $guarda)) { 'Nada para arrumar'; exit 0 }
   if (Get-Abertos) { 'Ha um Premiere aberto. Feche e rode de novo: trocar o atalho com ele aberto misturaria duas versoes'; exit 1 }
-  [void](Restore-Atalhos); 'Atalhos devolvidos'; exit 0
+  [void](Restore-Atalhos); Remove-Marca; 'Atalhos devolvidos'; exit 0
 }
 
 Add-Type @'
@@ -109,6 +112,7 @@ try {
   $era = @($d.atalhos | ForEach-Object { [ordered]@{ nome = $_.nome; era = Get-Atalho $_.nome } })
   [IO.File]::WriteAllText($guarda, (ConvertTo-Json @($era) -Compress))
   foreach ($a in $d.atalhos) { Set-Atalho $a.nome $a.para }
+  if (!(Test-Path -LiteralPath $marca) -and (Test-Path -LiteralPath (Split-Path $marca))) { [IO.File]::WriteAllText($marca, 'bancada') }
 
   if (!$d.visivel) { [Area]::Criar($d.area) }
   $script:meu = [Area]::Abrir("`"$($d.exe)`"$(if ($d.argumentos) { " $($d.argumentos)" })", (Split-Path $d.exe), $true); $estado.pid = $script:meu
@@ -148,7 +152,7 @@ try {
     foreach ($q in Get-CimInstance Win32_Process -Filter "ParentProcessId=$($script:meu)" -ErrorAction SilentlyContinue) { if ($q.Name -match 'Crash|^CR') { Stop-Process -Id $q.ProcessId -Force -ErrorAction SilentlyContinue } }
   }
   # Com outro Premiere aberto, o atalho e o layout sao devolvidos assim mesmo: o certo e o da pessoa.
-  try { [void](Restore-Atalhos) } catch { Write-Estado 'erro' "Nao devolvi os atalhos: $($_.Exception.Message)"; $codigo = 1 }
+  try { [void](Restore-Atalhos); Remove-Marca } catch { Write-Estado 'erro' "Nao devolvi os atalhos: $($_.Exception.Message)"; $codigo = 1 }
   if ($guardei) {
     # Com o da pessoa ja aberto, so as escolhas dela: o resto e o motor dele que acabou de escrever.
     $volta = if (Get-Abertos) { "$reg.config" } else { $reg }
