@@ -33,7 +33,8 @@ for (const f of ['motor.dll', 'motor.sha256', 'carregar.exe']) fs.copyFileSync(p
   // Com o nome de verdade, o Windhawk instalado neste PC entraria junto.
   const f = path.join(bin, 'carregar.exe'), b = fs.readFileSync(f);
   let i = -1, n = 0;
-  while ((i = b.indexOf('Adobe Premiere Pro.exe', i + 1)) >= 0) { b.write('Adobe Premiere Pr0.exe', i); n++; }
+  // Só o fim do nome: conforme a versão, o Rust o guarda inteiro ou em dois pedaços de 16 letras, e o fim vem igual nos dois.
+  while ((i = b.indexOf('Premiere Pro.exe', i + 1)) >= 0) { b.write('Premiere Pr0.exe', i); n++; }
   assert.ok(n, 'nome não achado no carregador');
   // Ele roda fora do hospedeiro: sem isto gravaria no registro de verdade.
   for (i = -1, n = 0; (i = b.indexOf('Software\\ThresholdMods', i + 1)) >= 0;) { b.write('Software\\ThresholdModT', i); n++; }
@@ -96,6 +97,7 @@ test.before(() => {
   execFileSync(path.join(comp, 'bin', 'clang++.exe'), ['-DUNICODE', '-target', 'x86_64-w64-mingw32', '-static', path.join(pasta, 'testes', 'hospedeiro.cpp'), path.join(tmp, 'v.res'), '-o', exe, '-lgdi32', '-ladvapi32', '-luser32'], op);
   grava('Motor', 'Pasta', bin);
   grava('Motor', 'Detalhes', '1');
+  grava('Motor', 'Idioma', 'pt_BR'); // como o agente anota; sem isto os textos sairiam no idioma deste Windows
   grava(`Config\\${TEMA}`, 'Ligado', '1');
   grava(`Config\\${LEVE}`, 'Ligado', '1');
   grava(`Config\\${DUP}`, 'Ligado', '1');

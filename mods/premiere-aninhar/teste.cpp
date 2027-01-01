@@ -4,6 +4,7 @@
 #include <dwrite.h>
 #include <dwmapi.h>
 #include <string>
+#include <tuple>
 #include <stdlib.h>
 // Nada aqui pode aparecer na tela nem tirar o foco de quem usa o PC.
 static BOOL falsoMonitor(HMONITOR, MONITORINFO* m) { m->rcWork = {-6000, 0, -3000, 900}; return TRUE; }
@@ -46,8 +47,19 @@ int wmain(int, wchar_t** v) {
     std::wstring d = v[1];
     SetEnvironmentVariableW(L"LOCALAPPDATA", d.c_str());
     RegDeleteTreeW(HKEY_CURRENT_USER, TH_ESTADO);
-    for (auto l : {L"en_US", L"pt_BR"}) lerIdioma(std::wstring(L"C:\\Program Files\\Adobe\\Adobe Premiere Pro 2027\\Dictionaries\\") + l + L"\\zdictionary_PPRO_" + l + L".dat");
+    // O trecho dos dicionários que o mod lê, gravado como a Adobe grava: o teste vale também onde não há Premiere, como no GitHub.
+    for (auto [l, titulo, comeco, tirar] : {std::tuple{L"en_US", "Nested Sequence Name", "Nested Sequence @0", "Remove Attributes"}, {L"pt_BR", "Nome de sequência aninhada", "Sequência aninhada @0", "Remover atributos"}}) {
+        const std::wstring arq = d + L"\\zdictionary_PPRO_" + l + L".dat"; FILE* a = _wfopen(arq.c_str(), L"wb");
+        fprintf(a, "\xef\xbb\xbf\"$$$/=\"\r\n\"$$$/Premiere/DLG/NestedSequenceNameDialog/kResDLGNestedSequenceNameDialogTitle=%s\"\r\n\"$$$/Premiere/DLG/RemoveAttributesDialog/kResRemoveAttributesDialogTitle=%s\"\r\n\"$$$/Premiere/MZ/NestedSequenceNamePrefix=%s\"\r\n", titulo, tirar, comeco); fclose(a);
+        lerIdioma(arq);
+    }
     CONFERE(g_titulos[L"Nested Sequence Name"] == L"Nested Sequence " && g_titulos.size() == 2);
+    // Com o Premiere instalado, os dicionários dele têm de dar o mesmo que o trecho acima.
+    if (const std::wstring real = L"C:\\Program Files\\Adobe\\Adobe Premiere Pro 2027\\Dictionaries\\"; GetFileAttributesW(real.c_str()) != INVALID_FILE_ATTRIBUTES) {
+        const auto titulos = g_titulos; const auto remover = g_remover; g_titulos.clear(); g_remover.clear();
+        for (auto l : {L"en_US", L"pt_BR"}) lerIdioma(real + l + L"\\zdictionary_PPRO_" + l + L".dat");
+        CONFERE(g_titulos == titulos && g_remover == remover);
+    } else printf("sem o Premiere 2027 aqui: so o trecho guardado\n");
     WNDCLASSW c{}; c.lpfnWndProc = dela; c.lpszClassName = L"dlg"; c.hbrBackground = CreateSolidBrush(RGB(17, 25, 8)); RegisterClassW(&c);
     auto nova = [&](const wchar_t* t) { HWND h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"dlg", t, WS_POPUP, -4000, 300, 300, 134, nullptr, nullptr, nullptr, nullptr); ShowWindow(h, SW_SHOWNOACTIVATE); UpdateWindow(h); ativou(HCBT_ACTIVATE, (WPARAM)h, 0); bombear(120); return h; };
     HWND x = nova(L"Outra"); CONFERE(!g.h); DestroyWindow(x);

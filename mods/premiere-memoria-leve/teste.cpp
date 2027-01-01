@@ -14,9 +14,10 @@ int g_ruins = 0;
 void confere(bool ok, const char* nome) { printf("%s %s\n", ok ? "ok   " : "RUIM ", nome); g_ruins += !ok; }
 
 int main(int c, char** v) {
-    if (c > 1) {  // o limpador
-        HANDLE h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, FALSE, atoi(v[1]));
-        return EmptyWorkingSet(h) ? 0 : 1;
+    if (c > 1) {  // o limpador: sai com os MB que sobraram na RAM
+        HANDLE h = OpenProcess(PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, atoi(v[1]));
+        PROCESS_MEMORY_COUNTERS m{sizeof m};
+        return EmptyWorkingSet(h) && GetProcessMemoryInfo(h, &m, sizeof m) ? (int)(m.WorkingSetSize / MB) : 1 << 20;
     }
     setvbuf(stdout, nullptr, _IONBF, 0);
     // Registro de verdade fora do caminho.
@@ -78,8 +79,9 @@ int main(int c, char** v) {
     VirtualFree(livre, 0, MEM_RELEASE);  // sumiu depois do mapa
     char eu[300], cmd[400]; GetModuleFileNameA(nullptr, eu, 300); sprintf(cmd, "\"%s\" %lu", eu, GetCurrentProcessId());
     STARTUPINFOA si{sizeof si}; PROCESS_INFORMATION pi; CreateProcessA(nullptr, cmd, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
-    WaitForSingleObject(pi.hProcess, 5000);
-    const Bytes limpo = naRam(); ULONGLONG ini = GetTickCount64(), ate = 0;
+    // Quem mede e o limpador, na hora: daqui, com o PC ocupado, o mod ja teria comecado a trazer de volta.
+    DWORD sobrou = 1 << 20; if (WaitForSingleObject(pi.hProcess, 5000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &sobrou);
+    const Bytes limpo = sobrou * MB; ULONGLONG ini = GetTickCount64(), ate = 0;
     for (int i = 0; i < 200 && !ate; i++) { Sleep(20); if (naRam() > 1100 * MB) ate = GetTickCount64() - ini; }
     printf("      %llu -> %llu -> %llu MB em %llu ms\n", antes / MB, limpo / MB, naRam() / MB, ate);
     confere(limpo < 300 * MB && ate && ate < 1500, "limpeza desfeita em menos de 1,5 s");
