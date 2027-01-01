@@ -14,10 +14,15 @@ export const PASTA = path.join(process.env.PRIMEMOD_TEMP || os.tmpdir(), 'primem
 
 const le = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const some = (f) => { try { fs.unlinkSync(f); } catch { /* já saiu */ } };
+const min = (ms) => (ms < 90000 ? Math.round(ms / 1000) + ' s' : Math.round(ms / 60000) + ' min');
+// pegou só existe em quem está na vez; 0 é de uma cópia com a fila antiga, que não anota.
+export const quanto = (d, agora = Date.now()) => (d.pegou ? `há ${min(agora - d.pegou)} (esperou ${min(d.pegou - d.desde)})` : d.pegou === 0 ? `chegou há ${min(agora - d.desde)}` : `espera há ${min(agora - d.desde)}`);
 export const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 export function criar({ pasta = PASTA, env = process.env, pid = process.pid, estaVivo = vivo, volta = 250, sinal = 5000, velho = 20 * 60000 } = {}) {
-  const dono = path.join(pasta, 'dono.json');
+  // "desde" é a hora da chegada, e ler isso como tempo de uso já acusou quem tinha acabado de entrar. A hora de pegar a vez vai à parte:
+  // reescrever o dono.json deixaria um instante em que ele se lê vazio, e outro tomaria a vez.
+  const dono = path.join(pasta, 'dono.json'), vezDesde = path.join(pasta, 'pegou.json');
   // O Windows reaproveita o número do processo: sem sinal há muito tempo, não é mais ele.
   // O prazo é longo porque quem compila ou testa fica minutos sem poder dar sinal.
   const morto = (f, d) => { try { return !d || !estaVivo(d.pid) || Date.now() - fs.statSync(f).mtimeMs > velho; } catch { return false; } };
@@ -26,7 +31,7 @@ export function criar({ pasta = PASTA, env = process.env, pid = process.pid, est
     for (const n of fs.readdirSync(pasta).filter((x) => /^espera-.*\.json$/.test(x)).sort()) { const f = path.join(pasta, n), d = le(f); if (morto(f, d)) some(f); else r.push({ ...d, arquivo: n }); }
     return r;
   };
-  const estado = () => { fs.mkdirSync(pasta, { recursive: true }); const d = le(dono); return { dono: d && !morto(dono, d) ? d : null, espera: espera() }; };
+  const estado = () => { fs.mkdirSync(pasta, { recursive: true }); const d = le(dono), p = le(vezDesde); return { dono: d && !morto(dono, d) ? { ...d, pegou: p && p.vez === d.vez ? p.pegou : 0 } : null, espera: espera() }; };
 
   // Devolve a função que solta. `prazo` é quanto se espera pela vez.
   async function entrar(quem, { prazo = 30 * 60000, diz = () => {} } = {}) {
@@ -53,7 +58,7 @@ export function criar({ pasta = PASTA, env = process.env, pid = process.pid, est
         await dormir(volta);
       }
     } finally { some(ficha); }
-    env.PRIMEMOD_FILA = vez;
+    env.PRIMEMOD_FILA = vez; try { fs.writeFileSync(vezDesde, JSON.stringify({ vez, pegou: Date.now() })); } catch { /* só faz falta para mostrar */ }
     const bate = setInterval(() => { try { if (le(dono)?.vez === vez) fs.utimesSync(dono, new Date(), new Date()); } catch { /* na próxima */ } }, sinal);
     bate.unref();
     let solto = false;
@@ -65,7 +70,7 @@ export function criar({ pasta = PASTA, env = process.env, pid = process.pid, est
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const F = criar(), ha = (d) => `${d.quem}, processo ${d.pid}, há ${Math.round((Date.now() - d.desde) / 1000)} s`;
+  const F = criar(), ha = (d) => `${d.quem}, processo ${d.pid}, ${quanto(d)}`;
   if (process.argv[2] === 'soltar') F.soltar();
   const { dono, espera } = F.estado();
   console.log(dono ? 'Usando: ' + ha(dono) : 'Livre');

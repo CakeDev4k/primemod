@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { criar } from './bancada/fila.mjs';
+import { criar, quanto } from './bancada/fila.mjs';
 import { abrir, lerTexto, conferir, comparar, sequencias } from './bancada/projeto-lido.mjs';
 import { pesado } from './bancada/projeto-pesado.mjs';
 import { provar, doPremiere, projetoLimpo } from './bancada/salvar.mjs';
@@ -201,6 +201,7 @@ test('fila: filho passa direto, dono morto não prende, e a espera tem fim', asy
   const d = pasta(t), env = {}, F = criar({ pasta: d, env, volta: 10 }), a = await F.entrar('pai');
   (await criar({ pasta: d, env: { ...env }, volta: 10 }).entrar('filho', { prazo: 50 }))(); assert.equal(F.estado().dono.quem, 'pai');
   await assert.rejects(criar({ pasta: d, env: {}, volta: 10 }).entrar('outro', { prazo: 60 }), /não ficou livre.*pai/);
+  const { dono } = F.estado(); assert.ok(dono.pegou >= dono.desde); assert.match(quanto({ desde: 0, pegou: 3000000 }, 3180000), /^há 3 min \(esperou 50 min\)$/); assert.match(quanto({ desde: 0, pegou: 0 }, 120000), /^chegou há 2 min$/); assert.match(quanto({ desde: 0 }, 60000), /^espera há 60 s$/);
   assert.equal(F.estado().espera.length, 0); a();
   fs.writeFileSync(path.join(d, 'dono.json'), JSON.stringify({ vez: 'x', pid: 1, quem: 'caiu', desde: 0 }));
   (await criar({ pasta: d, env: {}, volta: 10, estaVivo: (p) => p !== 1 }).entrar('novo', { prazo: 2000 }))();

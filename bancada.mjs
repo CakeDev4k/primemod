@@ -16,7 +16,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { criar as criarFila } from './testes/bancada/fila.mjs';
+import { criar as criarFila, quanto } from './testes/bancada/fila.mjs';
 import { copiar, copias, git, mexidos, soDaqui } from './copia.mjs';
 const RAIZ = path.dirname(fileURLToPath(import.meta.url)), EU = fileURLToPath(import.meta.url), ABRIR = path.join(RAIZ, 'testes', 'bancada', 'abrir.ps1');
 // Fora do AppData: o que um app empacotado grava lá, o Premiere pode não ver.
@@ -120,7 +120,7 @@ async function dentro(arquivo) {
 
 export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}`;
 function situacao() {
-  const { dono, espera } = criarFila().estado(), ha = (d) => `${d.quem}, há ${minutos(Date.now() - d.desde)}`;
+  const { dono, espera } = criarFila().estado(), ha = (d) => `${d.quem}, ${quanto(d)}`;
   console.log(dono ? 'Usando: ' + ha(dono) : 'Livre'); for (const e of espera) console.log('Espera: ' + ha(e));
   const a = agora(); if (a) console.log(`Na bancada: Premiere ${a.pedido.ano}, ${a.estado.fase}, ${a.pasta}`);
   if (fs.existsSync(path.join(CASA, 'atalhos.json')) && !a) console.log('Uma prova parou no meio e deixou os atalhos trocados. Rode: node bancada.mjs arrumar');
