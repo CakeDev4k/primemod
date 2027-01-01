@@ -6,7 +6,7 @@
 Cada mod tem o seu interruptor: ligue só o que quiser, com o Premiere aberto.</p>
 
 <p align="center">
-<a href="https://github.com/CakeDev4k/primemod/releases/latest"><img src="docs/baixar-windows.svg" height="52" alt="Baixar para Windows"></a>
+<a href="https://github.com/CakeDev4k/primemod/releases/download/v0.2.0/PrimeMod_0.2.0_x64-setup.exe"><img src="docs/baixar-windows.svg" height="52" alt="Baixar para Windows"></a>
 <a href="https://github.com/CakeDev4k/primemod/releases/latest"><img src="docs/baixar-mac.svg" height="52" alt="Baixar para Mac"></a>
 </p>
 
