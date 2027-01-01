@@ -1,0 +1,126 @@
+// node --test testes/bancada.test.mjs     (a bancada e as cópias, com um Premiere de mentira: nada aqui toca no de verdade)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { sessao, quais, velhas, premieres, resumo } from '../bancada.mjs';
+import { nova, tirar, lista, copias } from '../copia.mjs';
+const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url))), CLANG = 'C:\\Program Files\\Windhawk\\Compiler\\bin\\clang++.exe', FALSO = 'Premiere Falso';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bancada é ')), dormir = (ms) => new Promise((f) => setTimeout(f, ms));
+test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10 }));
+const exe = path.join(tmp, FALSO + '.exe'), semClang = process.platform !== 'win32' || !fs.existsSync(CLANG);
+if (!semClang) {
+  const c = path.join(tmp, 'falso.cpp');
+  // cai <ms>: morre sozinho. caifim: cai ao fechar. teima: não fecha quando pedem.
+  fs.writeFileSync(c, `#include <windows.h>
+#include <string.h>
+#include <stdlib.h>
+static const char* a; static LRESULT CALLBACK f(HWND h, UINT m, WPARAM w, LPARAM l) {
+  if (m == WM_TIMER) TerminateProcess(GetCurrentProcess(), 0xC0000005);
+  if (m == WM_CLOSE) { if (strstr(a, "teima")) return 0; if (strstr(a, "caifim")) TerminateProcess(GetCurrentProcess(), 0xC0000005); PostQuitMessage(0); return 0; }
+  return DefWindowProcA(h, m, w, l); }
+int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR s, int) { a = s; WNDCLASSA c{}; c.lpfnWndProc = f; c.hInstance = i; c.lpszClassName = "Premiere Pro"; RegisterClassA(&c);
+  HWND h = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "Premiere Pro", "falso", WS_POPUP, 0, 0, 40, 40, 0, 0, i, 0); ShowWindow(h, strstr(s, "pessoa") ? SW_HIDE : SW_SHOWNA);
+  if (const char* q = strstr(s, "cai ")) SetTimer(h, 1, atoi(q + 4), 0); MSG m; while (GetMessageA(&m, 0, 0, 0) > 0) DispatchMessageA(&m); return 0; }`);
+  const r = spawnSync(CLANG, ['-static', '-mwindows', '-target', 'x86_64-w64-mingw32', c, '-o', exe], { encoding: 'utf8', windowsHide: true, cwd: path.dirname(path.dirname(CLANG)) });
+  assert.equal(r.status, 0, r.stderr);
+}
+let n = 0;
+// Uma casa, uma pasta de extensões e uma foto, tudo de mentira. dentro: o que as provas fariam.
+function monta(dentro, mais = {}) {
+  const d = path.join(tmp, 'c' + ++n), ext = path.join(d, 'extensions'), casa = path.join(d, 'casa'), foto = path.join(d, 'foto'), da = path.join(d, 'da pessoa');
+  for (const x of [ext, casa, da, path.join(foto, 'bin'), path.join(foto, 'testes', 'bancada', 'ponte-cep')]) fs.mkdirSync(x, { recursive: true });
+  fs.writeFileSync(path.join(da, 'dela.txt'), 'da pessoa'); fs.symlinkSync(da, path.join(ext, 'com.threshold.modspremiere'), 'junction');
+  const corredor = path.join(d, 'corredor.mjs');
+  fs.writeFileSync(corredor, `import fs from 'node:fs';import path from 'node:path';const d=JSON.parse(fs.readFileSync(process.argv[3],'utf8')),espera=(ms)=>new Promise((f)=>setTimeout(f,ms));
+const fim=(codigo)=>fs.writeFileSync(path.join(d.pasta,'resultado.json'),JSON.stringify({codigo,versao:'99.0'}));\n${dentro}`);
+  const atalho = (x) => { const f = path.join(ext, 'com.threshold.' + x); return fs.existsSync(f) ? fs.realpathSync(f) : ''; };
+  const roda = (o = {}) => sessao({ ano: 2099, exe, provas: ['uma'], casa, marca: 'teste', limite: 2, ...o, mais: { foto, pedido: { ensaio: true, processo: FALSO, extensoes: ext, corredor, area: `PrimeModTeste${process.pid}-${n}`, ...mais, ...o.pedido } } });
+  const igual = () => { assert.equal(atalho('modspremiere'), fs.realpathSync(da)); assert.equal(atalho('bancada'), ''); assert.equal(fs.readFileSync(path.join(da, 'dela.txt'), 'utf8'), 'da pessoa'); assert.ok(!fs.existsSync(path.join(casa, 'atalhos.json'))); };
+  return { d, ext, casa, foto, roda, igual, atalho };
+}
+const abertos = () => spawnSync('tasklist', ['/FI', `IMAGENAME eq ${FALSO}.exe`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true }).stdout.split('\n').filter((l) => l.includes(FALSO)).length;
+const dela = (...a) => spawn(exe, ['pessoa', ...a], { stdio: 'ignore' });
+const op = { skip: semClang && 'precisa do compilador do Windhawk', timeout: 120000 };
+
+test('bancada', { ...op, timeout: 400000 }, async (t) => {
+  await t.test('o Premiere lê a foto pedida, e no fim o atalho da pessoa volta', async () => {
+    const b = monta(`const f=path.join(d.extensoes,'com.threshold.modspremiere');console.log('li '+fs.readFileSync(path.join(f,'bin','copia.txt'),'utf8'));console.log('ponte '+fs.existsSync(path.join(d.extensoes,'com.threshold.bancada')));console.log('versao '+process.env.TH_PREMIERE+' pid '+(Number(process.env.PRIMEMOD_PREMIERE)>0));fim(0);`);
+    const r = await b.roda();
+    assert.equal(r.certo, true, JSON.stringify(r)); assert.equal(r.saiu, '0x0'); assert.match(r.saida, new RegExp('li ' + r.id)); assert.match(r.saida, /ponte true/); assert.match(r.saida, /versao 99 pid true/);
+    b.igual(); assert.equal(abertos(), 0); assert.ok(!fs.existsSync(path.join(r.pasta, 'copia')));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(b.casa, 'historico.jsonl'), 'utf8')).id, r.id); assert.match(resumo(r), /^ok .*2099.*uma.*teste/);
+  });
+  await t.test('prova que falha reprova, e a saída vem inteira', async () => {
+    const b = monta(`console.log('FALHOU ção');fim(1);`), r = await b.roda(); assert.equal(r.certo, false); assert.equal(r.vale, true); assert.match(r.saida, /FALHOU ção/); b.igual();
+  });
+  await t.test('o Premiere cai no meio: para logo, reprova e devolve tudo', async () => {
+    const b = monta(`await espera(60000);fim(0);`, { argumentos: 'cai 2500' }), t0 = Date.now(), r = await b.roda();
+    assert.equal(r.certo, false); assert.equal(r.vale, true); assert.match(r.motivo, /fechou no meio/); assert.equal(r.saiu, '0xc0000005'); assert.ok(Date.now() - t0 < 30000); b.igual();
+  });
+  await t.test('cair ao fechar também reprova', async () => { const b = monta('fim(0);', { argumentos: 'caifim' }), r = await b.roda(); assert.equal(r.certo, false); assert.match(r.motivo, /ao fechar/); b.igual(); });
+  await t.test('com um Premiere da pessoa aberto não mexe em nada, e guarda a foto', async () => {
+    const b = monta('fim(0);'), p = dela(); await dormir(700);
+    try { const r = await b.roda(); assert.equal(r.ocupado, true); assert.ok(fs.existsSync(path.join(r.foto, 'bin'))); b.igual(); assert.equal(abertos(), 1); } finally { p.kill(); }
+  });
+  await t.test('a pessoa abre o Premiere durante a prova: o dela fica, o da bancada sai, e o resultado não vale', async () => {
+    const b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(60000);fim(0);`), q = b.roda(); let p;
+    try {
+      for (let i = 0; i < 200 && !fs.existsSync(path.join(b.casa, 'comecou')); i++) await dormir(100);
+      p = dela(); const r = await q; assert.equal(r.certo, false); assert.equal(r.vale, false); assert.match(r.motivo, /Outro Premiere/); b.igual(); assert.equal(abertos(), 1); assert.equal(p.exitCode, null);
+    } finally { if (p) p.kill(); }
+  });
+  await t.test('quem pediu morre: o Premiere fecha e o atalho volta mesmo assim', async () => {
+    const dono = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' }), b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(60000);`, { dono: dono.pid }), q = b.roda();
+    for (let i = 0; i < 200 && !fs.existsSync(path.join(b.casa, 'comecou')); i++) await dormir(100);
+    dono.kill(); const r = await q; assert.match(r.motivo, /Quem pediu saiu/); b.igual(); assert.equal(abertos(), 0);
+  });
+  await t.test('uma sessão cortada no meio: a próxima devolve antes de trocar, e arrumar devolve sozinho', async () => {
+    const b = monta('fim(0);'), f = path.join(b.ext, 'com.threshold.modspremiere'), era = fs.readlinkSync(f).replace(/[\\/]$/, ''), guarda = JSON.stringify([{ nome: 'com.threshold.modspremiere', era }, { nome: 'com.threshold.bancada', era: '' }]);
+    const corta = () => { fs.writeFileSync(path.join(b.casa, 'atalhos.json'), guarda); fs.rmdirSync(f); fs.symlinkSync(b.casa, f, 'junction'); fs.symlinkSync(b.casa, path.join(b.ext, 'com.threshold.bancada'), 'junction'); };
+    corta(); const r = await b.roda(); assert.equal(r.certo, true, JSON.stringify(r)); b.igual();
+    const arruma = () => spawnSync('pwsh', ['-NoProfile', '-Command', `$env:APPDATA='${path.join(b.d, 'roaming')}'; & '${path.join(RAIZ, 'testes', 'bancada', 'abrir.ps1')}' -Arrumar -Casa '${b.casa}'; exit $LASTEXITCODE`], { encoding: 'utf8', windowsHide: true });
+    const cep = path.join(b.d, 'roaming', 'Adobe', 'CEP'); fs.mkdirSync(cep, { recursive: true }); fs.renameSync(b.ext, path.join(cep, 'extensions'));
+    const g = path.join(cep, 'extensions', 'com.threshold.modspremiere'); fs.writeFileSync(path.join(b.casa, 'atalhos.json'), guarda); fs.rmdirSync(g); fs.symlinkSync(b.casa, g, 'junction');
+    const s = arruma(); if (/Premiere aberto/.test(s.stdout)) { assert.equal(fs.realpathSync(g), fs.realpathSync(b.casa)); return; } // há um de verdade aberto agora: recusar é o certo
+    assert.equal(s.status, 0, s.stdout + s.stderr); assert.equal(fs.realpathSync(g), fs.realpathSync(era)); assert.match(arruma().stdout, /Nada para arrumar/);
+  });
+  await t.test('extensão instalada de verdade, e não atalho: recusa sem apagar', async () => {
+    const b = monta('fim(0);'), f = path.join(b.ext, 'com.threshold.modspremiere'); fs.rmdirSync(f); fs.mkdirSync(f); fs.writeFileSync(path.join(f, 'instalado.txt'), 'x');
+    const r = await b.roda(); assert.equal(r.certo, false); assert.match(r.motivo, /pasta de verdade/); assert.equal(fs.readFileSync(path.join(f, 'instalado.txt'), 'utf8'), 'x'); assert.equal(abertos(), 0);
+  });
+});
+
+test('quais Premieres: o mais novo, uma lista ou todos', () => {
+  const d = path.join(tmp, 'adobe'); for (const a of [2027, 2020, 2024]) { fs.mkdirSync(path.join(d, 'Adobe Premiere Pro ' + a), { recursive: true }); fs.writeFileSync(path.join(d, 'Adobe Premiere Pro ' + a, 'Adobe Premiere Pro.exe'), ''); }
+  const l = premieres('', d), anos = (p) => quais(p, l).map((x) => x.ano);
+  assert.deepEqual(anos(''), [2027]); assert.deepEqual(anos('todos'), [2020, 2024, 2027]); assert.deepEqual(anos('2024,2020'), [2024, 2020]); assert.throws(() => anos('2021'), /2021.*2020, 2024, 2027/); assert.throws(() => quais('', []), /nenhum/);
+});
+
+test('o que está velho: só o mod mexido, ou tudo quando muda o que é de todos', () => {
+  const d = path.join(tmp, 'velhas'), por = (f, h) => { const x = path.join(d, f); fs.mkdirSync(path.dirname(x), { recursive: true }); fs.writeFileSync(x, ''); fs.utimesSync(x, h, h); };
+  for (const m of ['premiere-a', 'premiere-b']) { por(`mods/${m}/mod.cpp`, 100); por(`bin/mods/${m}.dll`, 200); } por('nativo/src/lib.rs', 100); por('nativo/compat/x.h', 100); por('bin/motor.dll', 200); por('mods/_modelo/mod.cpp', 900);
+  assert.deepEqual(velhas(d), []); por('mods/premiere-a/teste.cpp', 300); assert.deepEqual(velhas(d), []); por('mods/premiere-a/achar.h', 300); assert.deepEqual(velhas(d), ['premiere-a']);
+  por('nativo/compat/x.h', 300); assert.equal(velhas(d), 'tudo'); por('nativo/compat/x.h', 100); por('nativo/src/lib.rs', 300); assert.equal(velhas(d), 'tudo');
+});
+
+test('cópias: nasce do commit com o que é só deste PC, e só sai quando nada se perde', (t) => {
+  const d = path.join(tmp, 'repo é'), p = path.join(d, 'principal'), cache = path.join(d, 'cache', 'target'), antes = process.env.PRIMEMOD_COPIAS; fs.mkdirSync(path.join(p, 'nativo'), { recursive: true }); process.env.PRIMEMOD_COPIAS = path.join(d, 'copias');
+  t.after(() => { if (antes === undefined) delete process.env.PRIMEMOD_COPIAS; else process.env.PRIMEMOD_COPIAS = antes; });
+  const g = (o, ...a) => { const r = spawnSync('git', ['-C', o, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); }, por = (f, x) => { fs.mkdirSync(path.dirname(path.join(p, f)), { recursive: true }); fs.writeFileSync(path.join(p, f), x); };
+  por('.gitignore', '/bin/\nnativo/target\n/CLAUDE.md\n*.log\nponte.local\n'); por('a.txt', 'um'); por('CLAUDE.md', 'regras'); por('x.log', 'não vai'); por('t/ponte.local', 'aqui'); por('bin/efeito/e.aex', 'efeito'); por('bin/motor.dll', 'de outro código');
+  fs.mkdirSync(path.join(cache, 'release', 'deps'), { recursive: true }); fs.writeFileSync(path.join(cache, 'release', 'deps', 'lib'), 'pronta'); fs.symlinkSync(cache, path.join(p, 'nativo', 'target'), 'junction');
+  g(p, 'init', '-q', '-b', 'main'); g(p, 'add', '.'); g(p, 'commit', '-qm', 'um'); por('a.txt', 'de outra conversa');
+  const ditos = [], o = { raiz: p, montar: false, diz: (x) => ditos.push(x) };
+  assert.throws(() => nova('Com Espaço', o), /minúsculas/); const c = nova('curvas', o), le = (f) => fs.readFileSync(path.join(c, f), 'utf8');
+  assert.equal(le('a.txt'), 'um'); assert.equal(le('CLAUDE.md'), 'regras'); assert.equal(le('t/ponte.local'), 'aqui'); assert.equal(le('bin/efeito/e.aex'), 'efeito'); assert.ok(!fs.existsSync(path.join(c, 'x.log'))); assert.ok(!fs.existsSync(path.join(c, 'bin', 'motor.dll')));
+  assert.equal(le('nativo/target/release/deps/lib'), 'pronta'); assert.equal(fs.realpathSync(path.join(c, 'nativo', 'target')), fs.realpathSync(cache) + '-curvas'); assert.match(ditos.join('\n'), /1 arquivos sem registro/);
+  assert.throws(() => nova('curvas', o), /Já existe/); assert.equal(copias(c)[0].pasta, fs.realpathSync(p)); assert.match(lista(p), /curvas {2}ramo curvas {2}tudo registrado/);
+  fs.writeFileSync(path.join(c, 'a.txt'), 'dois'); assert.throws(() => tirar('curvas', o), /1 arquivos sem registro/); g(c, 'commit', '-qam', 'dois'); assert.match(lista(p), /1 commits só aqui/);
+  tirar('curvas', o); assert.ok(!fs.existsSync(c)); assert.ok(!fs.existsSync(cache + '-curvas')); assert.equal(fs.readFileSync(path.join(cache, 'release', 'deps', 'lib'), 'utf8'), 'pronta'); assert.match(ditos.at(-1), /continua guardado, com 1 commits/);
+  nova('curvas', o); assert.equal(le('a.txt'), 'dois'); g(p, 'checkout', '-q', '--', 'a.txt'); g(p, 'merge', '-q', 'curvas'); tirar('curvas', o); assert.match(ditos.at(-1), /saiu junto/); assert.equal(g(p, 'branch', '--format=%(refname:short)'), 'main');
+  assert.throws(() => tirar('curvas', o), /Não achei/); assert.throws(() => tirar('', o), /Não achei/);
+});

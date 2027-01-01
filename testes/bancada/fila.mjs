@@ -9,7 +9,8 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const dormir = (ms) => new Promise((f) => setTimeout(f, ms));
 // Fora do repositório: as cópias dele dividem o mesmo Premiere.
-export const PASTA = path.join(os.tmpdir(), 'primemod-fila');
+// O testar.ps1 dá a cada cópia um TEMP só dela; a fila continua sendo uma só.
+export const PASTA = path.join(process.env.PRIMEMOD_TEMP || os.tmpdir(), 'primemod-fila');
 
 const le = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const some = (f) => { try { fs.unlinkSync(f); } catch { /* já saiu */ } };
