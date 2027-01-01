@@ -4,7 +4,7 @@
 //        --mudou                        só as provas do que mudou desde que passaram
 //        --pular-fora                   sem os testes de fora do Premiere
 //        --minutos 40                   quanto uma vez pode durar
-//        --visivel                      na tela da pessoa, e não escondido. Do 2025 em diante, só assim rodam as provas que leem a imagem da tela
+//        --visivel | --escondido        sem isto, abre escondido, e na tela só do 2025 em diante e quando uma das provas lê a imagem dela
 //   node bancada.mjs                    quem está usando, quem espera e os últimos resultados
 //   node bancada.mjs parar              fecha a prova de agora e passa a vez
 //   node bancada.mjs arrumar            devolve os atalhos que uma prova interrompida deixou trocados
@@ -98,6 +98,7 @@ function limpar(casa) { const d = path.join(casa, 'sessoes'), l = fs.readdirSync
 // Do 2025 em diante o Premiere desenha direto na placa de vídeo, e numa área que ninguém vê o Windows não junta essa imagem: lá o mod não acha as faixas
 // nem a barra de ferramentas, e a prova reprova sem defeito nenhum. São as que usam estas quatro ferramentas. Escondido, só o 2020 e o 2024 as rodam.
 export function pelaImagem(nome, tem, raiz = RAIZ) { try { return /(clipe|gestos|puppet|expressoes)\.ps1/.test(fs.readFileSync(path.join(raiz, 'testes', 'bancada', tem[nome][0]), 'utf8')); } catch { return false; } }
+export const naTela = (nomes, ano, { visivel, escondido }, tem, raiz = RAIZ) => visivel || (!escondido && separa(nomes.length ? nomes : Object.keys(tem), maior(ano), false, tem, raiz).tela.length > 0);
 export const separa = (nomes, m, visivel, tem, raiz = RAIZ) => { const tela = visivel || m < 25 ? [] : nomes.filter((n) => pelaImagem(n, tem, raiz)); return { roda: nomes.filter((n) => !tela.includes(n)), tela }; };
 // Sem nenhum projeto aberto, o 2020 e o 2024 dão "Unknown error exception" só de ler app.project. A lista app.projects responde em todos.
 export const CRIAR = (f) => `var i,l=app.projects;for(i=0;l&&i<l.numProjects;i++)if(String(l[i].name)&&String(l[i].name).indexOf("teste-parent")!==0)throw new Error("Outro projeto aberto: "+l[i].name);return String(typeof app.newProject==="function"?app.newProject(${f}):qe.newProject(${f}));`;
@@ -132,7 +133,7 @@ async function dentro(arquivo) {
   diz('fim');
 }
 
-const NA_TELA = 'Dependem da imagem da tela, que escondido não existe do 2025 em diante. Com o dono avisado, repita com --visivel: o Premiere abre na frente dele';
+const NA_TELA = 'Dependem da imagem da tela, que escondido não existe do 2025 em diante. Repita sem --escondido: o Premiere abre na tela';
 export const resumo = (r) => `${r.certo ? 'ok    ' : r.vale ? 'FALHOU' : 'NÃO VALEU'} Premiere ${r.ano}${r.versao ? ` (${r.versao})` : ''}  ${r.provas}  ${r.marca}  ${minutos(r.ms)}${r.motivo ? '  ' + r.motivo : ''}${r.tela && r.tela.length ? '  falta ver na tela: ' + r.tela.join(' ') : ''}`;
 function situacao() {
   const { dono, espera } = criarFila().estado(), ha = (d) => `${d.quem}, ${quanto(d)}`;
@@ -149,7 +150,7 @@ function agora() {
 
 async function provar(a) {
   const tira = (n) => { const i = a.indexOf(n); return i < 0 ? '' : a.splice(i, 2)[1] || ''; }, tem = (n) => { const i = a.indexOf(n); if (i >= 0) a.splice(i, 1); return i >= 0; };
-  const alvos = quais(tira('--premiere'), premieres()), limite = Number(tira('--minutos')) || 40, visivel = tem('--visivel'), pular = tem('--pular-fora'), manter = tem('--manter'), mudou = tem('--mudou');
+  const alvos = quais(tira('--premiere'), premieres()), limite = Number(tira('--minutos')) || 40, modo = { visivel: tem('--visivel'), escondido: tem('--escondido') }, pular = tem('--pular-fora'), manter = tem('--manter'), mudou = tem('--mudou');
   const { PROVAS, USA } = await import('./testar-premiere.mjs'), nao = a.find((q) => !Object.hasOwn(PROVAS(''), q));
   if (nao) throw new Error(`Não conheço a prova "${nao}". Tem: ${Object.keys(PROVAS('')).join(', ')}`);
   const nome = copias(RAIZ).findIndex((c) => path.resolve(c.pasta) === RAIZ) ? path.basename(RAIZ) : 'principal', n = mexidos(RAIZ), marca = `${nome} ${git(RAIZ, 'rev-parse', '--short', 'HEAD')}${n ? '+' + n : ''}`, t0 = Date.now();
@@ -170,11 +171,11 @@ async function provar(a) {
   const sobra = () => { for (const f of fotos) if (f) fs.rmSync(f, { recursive: true, force: true }); }; process.on('exit', sobra);
   let ruins = 0, faltou = 0;
   for (const [i, p] of alvos.entries()) {
-    const so = separa(a, maior(p.ano), visivel, PROVAS(''));
+    const visivel = naTela(a, p.ano, modo, PROVAS('')), so = separa(a, maior(p.ano), visivel, PROVAS(''));
     if (a.length && !so.roda.length) { faltou++; console.log(`NÃO PROVEI no Premiere ${p.ano}: ${so.tela.join(' ')}. ${NA_TELA}`); continue; }
     for (let avisei = false; ;) {
       const solta = await criarFila().entrar(`${nome}: ${a.join(' ') || 'todas as provas'} no Premiere ${p.ano}`, { prazo: 12 * 3600000, diz: (x) => console.log(x) });
-      let r; try { console.log(`Provando no Premiere ${p.ano}…`); r = await sessao({ ...p, provas: [...(mudou ? ['--mudou'] : []), ...a], marca, limite, visivel, manter, mais: { foto: fotos[i] } }); } finally { solta(); }
+      let r; try { console.log(`Provando no Premiere ${p.ano}, ${visivel ? 'na tela: não passe o mouse por cima nem abra outro' : 'escondido'}…`); r = await sessao({ ...p, provas: [...(mudou ? ['--mudou'] : []), ...a], marca, limite, visivel, manter, mais: { foto: fotos[i] } }); } finally { solta(); }
       if (r.ocupado) {
         // A vez volta para a fila enquanto a pessoa usa o Premiere: quem prova no que está aberto não fica preso atrás.
         fotos[i] = r.foto; if (!avisei) console.log('Há um Premiere aberto fora da bancada. Espero ele fechar'); avisei = true; await dormir(30000); continue;
@@ -195,6 +196,6 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(EU))
     else if (oque === 'provar') process.exit(await provar(a));
     else if (oque === 'parar') { const x = agora(); if (!x) throw new Error('A bancada não está provando nada'); fs.writeFileSync(path.join(x.pasta, 'parar'), ''); console.log('Pedi para parar. O Premiere dela fecha em instantes'); }
     else if (oque === 'arrumar') { const r = spawnSync(PWSH, ['-NoProfile', '-File', ABRIR, '-Arrumar', '-Casa', CASA], { encoding: 'utf8', windowsHide: true }); console.log((r.stdout + r.stderr).trim()); process.exit(r.status); }
-    else throw new Error('Uso: node bancada.mjs [provar [prova…] [--premiere 2020,2027 | todos] [--mudou] [--pular-fora] | parar | arrumar]');
+    else throw new Error('Uso: node bancada.mjs [provar [prova…] [--premiere 2020,2027 | todos] [--mudou] [--pular-fora] [--visivel | --escondido] | parar | arrumar]');
   } catch (e) { console.error(e.message); process.exit(1); }
 }

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { sessao, quais, velhas, premieres, resumo, separa, CRIAR, foto } from '../bancada.mjs';
+import { sessao, quais, velhas, premieres, resumo, separa, naTela, CRIAR, foto } from '../bancada.mjs';
 import { PROVAS } from '../testar-premiere.mjs';
 import { nova, tirar, lista, copias } from '../copia.mjs';
 const RAIZ = path.dirname(path.dirname(fileURLToPath(import.meta.url))), CLANG = 'C:\\Program Files\\Windhawk\\Compiler\\bin\\clang++.exe', FALSO = 'Premiere Falso ' + process.pid; // duas cópias podem testar juntas
@@ -102,6 +102,8 @@ test('bancada', { ...op, timeout: 400000 }, async (t) => {
 test('escondido do 2025 em diante não roda o que lê a imagem da tela; no 2024, e na tela, roda tudo', () => {
   const tem = PROVAS(''), l = ['versao', 'menus', 'curvas', 'gestos', 'exportar'], s = (m, v) => separa(l, m, v, tem);
   assert.deepEqual(s(27, false), { roda: ['versao', 'curvas', 'exportar'], tela: ['menus', 'gestos'] }); for (const r of [s(24, false), s(14, false), s(27, true)]) assert.deepEqual(r, { roda: l, tela: [] });
+  const t = (nomes, ano, modo = {}) => naTela(nomes, ano, modo, tem);
+  assert.deepEqual([t(['versao'], 2027), t(['versao', 'menus'], 2027), t([], 2025), t([], 2024), t(['menus'], 2020), t(['menus'], 2027, { escondido: true }), t(['versao'], 2020, { visivel: true })], [false, true, true, false, false, false, true]);
   // A lista sai do texto das provas: se uma ferramenta mudar de nome, isto avisa.
   assert.ok(separa(Object.keys(tem), 25, false, tem).tela.length >= 14);
 });
