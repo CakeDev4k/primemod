@@ -2312,20 +2312,15 @@ static void TestPaletteReadme() {
 
 static void TestShippedDefaults() {
     /*
-        Two layers ship off, each for its own reason. The UXP layer's effect
-        only a restart undoes, so it has to be the one the user turns on. The
-        monitor band is the one that patches entry points every D3D12 program
-        in the process shares and writes into a command list it does not own —
-        the widest blast radius in the mod, and the readme's own advice opens
-        with turning it off, so it is not the thing that runs unasked.
+        Every layer ships on, by the owner's decision (2027-01-01): people took
+        the unpainted band around the video for a bug. Two of them used to ship
+        off and still carry their cost: the UXP panels only follow after a
+        restart, and the monitor band is the one that hooks Direct3D, so it is
+        the first to turn off when a monitor misbehaves.
     */
-    for (const char* off : {"uxpPanels", "monitorBand"}) {
-        CHECK(!ShippedFlag(off));
-    }
-
-    // Every other layer is on.
     for (const char* on : {"dvauiHook", "brushHook", "nativeDarkMode",
-                           "menuHook", "gdiHook", "highlight"}) {
+                           "menuHook", "gdiHook", "highlight", "monitorBand",
+                           "uxpPanels"}) {
         CHECK(ShippedFlag(on));
     }
 }

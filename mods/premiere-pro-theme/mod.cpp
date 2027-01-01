@@ -2,7 +2,7 @@
 // @id              premiere-pro-theme
 // @name            Premiere Pro Theme
 // @description     Recolors the Adobe Premiere Pro interface — panels, timeline, monitors, window frame and menu bar — with a choice of very dark palettes.
-// @version         1.3.2
+// @version         1.3.3
 // @author          Threshold Editor
 // @license         MIT
 // @include         Adobe Premiere Pro.exe
@@ -244,7 +244,7 @@ Each layer has its own switch in the settings:
 - **UXP panels** — the Text panel, Import, Export, Quick Export, Progress,
   Preset Manager and the Home screen, which Premiere draws from stylesheets and
   design tokens of their own, including the newer copy of the Home screen
-  that Creative Cloud installs under Common Files. Off by default, because
+  that Creative Cloud installs under Common Files. On by default, although
   those panels only follow it across a restart.
 - **Palette highlight** — Premiere's blue, on the palettes that carry a
   highlight.
@@ -284,7 +284,7 @@ mod's process **exclusion** list and this one takes over.
 
 ## Known limitations
 
-**UXP panels change on restart**, which is why they are off by default.
+**UXP panels change on restart**, even though they are on by default.
 Premiere reads their files once, when a panel loads, and the mod recolors that
 read — a temporary copy, deleted as soon as it is closed; nothing on disk
 changes. So turning the switch on, a palette switch, and turning it back off or
@@ -316,7 +316,7 @@ is what a clip with an alpha channel is composited onto and what the monitor
 shows over a gap in the timeline, which is why a transparent PNG still sits on
 black.
 
-**Monitor band** is its own switch and it ships off, because this is the only
+**Monitor band** is its own switch. It ships on, but this is the only
 layer that hooks Direct3D — and on entry points every D3D12 program in the
 process shares, not on anything of Adobe's — and the only one that writes into
 a command list it does not own. Turn it on once the rest of the theme looks
@@ -540,11 +540,11 @@ This mod is MIT as well.
     Also intercepts the Direct2D brush factory and the UIFramework drawing
     primitives — surfaces painted without consulting the theme, which is most
     of the monitor and timeline chrome. Turn this off if a panel paints wrong.
-- monitorBand: false
+- monitorBand: true
   $name: Monitor band
   $description: >-
     The band around the picture in the Source and Program monitors, which
-    Premiere draws on the GPU. Off by default: this is the only layer that
+    Premiere draws on the GPU. On by default, but this is the only layer that
     hooks Direct3D, on entry points every D3D12 program in the process shares,
     and the only one that writes into a command list it does not own — so it is
     the one to turn on once the rest of the theme looks right on your build,
@@ -563,13 +563,13 @@ This mod is MIT as well.
 - gdiHook: true
   $name: GDI surfaces
   $description: Darkens GDI brushes, pens and text backgrounds created by Premiere's own modules.
-- uxpPanels: false
+- uxpPanels: true
   $name: UXP panels
   $description: >-
     The Text panel, Import, Export, Quick Export, Progress, Preset Manager and
     the Home screen, which Premiere draws from stylesheets and design tokens of
-    their own. Off by
-    default because those are read once, when a panel loads: this switch, a
+    their own. On by
+    default, but those are read once, when a panel loads: this switch, a
     palette change and disabling the mod all show there only after Premiere
     restarts.
 - highlight: true

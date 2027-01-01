@@ -2,7 +2,7 @@
   "nome": "Tema",
   "resumo": "Cores do Premiere",
   "autor": "Threshold Editor",
-  "versao": "1.3.2",
+  "versao": "1.3.3",
   "licenca": "MIT",
   "icone": "paleta",
   "grupo": "aparencia",
@@ -17,7 +17,7 @@
     { "tipo": "cor", "chave": "customTheme.surface", "nome": "Superfícies", "padrao": "#0E0E0E", "so": ["palette", "custom"], "dica": "O tom do meio: faixas e áreas internas" },
     { "tipo": "cor", "chave": "customTheme.raised", "nome": "Botões e campos", "padrao": "#161616", "so": ["palette", "custom"], "dica": "O que aparece por cima dos painéis" },
     { "tipo": "cor", "chave": "customTheme.border", "nome": "Bordas", "padrao": "#242424", "so": ["palette", "custom"], "dica": "Divisórias e contornos" },
-    { "tipo": "cor", "chave": "customTheme.monitor", "nome": "Em volta do vídeo", "padrao": "", "opcional": true, "so": ["palette", "custom"], "dica": "A faixa em volta da imagem nos monitores. Precisa de \"Faixa dos monitores\" ligada" },
+    { "tipo": "cor", "chave": "customTheme.monitor", "nome": "Em volta do vídeo", "padrao": "", "opcional": true, "so": ["palette", "custom"], "dica": "A faixa em volta da imagem nos monitores. Precisa de \"Pintar em volta do vídeo\" ligada" },
     { "tipo": "titulo", "nome": "Texto e destaque", "so": ["palette", "custom"] },
     { "tipo": "cor", "chave": "customTheme.text", "nome": "Texto", "padrao": "#E6E6E6", "so": ["palette", "custom"], "dica": "Texto dos menus e da barra de título" },
     { "tipo": "cor", "chave": "customTheme.disabledText", "nome": "Texto apagado", "padrao": "#777777", "opcional": true, "so": ["palette", "custom"], "dica": "Itens de menu desligados" },
@@ -27,13 +27,13 @@
     { "tipo": "faixa", "chave": "strength", "nome": "Intensidade", "padrao": "100", "min": 0, "max": 100, "un": "%", "dica": "Quanto da paleta cobre a cor original" },
     { "tipo": "faixa", "chave": "ceiling", "nome": "Até que brilho escurecer", "padrao": "28", "min": 5, "max": 60, "un": "%", "dica": "Acima disso a cor original fica. Alto demais apaga textos cinza" },
     { "tipo": "liga", "chave": "highlight", "nome": "Trocar o azul do Premiere", "padrao": "true", "dica": "Usa o destaque da paleta no lugar do azul. Botões que já estavam acesos na tela só trocam de cor quando o Premiere reabre" },
+    { "tipo": "liga", "chave": "monitorBand", "nome": "Pintar em volta do vídeo", "padrao": "true", "dica": "A área em volta da imagem nos monitores. Desligue se um monitor piscar ou falhar" },
     { "tipo": "titulo", "nome": "Avançado", "fechado": true },
     { "tipo": "liga", "chave": "dvauiHook", "nome": "Painéis e timeline", "padrao": "true", "dica": "A parte principal do tema" },
     { "tipo": "liga", "chave": "brushHook", "nome": "Preenchimentos diretos", "padrao": "true", "dica": "Desligue se algum painel aparecer pintado errado" },
     { "tipo": "liga", "chave": "menuHook", "nome": "Menus", "padrao": "true", "dica": "Barra File/Edit/Clip e os menus que abrem dela" },
     { "tipo": "liga", "chave": "nativeDarkMode", "nome": "Janelas do sistema", "padrao": "true", "dica": "Barra de título e caixas de diálogo escuras" },
     { "tipo": "liga", "chave": "gdiHook", "nome": "Partes antigas", "padrao": "true", "dica": "Áreas que o Premiere ainda desenha do jeito antigo" },
-    { "tipo": "liga", "chave": "monitorBand", "nome": "Faixa dos monitores", "padrao": "false", "dica": "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar" },
-    { "tipo": "liga", "chave": "uxpPanels", "nome": "Painéis novos", "padrao": "false", "dica": "Texto, Importar, Exportar e Início. Só muda no que abrir depois" }
+    { "tipo": "liga", "chave": "uxpPanels", "nome": "Painéis novos", "padrao": "true", "dica": "Texto, Importar, Exportar e Início. Só muda no que abrir depois" }
   ]
 }
