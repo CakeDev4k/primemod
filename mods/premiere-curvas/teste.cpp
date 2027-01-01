@@ -43,6 +43,28 @@ static BOOL falsaCopia(HDC m, int x, int y, int w, int h, HDC d, int dx, int dy,
 #include "mod.cpp"
 #include "versoes-teste.h"
 #include <memory>
+// Um painel de mentira: a função do lugar tem o código da do Premiere (27.0.1), porque é por ele que lugar.h a reconhece.
+namespace lugar {
+struct Falso {
+    void** tabela; float x, y, w, h, e;  // o lugar, na medida de 100%
+    static void* onde(void* n, float* r) { auto* f = (Falso*)n; r[0] = f->x * f->e; r[1] = f->y * f->e; r[2] = r[3] = f->e; return r; }
+    static int* miolo(void* n, int* r, bool) { auto* f = (Falso*)n; r[0] = (int)f->x; r[1] = (int)f->y; r[2] = (int)f->w; r[3] = (int)f->h; return r; }
+};
+// Troca a função por esta, e o painel de painel + 0x40 por f.
+inline Funcao falsa(Falso& f) {
+    static void* tabela[10]; tabela[9] = (void*)Falso::onde; f.tabela = tabela;
+    static const unsigned char codigo[] = {0x40, 0x53, 0x48, 0x83, 0xec, 0x30, 0x48, 0x8b, 0x49, 0x40, 0x33, 0xc0, 0x48, 0x89, 0x02, 0x48, 0x8b, 0xda, 0x48, 0x89, 0x42, 0x08, 0x48, 0x85, 0xc9, 0x74, 0x15, 0x41, 0xb0, 0x01,
+        0x48, 0x8d, 0x54, 0x24, 0x20, 0xe8, 0x18, 0, 0, 0, 0x0f, 0x10, 0x00, 0x0f, 0x11, 0x03, 0x90, 0x90, 0x48, 0x8b, 0xc3, 0x48, 0x83, 0xc4, 0x30, 0x5b, 0xc3, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
+        0xff, 0x25, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0x50, 0x48};  // o miolo: salta para o de mentira; depois, a chamada que se procura
+    static unsigned char* p = nullptr;
+    if (!p) {
+        p = (unsigned char*)VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+        memcpy(p, codigo, sizeof codigo);
+        void* m = (void*)Falso::miolo; memcpy(p + 70, &m, 8);
+    }
+    return (Funcao)p;
+}
+}  // namespace lugar
 static SHORT falsoTeclado(int) { return 0; }
 
 static int g_erros = 0;
@@ -89,6 +111,9 @@ static int alturaFalsa(void* f) { return *(int*)((char*)f + 0x80) + 1; }
 static void* g_tabela[8] = {nullptr, nullptr, nullptr, (void*)alturaFalsa};
 struct EfeitoFalso { alignas(8) char b[0x100]{}; EfeitoFalso(const char* n, int topo, int alt, int rolou = 0) { *(void**)b = g_tabela; strcpy(b + 0x50, n); *(size_t*)(b + 0x60) = strlen(n); *(size_t*)(b + 0x68) = 15; *(int*)(b + 0x70) = topo; *(int*)(b + 0x80) = alt - 1; *(int*)(b + 0x9c) = rolou; } };
 static size_t desenhoFalso(void*, void*, void*, void*) { return 7; }
+// A linha que é uma caixinha: a tabela dela tem uma função que as outras não têm.
+static void mostraFalsa(void*) {}
+static void* g_tabelaCaixa[8] = {nullptr, nullptr, nullptr, (void*)alturaFalsa, nullptr, nullptr, (void*)mostraFalsa};
 
 // As posições lidas em cada Premiere de DLLs instalado, do 2020 em diante. Versão nova na máquina entra sozinha.
 static void conferirVersoes() {
@@ -98,6 +123,7 @@ static void conferirVersoes() {
         const Forma f = g_forma; g_forma = {};
         printf("Premiere %d: efeitos %x filhos %x topo %x vale %x rolou %x caixa %x altura %d desenha %d letra %d\n", ano, f.efeitos, f.filhos, f.topo, f.naoVale, f.rolou, f.caixa, f.altura, f.desenha, g_largas ? 2 : 1);
         CONFERE(ok && f.altura >= 0 && f.lugar && f.lugarCaixa);
+        CONFERE(f.provaEm == f.altura && f.prova && f.prova != acharNaDll("EffectItem@HSL@@", 0, f.altura));  // a linha de caixinha se reconhece
         // Lidos à mão no 14.9.0 e no 24.0.0. No 2020 e no 2024 o nome é largo, e a DLL já diz isso antes do primeiro nome.
         if (ano == 2020) CONFERE(f.efeitos == 0x68 && f.filhos == 0x38 && f.topo == 0x70 && f.naoVale == 0x95 && f.rolou == 0xac && f.caixa == 0x3c8 && f.altura == 5 && f.desenha == 32 && g_largas);
         if (ano == 2024) CONFERE(f.efeitos == 0x90 && f.filhos == 0x40 && f.topo == 0x78 && f.naoVale == 0xa5 && f.rolou == 0xbc && f.caixa == 0x530 && f.altura == 4 && f.desenha == 28 && g_largas);
@@ -105,24 +131,32 @@ static void conferirVersoes() {
         if (ano == 2025) CONFERE(f.efeitos == 0x80 && f.filhos == 0x30 && f.topo == 0x68 && f.naoVale == 0x7d && f.rolou == 0x94 && f.caixa == 0x4c8 && f.altura == 2 && f.desenha == 29 && !g_largas);
     });
     g_largas = false;
+    // No de um arquivo só, o lugar da caixinha vem do código dele. Reprovou numa versão nova? O mod não cai, mas perde a grade da âncora.
+    cadaPremiereDeUmArquivoSo([](int ano) {
+        g_forma = {}; const bool ok = lerForma(acharNaDll); const Forma f = g_forma; g_forma = {};
+        printf("Premiere %d: caixa %x prova %d\n", ano, f.caixa, f.provaEm); CONFERE(ok && f.lugar && f.prova && f.caixa && !f.lugarCaixa);
+        if (ano == 2026 || ano == 2027) CONFERE(f.caixa == 0x4f0 && f.provaEm == 6);  // lidos à mão no 26.5.0 e no 27.0.1
+    });
     // O nome em letras largas, curto e comprido.
     alignas(8) char e[0x100]{}; g_forma.topo = 0x78; std::string n; wchar_t* s = (wchar_t*)(e + 0x58);
     wcscpy(s, L"Motion "); *(size_t*)(e + 0x68) = 7; *(size_t*)(e + 0x70) = 7; CONFERE(nomeDe(e, n) && n == "Motion");
     wchar_t c[] = L"Transformação "; *(wchar_t**)(e + 0x58) = c; *(size_t*)(e + 0x68) = wcslen(c); *(size_t*)(e + 0x70) = 15; CONFERE(nomeDe(e, n) && n == "Transformação");
     // A lista inteira nas formas do 14.9.0 e do 24.0.0: um Transform com o obturador, lido como no Premiere novo.
     static const auto lugarCaixa = [](const void*, int* r) -> void* { r[0] = 150; return r; };
-    for (const Forma fo : {Forma{0x68, 0x38, 0x70, 0x95, 0xac, 0x3c8, 5, 32, nullptr, lugarCaixa}, Forma{0x90, 0x40, 0x78, 0xa5, 0xbc, 0x530, 4, 28, nullptr, lugarCaixa}}) {
+    static int (*const alturaDaCaixa)(void*) = [](void* e) { return ((char*)e)[0x5f8] ? 40 : *(int*)((char*)e + 0x100); };
+    for (const Forma fo : {Forma{0x68, 0x38, 0x70, 0x95, 0xac, 0x3c8, 5, 32, nullptr, lugarCaixa, 5, (void*)alturaDaCaixa}, Forma{0x90, 0x40, 0x78, 0xa5, 0xbc, 0x530, 4, 28, nullptr, lugarCaixa, 4, (void*)alturaDaCaixa}}) {
         g_forma = fo;
         struct Item {
             alignas(8) char b[0x600]{};
-            Item(const Forma& f, const wchar_t* n, int topo, int alt) {
-                static void* tab[8]; std::fill(tab, tab + 8, nullptr); tab[f.altura] = (void*)+[](void* e) { return *(int*)((char*)e + 0x100); }; *(void**)b = tab;
+            Item(const Forma& f, const wchar_t* n, int topo, int alt, bool caixinha = false) {
+                static void *tabs[2][8]; void** tab = tabs[caixinha]; std::fill(tab, tab + 8, nullptr); tab[f.altura] = (void*)+[](void* e) { return *(int*)((char*)e + 0x100); }; *(void**)b = tab;
+                if (caixinha) tab[f.altura] = (void*)alturaDaCaixa;
                 char* nome = b + f.topo - 0x20; wcscpy((wchar_t*)nome, n); *(size_t*)(nome + 0x10) = wcslen(n); *(size_t*)(nome + 0x18) = 7;
                 *(int*)(b + f.topo) = topo; *(int*)(b + 0x100) = alt; *(int*)(b + f.rolou) = 30;
             }
         };
         Item ef(fo, L"Motion", 10, 90); char* q[24]{}; std::vector<std::unique_ptr<Item>> linhas; alignas(8) static void* caixa[16] = {caixa};
-        for (int i = 0; i < 12; i++) { linhas.push_back(std::make_unique<Item>(fo, L"", 100 + i * 21, 21)); q[i * 2] = linhas.back()->b; }
+        for (int i = 0; i < 12; i++) { linhas.push_back(std::make_unique<Item>(fo, L"", 100 + i * 21, 21, i == 9)); q[i * 2] = linhas.back()->b; }
         *(void**)(q[18] + fo.caixa) = caixa; *(char***)(ef.b + fo.filhos) = q; *(char***)(ef.b + fo.filhos + 8) = q + 24; ef.b[fo.naoVale + 8] = 1; q[20][fo.naoVale] = 1;
         void* es[] = {ef.b, nullptr}; void* lista[64]{}; lista[fo.efeitos / 8] = es; lista[fo.efeitos / 8 + 1] = es + 2;
         Lista l; CONFERE(lerLista(lista, l) && l.es.size() == 1 && l.es[0].nome == "Motion" && l.es[0].topo == 10 && l.es[0].alt == 90 && l.rolou == 30);
@@ -131,11 +165,44 @@ static void conferirVersoes() {
     }
     g_forma = {}; g_largas = false;
 }
+// Dois relatos do 26.3.2 (01/01/2027) fechavam ao clicar no Effect Controls: um grupo de 12 linhas era tomado pelo Transform ("doze", aqui
+// embaixo). O controle da caixinha era lido num lugar fixo, sem conferir se a linha era uma caixinha, e
+// se ali não havia nada o mod caía. Um Premiere de mentira, de um arquivo só; o código que mostra a caixinha é o do 26.5, com o lugar trocado.
+static void conferirCaixinha() {
+    printf("caixinha fora do lugar (se o teste parar aqui, voltou a queda ao clicar no Effect Controls)\n"); fflush(stdout);
+    static unsigned char mostra[] = {0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0xd9, 0xe8, 2, 0x5d, 0xa6, 0xfd, 0x48, 0x8b, 0x8b, 0, 0, 0, 0, 0xb2, 1, 0x48, 0x8b, 1, 0x48, 0x83, 0xc4, 0x20, 0x5b, 0x48, 0xff, 0x60, 0x50};
+    static unsigned posicao; static lugar::Falso q; q.x = 150; q.e = 1;
+    static const Achar achar = [](const char* c, unsigned, unsigned i) -> void* { return strstr(c, "CheckboxParameter") ? i == posicao ? (void*)mostra : (void*)alturaFalsa : i == lugar::kNaTabela ? (void*)lugar::falsa(q) : nullptr; };
+    static struct { alignas(8) char b[0x700]; } l[12]; static void *filhos[24], *cx[16], *caixa[12];
+    // Coisas que não são o controle. Se alguma for usada como se fosse, a coluna sai 300, ou o teste cai. Fora do programa: tabela de classe mora nele.
+    static float* dados = new float[64]; std::fill(dados, dados + 64, 300.f);
+    static void *outro[16], *semTabela[16], *semPainel[16]; std::fill(outro, outro + 16, (void*)dados); std::copy(outro, outro + 16, semTabela); outro[0] = g_tabela;
+    semPainel[0] = cx[0] = g_tabela; semPainel[9] = (void*)8; cx[9] = &q;
+    static EfeitoFalso ef("Motion", 20, 21), doze("Tint", 20, 21); void *es[] = {&ef, nullptr}, *lista[64]{}; lista[0x90 / 8] = es; lista[0x98 / 8] = es + 2;
+    for (int i = 0; i < 12; i++) { const EfeitoFalso e("", 41 + i * 21, 21); memcpy(l[i].b, e.b, sizeof e.b); filhos[i * 2] = l[i].b; }
+    for (auto [e, n] : {std::pair{&ef, 8}, std::pair{&doze, 12}}) { *(void***)(e->b + 0x38) = filhos; *(void***)(e->b + 0x40) = filhos + n * 2; e->b[0x8d] = 1; }
+    const std::string era = g_movimento; g_movimento = "Motion";
+    // A coluna dos valores, ou -1 se a lista não foi lida. Sem a coluna o resto continua valendo.
+    auto coluna = [&] { Lista x; return lerLista(lista, x) && x.es.size() == 1 && x.es[0].alt == 21 && (x.es[0].ancora.alt == 21 || !x.es[0].coluna || es[0] != &ef) ? x.es[0].coluna : -1; };
+    for (const auto [p, onde] : {std::pair{6u, 0x4f0}, {6u, 0x4d0}, {5u, 0x508}}) for (const int i : {3, 9}) {
+        es[0] = i == 3 ? &ef : &doze; posicao = p; memcpy(mostra + 17, &onde, 4); g_forma = {}; CONFERE(lerForma(achar));
+        std::fill(caixa, caixa + 12, nullptr); caixa[3] = (void*)alturaFalsa; caixa[p] = mostra;
+        auto em = [&](int o) -> void*& { return *(void**)(l[i].b + o); };
+        em(0) = caixa; em(onde) = cx; CONFERE(coluna() == 150);
+        if (onde != 0x4f0) for (void* v : {(void*)nullptr, (void*)1, (void*)dados, (void*)outro}) { em(0x4f0) = v; CONFERE(coluna() == 150); }  // no lugar antigo mora outra coisa
+        for (void* v : {(void*)nullptr, (void*)1, (void*)0x3ff0000000000000, (void*)dados, (void*)semTabela, (void*)semPainel}) { em(onde) = v; CONFERE(coluna() == 0); }  // ainda sem controle
+        em(0) = g_tabela; for (void* v : {(void*)nullptr, (void*)outro}) { em(onde) = em(0x4f0) = v; CONFERE(coluna() == 0); }                      // a linha não é uma caixinha
+        // Premiere que não se conhece: sem a coluna, e mais nada muda.
+        em(0) = caixa; em(onde) = em(0x4f0) = cx; posicao = 99; g_forma = {}; CONFERE(lerForma(achar) && coluna() == 0);
+        em(onde) = em(0x4f0) = nullptr; em(0) = g_tabela;
+    }
+    g_forma = {}; g_movimento = era;
+}
 
 int main(int, char** v) {
     fala::g_lingua = fala::kPortugues;
     setvbuf(stdout, nullptr, _IONBF, 0);
-    conferirVersoes();
+    conferirVersoes(); conferirCaixinha();
     RegDeleteKeyW(HKEY_CURRENT_USER, TH_CHAVE);
     static const ThApi api = {
         [](size_t, void*, void*, void**) { return 1; }, [](size_t) { return 1; },
@@ -694,7 +761,7 @@ int main(int, char** v) {
         CONFERE(pega(WM_MOUSEMOVE, 200, 300) && !pega(WM_MOUSEMOVE, 200, 300, MK_LBUTTON) && !pega(WM_MOUSEWHEEL, 200, 300));
         // o obturador (parâmetros 9 e 10) fica livre, aberto ou não
         { static EfeitoFalso q[12] = {{"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 0, 21}, {"", 340, 21}, {"", 361, 42}, {"", 403, 21}}; static void* qs[24]; for (int i = 0; i < 12; i++) qs[i * 2] = &q[i];
-          static char cx[0x80], onde2[0x600]; *(void**)(cx + 0x48) = onde2; *(float*)(onde2 + 0x524) = 150; static struct { alignas(8) char b[0x600]; } q9; memcpy(q9.b, q[9].b, 0x100); *(void**)(q9.b + 0x4f0) = cx; qs[18] = q9.b;
+          static char cx[0x80], onde2[0x600]; *(void**)(cx + 0x48) = onde2; *(float*)(onde2 + 0x524) = 150; static struct { alignas(8) char b[0x600]; } q9; memcpy(q9.b, q[9].b, 0x100); *(void**)(q9.b + 0x4f0) = cx; qs[18] = q9.b; *(void**)q9.b = *(void**)cx = g_tabelaCaixa; g_forma.provaEm = 6; g_forma.prova = (void*)mostraFalsa;
           *(void***)(a2.b + 0x38) = qs; *(void***)(a2.b + 0x40) = qs + 24; a2.b[0x8d] = 1; desenha();
           auto livre = [&](int y) { bool b = pega(WM_LBUTTONDOWN, 200, y); if (b) pega(WM_LBUTTONUP, 200, y); return !b; };
           CONFERE(!livre(379) && livre(380) && livre(400) && livre(401) && livre(442) && !livre(443) && !livre(300)); CONFERE(!pega(WM_MOUSEMOVE, 200, 410));
@@ -730,7 +797,7 @@ int main(int, char** v) {
         // Grade de âncora: a âncora é o parâmetro 5 do Motion, e a coluna sai da caixinha, o 3
         {
             static EfeitoFalso q[8] = {{"", 63, 21}, {"", 84, 21}, {"", 105, 21}, {"", 126, 21}, {"", 147, 21}, {"", 168, 21}, {"", 189, 21}, {"", 210, 21}}; static void* qs[16]; for (int i = 0; i < 8; i++) qs[i * 2] = &q[i];
-            static char cx[0x80], onde2[0x600]; *(void**)(cx + 0x48) = onde2; *(float*)(onde2 + 0x524) = 150; static struct { alignas(8) char b[0x600]; } q3; memcpy(q3.b, q[3].b, 0x100); *(void**)(q3.b + 0x4f0) = cx; qs[6] = q3.b;
+            static char cx[0x80], onde2[0x600]; *(void**)(cx + 0x48) = onde2; *(float*)(onde2 + 0x524) = 150; static struct { alignas(8) char b[0x600]; } q3; memcpy(q3.b, q[3].b, 0x100); *(void**)(q3.b + 0x4f0) = cx; qs[6] = q3.b; *(void**)q3.b = *(void**)cx = g_tabelaCaixa;
             *(void***)(mov.b + 0x38) = qs; *(void***)(mov.b + 0x40) = qs + 16; mov.b[0x8d] = 1;
             auto tem = [&] { return g_anc.h && IsWindowVisible(g_anc.h); };
             desenha(); CONFERE(!tem());  // ninguém disse ainda como o Motion se chama
