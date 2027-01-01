@@ -1,5 +1,5 @@
 <!-- Gerado por docs/idiomas/gerar.mjs: não edite aqui. -->
-<p align="center"><a href="../../README.md">Português</a> · <a href="../../docs/idiomas/README.en.md">English</a> · <b>Español</b> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <a href="../../docs/idiomas/README.ja.md">日本語</a> · <a href="../../docs/idiomas/README.ko.md">한국어</a> · <a href="../../docs/idiomas/README.ru.md">Русский</a> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="../../docs/idiomas/README.pt.md">Português</a> · <b>Español</b> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <a href="../../docs/idiomas/README.ja.md">日本語</a> · <a href="../../docs/idiomas/README.ko.md">한국어</a> · <a href="../../docs/idiomas/README.ru.md">Русский</a> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
 
 <p align="center"><img src="../icone.png" width="140" alt="PrimeMod"></p>
 
@@ -349,7 +349,7 @@ La memoria vuelve al momento, y lo que está parado se duerme.
 - Parenting y las Etiquetas del Parent necesitan Premiere 25.6 o posterior.
 - Las expresiones se convierten en fotogramas clave, así que el vídeo se exporta igual en cualquier PC. Ctrl+Z no las deshace: quítalas desde el propio campo.
 - Si un monitor parpadea, desactiva "Pintar alrededor del vídeo" en el Tema.
-- Todos los detalles de cada mod están en el [README en portugués](../../README.md).
+- Todos los detalles de cada mod están en el [README en portugués](README.pt.md).
 
 ## De otros autores
 

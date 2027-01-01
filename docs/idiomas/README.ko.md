@@ -1,5 +1,5 @@
 <!-- Gerado por docs/idiomas/gerar.mjs: não edite aqui. -->
-<p align="center"><a href="../../README.md">Português</a> · <a href="../../docs/idiomas/README.en.md">English</a> · <a href="../../docs/idiomas/README.es.md">Español</a> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <a href="../../docs/idiomas/README.ja.md">日本語</a> · <b>한국어</b> · <a href="../../docs/idiomas/README.ru.md">Русский</a> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="../../docs/idiomas/README.pt.md">Português</a> · <a href="../../docs/idiomas/README.es.md">Español</a> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <a href="../../docs/idiomas/README.ja.md">日本語</a> · <b>한국어</b> · <a href="../../docs/idiomas/README.ru.md">Русский</a> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
 
 <p align="center"><img src="../icone.png" width="140" alt="PrimeMod"></p>
 
@@ -349,7 +349,7 @@ Null 하나로 모두 움직이고, 조정 레이어는 일시 정지.
 - Parenting과 Parent 배지는 Premiere 25.6 이상이 필요합니다.
 - 표현식은 키프레임으로 바뀌므로 어느 PC에서나 똑같이 내보내집니다. Ctrl+Z로는 되돌릴 수 없으니 입력란에서 제거하세요.
 - 모니터가 깜박이면 테마에서 "영상 둘레 칠하기"를 끄세요.
-- 각 모드의 자세한 설명은 [포르투갈어 README](../../README.md)에 있습니다.
+- 각 모드의 자세한 설명은 [포르투갈어 README](README.pt.md)에 있습니다.
 
 ## 다른 제작자의 모드
 

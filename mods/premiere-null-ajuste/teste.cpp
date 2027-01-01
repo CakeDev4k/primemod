@@ -3,6 +3,10 @@
 #include "../../nativo/compat/windhawk_api.h"
 #include "mod.cpp"
 #include <stdio.h>
+// O mod Menus arruma o menu depois de nós, e esconde o que está apagado. O nome muda porque aqui já há uma função "itens".
+#define itens doMenus
+#include "../premiere-menus/itens.h"
+#undef itens
 static int g_erros = 0;
 #define CONFERE(c) do { if (!(c)) { printf("FALHOU linha %d: %s\n", __LINE__, #c); g_erros++; } } while (0)
 static std::vector<std::wstring> itens(HMENU m) {
@@ -44,8 +48,8 @@ int main() {
     HMENU m = CreatePopupMenu();
     for (auto n : {L"Recortar", L"Copiar", L"&Aninhar...\tCtrl+G", L"Ativar", L"Renomear", L"Propriedades"}) AppendMenuW(m, MF_STRING, 100 + GetMenuItemCount(m), n);
     const auto antes = itens(m);
-    std::vector<std::wstring> vistos; UINT flagsVistas = 0, responde = 0;
-    auto falso = [&](UINT f) -> BOOL { vistos = itens(m); flagsVistas = f; return responde; };
+    std::vector<std::wstring> vistos; UINT flagsVistas = 0, responde = 0, estadoNull = 0;
+    auto falso = [&](UINT f) -> BOOL { vistos = itens(m); flagsVistas = f; estadoNull = GetMenuState(m, kComando + kNull, MF_BYCOMMAND); return responde; };
 
     // sem nada pausado: dois itens depois de Aninhar, e o menu volta ao que era
     CONFERE(mostrar(m, TPM_RETURNCMD, nullptr, falso) == 0 && vistos.size() == 8 && vistos[3] == L"Criar null de controle" && vistos[4] == L"Pausar camadas de ajuste" && itens(m) == antes && pedidos(d).empty());
@@ -64,9 +68,29 @@ int main() {
     // menu de áudio, de outro painel, e quem lê por posição: nada muda
     ModifyMenuW(m, 2, MF_BYPOSITION | MF_STRING, 102, L"SoAudio..."); mostrar(m, TPM_RETURNCMD, nullptr, falso); CONFERE(vistos.size() == 6);
     ModifyMenuW(m, 2, MF_BYPOSITION | MF_STRING, 102, L"Aninhar..."); mostrar(m, TPM_NONOTIFY, nullptr, falso); CONFERE(vistos.size() == 6);
-    // antes do 25.6 o null não tem como funcionar, e não aparece
-    g_versao = 1409; mostrar(m, TPM_RETURNCMD, nullptr, falso); CONFERE(vistos.size() == 8 && vistos[3] == L"Pausar camadas de ajuste" && vistos[4] == L"Religar camadas de ajuste (3)" && GetMenuItemCount(m) == 6);
-    g_versao = 2506; mostrar(m, TPM_RETURNCMD, nullptr, falso); CONFERE(vistos.size() == 9); g_versao = 0;
+    // Antes do 25.6 o null não tem como funcionar. O item fica e diz de que versão precisa: sumindo calado, parecia defeito (relato do 22.6.2).
+    for (const int v : {1409, 2206, 2505}) {
+        const auto era = itens(m); g_versao = v; responde = 0; mostrar(m, TPM_RETURNCMD, nullptr, falso);
+        CONFERE(vistos.size() == 9 && vistos[3] == L"Criar null de controle\tPremiere 25.6+" && vistos[4] == L"Pausar camadas de ajuste" && vistos[5] == L"Religar camadas de ajuste (3)" && itens(m) == era);
+        CONFERE(estadoNull != (UINT)-1 && !(estadoNull & (MF_GRAYED | MF_DISABLED)));
+        // o clique vai para o agente, que responde com o motivo
+        responde = kComando + kNull; mostrar(m, TPM_RETURNCMD, nullptr, falso); { auto p = pedidos(d); CONFERE(p.size() == 1 && p[0].starts_with(L"criar-null-")); }
+    }
+    responde = 0;
+    for (const int v : {2506, 2700, 0}) { g_versao = v; mostrar(m, TPM_RETURNCMD, nullptr, falso); CONFERE(vistos.size() == 9 && vistos[3] == L"Criar null de controle"); }
+    // Com o mod Menus como vem de fábrica (resumido, escondendo os apagados), ele continua à vista, no grupo PrimeMod.
+    {
+        doMenus::lerIdioma("\"$$$/Menu/5500/Nest=&Aninhar...\"\n\"$$$/Menu/5500/Copy=Copiar\"\n", L"pt_BR"); doMenus::nossos();
+        HMENU g = CreatePopupMenu();
+        for (auto n : {L"Recortar", L"Copiar", L"&Aninhar...\tCtrl+G", L"Ativar", L"Renomear", L"Propriedades"}) AppendMenuW(g, MF_STRING, 200 + GetMenuItemCount(g), n);
+        for (int i = 0; i < 8; i++) AppendMenuW(g, MF_STRING | MF_GRAYED, 220 + i, (L"Apagado " + std::to_wstring(i)).c_str());
+        int grupo = -1, apagados = 0;
+        g_versao = 2206; mostrar(g, TPM_RETURNCMD, nullptr, [&](UINT) -> BOOL {
+            const auto todos = doMenus::ler(g);
+            auto anda = [&](auto&& eu, const std::vector<doMenus::No>& v) -> void { for (const auto& x : v) { if (x.item && x.item->i.wID == kComando + kNull) grupo = x.grupo; if (x.item && x.item->apagado()) apagados++; eu(eu, x.dentro); } };
+            anda(anda, doMenus::arrumar(todos, L"resumo", true)); return 0; });
+        CONFERE(grupo == doMenus::kMods && !apagados); g_versao = 0; DestroyMenu(g);
+    }
     DestroyMenu(m);
 
     // Premiere 2020: o "Ativar" do menu Clipe, lido e trocado sem nada na tela

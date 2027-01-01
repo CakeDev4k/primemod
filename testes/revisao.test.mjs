@@ -18,6 +18,7 @@ test('de quem é a vez', () => {
 test('o comentário diz o que fazer, e avisa quando o pedido mexe nas regras', () => {
   assert.match(comentario(E({ conferidos: [ruim] })), /Sua vez[\s\S]*falta "nome"/); assert.match(comentario(E({ robo: 'falhou' })), /https:\/\/x\/1/);
   const c = comentario(E({ fora: ['conferir.mjs', 'js/base.js'] })); assert.match(c, /muda as regras[\s\S]*- conferir\.mjs/); assert.match(c, /fora da pasta[\s\S]*js\/base\.js/);
+  for (const f of ['CLAUDE.md', 'AGENTS.md', '.claude/settings.json']) assert.ok(comentario(E({ conferidos: [], fora: [f] })).includes('muda as regras'), f + ' dá ordens à IA de quem revisa');
   assert.doesNotMatch(comentario(E()), /regras|fora da pasta/);
 });
 test('texto do pedido não vira menção, link nem HTML', () => {

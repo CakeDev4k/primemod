@@ -46,24 +46,38 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # O mesmo compilador que vem com o Windhawk, direto de quem o faz, no lugar onde o build.ps1 e os testes o procuram.
-      - name: Compilador
+      # O compilador e as bibliotecas que o build.ps1 e os testes procuram, direto de quem os faz. Portátil: só os arquivos, sem entrar
+      # em nenhum programa.
+      - name: Windhawk
         env:
-          URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20250709/llvm-mingw-20250709-ucrt-x86_64.zip
-          SHA256: 82babcd6aae4dc3606e8e0471d816989c384b4bf86a139f184a8b4a1b2c2758d
+          URL: https://github.com/ramensoftware/windhawk/releases/download/v1.7.3/windhawk_setup_offline.exe
+          SHA256: 4d93016570f982326eebdfc9068e924ff21f6448534ea32672bb4c1d52a8193b
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = "$env:RUNNER_TEMP\compilador.zip"
-          curl.exe -fsSL --retry 3 -o $zip $env:URL
+          $exe = "$env:RUNNER_TEMP\windhawk.exe"
+          curl.exe -fsSL --retry 3 -o $exe $env:URL
           if ($LASTEXITCODE) { exit 1 }
-          if ((Get-FileHash $zip).Hash -ne $env:SHA256) { Write-Host 'O compilador baixado não é o esperado'; exit 1 }
-          $onde = "$env:RUNNER_TEMP\compilador"
-          New-Item -ItemType Directory $onde | Out-Null
-          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $onde
-          if ($LASTEXITCODE) { exit 1 }
-          New-Item -ItemType Directory -Force 'C:\Program Files\Windhawk' | Out-Null
-          Move-Item (Get-ChildItem $onde -Directory | Select-Object -First 1).FullName 'C:\Program Files\Windhawk\Compiler'
+          if ((Get-FileHash $exe).Hash -ne $env:SHA256) { Write-Host 'O Windhawk baixado não é o esperado'; exit 1 }
+          Start-Process $exe '/S /PORTABLE /D=C:\Program Files\Windhawk' -Wait
           & 'C:\Program Files\Windhawk\Compiler\bin\clang++.exe' --version
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item 'C:\Program Files\Windhawk\Engine\*\*\windhawk.lib' | ForEach-Object FullName
+      # O Rust que monta a versão publicada. O do GitHub muda sozinho, e um pedido falharia sem culpa de quem mandou.
+      - name: Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --no-self-update
+          if ($LASTEXITCODE) { exit 1 }
+          'RUSTUP_TOOLCHAIN=1.99.1' >> $env:GITHUB_ENV
+      # Há testes que leem a janela da tela, ampliada até 200%. Na de fábrica, 1024x768, ela não cabe e o que fica de fora vem vazio.
+      - name: Tela
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 2
+          Add-Type -AssemblyName System.Windows.Forms
+          $t = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "$($t.Width)x$($t.Height)"
+          if ($t.Width -lt 1920 -or $t.Height -lt 1080) { Write-Host 'A tela ficou pequena para os testes'; exit 1 }
       - name: Montar
         run: |
           cargo fetch --locked --manifest-path nativo/Cargo.toml

@@ -94,6 +94,6 @@ function principal(args) {
   console.log(t);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, t + '\n');
   if (rs.some((r) => r.erro.length)) process.exit(1);
-  if (!base) console.log('Falta montar e testar: pwsh build.ps1 -So <id> e pwsh testar.ps1 -So <id>');
+  if (!base) console.log('Falta montar e testar: pwsh build.ps1 -So <id> e pwsh testar.ps1 -So <id>\nFuncionou no Premiere? Mande para o PrimeMod, para entrar na versão oficial com o seu nome: CONTRIBUTING.md');
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) try { principal(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(1); }

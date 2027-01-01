@@ -688,7 +688,8 @@ std::wstring dica() {
             return g_arr.g == kPuxaAlca ? fala::em(L"Influence ", L"Influência ", L"Influencia ") + std::to_wstring(std::lround(inf * 100)) + L"%" : timecodeEm(p.ks[g_arr.k].t) + L"   " + escritoValor(p, p.ks[g_arr.k].v);
         }
     }
-    if (g_sobre.t == kKf) return timecodeEm(g_d.ps[g_sobre.a].ks[g_sobre.b].t) + L"   " + escritoValor(g_d.ps[g_sobre.a], g_d.ps[g_sobre.a].ks[g_sobre.b].v);
+    // O número é de quando o mouse passou. Juntar dois keyframes, ou tirar uma virada, encolhe a lista antes do próximo movimento dele.
+    if (g_sobre.t == kKf && g_sobre.a < (int)g_d.ps.size() && g_sobre.b < (int)g_d.ps[g_sobre.a].ks.size()) return timecodeEm(g_d.ps[g_sobre.a].ks[g_sobre.b].t) + L"   " + escritoValor(g_d.ps[g_sobre.a], g_d.ps[g_sobre.a].ks[g_sobre.b].v);
     if (g_sobre.t != kBotao) return L"";
     int id = g_sobre.a;
     if (id >= kSalva && id < kMais) return id - kSalva < (int)g_salvas.size() ? nomeDe(id - kSalva) + fala::em(L"   Right-click deletes", L"   Botão direito apaga", L"   Clic derecho borra") : L"";
@@ -985,8 +986,8 @@ bool lerForma(Achar achar) {
     if (!efeitos || !lista || !janelas) return false;
     auto campo = [](HMODULE m, const char* nome, std::initializer_list<int> abre, int bytes) {
         auto* p = (const unsigned char*)GetProcAddress(m, nome);
-        // A instrução pode vir depois de outras: procura só no começo da função.
-        for (int i = 0; p && i < 64; i++) {
+        // A instrução pode vir depois de outras: procura só no começo da função. Dois 0xcc seguidos: ela acabou, e o resto é de outra.
+        for (int i = 0; p && i < 64 && (p[i] != 0xcc || p[i + 1] != 0xcc); i++) {
             if (!std::equal(abre.begin(), abre.end(), p + i, [](int a, unsigned char b) { return a == b; })) continue;
             int v = 0;
             memcpy(&v, p + i + abre.size(), bytes);
@@ -994,6 +995,20 @@ bool lerForma(Achar achar) {
         }
         return 0;
     };
+    // No 25.5.0 a HandlerEffectControls.dll só exporta uma função (198 no 24.0), e a lista não se acha mais pelo nome. A base dela, na
+    // UIFramework.dll, segue com nome e com a tabela à mostra: a posição de uma função lá é a mesma em quem herda. Duas iguais: não se sabe qual.
+    auto naBase = [&](const char* nome) {
+        void **t = (void**)GetProcAddress(janelas, "??_7SubView@UIF@@6BCommander@1@@"), *q = (void*)GetProcAddress(janelas, nome);
+        int r = -1;
+        for (int i = 0; t && q && i < 36; i++) if (t[i] == q) { if (r >= 0) return -1; r = i; }
+        return r;
+    };
+    // Quem não tem a função própria traz ali um salto (jmp [..]) para a da base, e esse serve a todos os painéis: não se pode interceptar.
+    auto propria = [&](const char* classe, int i) -> void* {
+        auto* p = i < 0 ? nullptr : (unsigned char*)achar(classe, 8, i);
+        return p && !(p[0] == 0xff && p[1] == 0x25) ? p : nullptr;
+    };
+    constexpr const char *kLista = "EffectControlsListView@HandlerEffectControls@@", *kArea = "EffectControlsKeyframeView@HandlerEffectControls@@";
     Forma f;
     f.efeitos = campo(efeitos, "?GetEffectItems@EffectControlsListView@HandlerEffectControls@@QEBAAEBVEffectItemList@HSL@@XZ", {0x48, 0x8d, 0x81}, 4) - 8;
     // O 2020 não tem essa função. Lá quem percorre a lista, ao mudar o tamanho do painel, pega o começo e compara com o fim, que é o vizinho.
@@ -1001,10 +1016,25 @@ bool lerForma(Achar achar) {
         const int ini = campo(efeitos, n, {0x48, 0x8b, 0x59}, 1), fim = campo(efeitos, n, {0x48, 0x3b, 0x59}, 1);
         f.efeitos = fim == ini + 8 ? ini : 0;
     }
+    // O 2025 pergunta à lista onde ela começa e onde acaba, uma chamada logo depois da outra. Só vale se for o mesmo campo nas duas.
+    if (f.efeitos <= 0) if (auto* p = (const unsigned char*)propria(kLista, naBase("?SetBoundsSelf@SubView@UIF@@MEAAXAEBV?$RectT@H@geom@dvacore@@@Z"))) {
+        int ini = 0, fim = 0;
+        for (int i = 0; i < 96 && !fim; i++) {
+            if (p[i] == 0x48 && p[i + 1] == 0x83 && p[i + 2] == 0xe9 && p[i + 4] == 0xff && p[i + 5] == 0x15) ini = -(signed char)p[i + 3];  // sub rcx,-N ; call
+            if (p[i] == 0x48 && p[i + 1] == 0x81 && p[i + 2] == 0xc1 && p[i + 7] == 0xff && p[i + 8] == 0x15) memcpy(&ini, p + i + 3, 4);     // add rcx,N ; call
+            if ((p[i] & 0xfe) == 0x48 && p[i + 1] == 0x8d && (p[i + 2] & 0xf8) == 0x88 && p[i + 7] == 0xff && p[i + 8] == 0x15) memcpy(&fim, p + i + 3, 4);  // lea rcx,[lista+N] ; call
+        }
+        f.efeitos = ini == fim && fim > 0 && fim < 0x2000 ? fim : 0;
+    }
     f.filhos = campo(lista, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@std@@@Z", {0x48, 0x83, 0xc1}, 1);
     if (!f.filhos) f.filhos = campo(lista, "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@boost@@@Z", {0x48, 0x83, 0xc1}, 1);  // 2020
+    if (const char* n = "?AddItem@EffectItem@HSL@@QEAAXV?$shared_ptr@VEffectItem@HSL@@@std@@@Z"; !f.filhos) {  // 2025: compara o fim com a sobra, os dois vizinhos do começo
+        const int fim = campo(lista, n, {0x48, 0x8b, 0x51}, 1), cabe = campo(lista, n, {0x48, 0x3b, 0x51}, 1);
+        f.filhos = fim > 8 && cabe == fim + 8 ? fim - 8 : 0;
+    }
     f.topo = campo(lista, "?Top@EffectItem@HSL@@UEBAHXZ", {0x8b, 0x41}, 1);
     f.naoVale = campo(lista, "?IsSetAside@EffectItem@HSL@@QEBA_NXZ", {0x0f, 0xb6, 0x81}, 4);
+    if (!f.naoVale) f.naoVale = campo(lista, "?IsSetAside@EffectItem@HSL@@QEBA_NXZ", {0x0f, 0xb6, 0x41}, 1);  // 2025: o campo está mais perto do começo
     f.rolou = campo(lista, "?SetViewTopAndBottom@EffectItem@HSL@@UEAAXHH@Z", {0x89, 0x91}, 4);
     f.caixa = campo(lista, "?GetControlValue@CheckboxParameter@HSL@@QEBA_NXZ", {0x48, 0x8b, 0x89}, 4);
     f.lugar = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?GetBounds@SubView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
@@ -1015,7 +1045,8 @@ bool lerForma(Achar achar) {
         return -1;
     };
     f.altura = indice("EffectItem@HSL@@", 0, {4, 3, 5, 2}, lista, "?Height@EffectItem@HSL@@UEBAIXZ");
-    f.desenha = indice("EffectControlsListView@HandlerEffectControls@@", 8, {28, 29, 27, 30, 32, 31, 33}, efeitos, "?PaintSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEAVDC@UIF@@@Z");
+    f.desenha = indice(kLista, 8, {28, 29, 27, 30, 32, 31, 33}, efeitos, "?PaintSelf@EffectControlsListView@HandlerEffectControls@@UEAAXAEAVDC@UIF@@@Z");
+    if (f.desenha < 0) if (const int i = naBase("?PaintSelf@SubView@UIF@@MEAAXAEAVDC@2@@Z"); propria(kLista, i) && propria(kArea, i)) f.desenha = i;
     if (f.desenha < 0 || !f.lugar) return false;
     // Sem um dos outros, a lista não é lida: o gráfico vale, e só a trava do Parent fica de fora.
     if (f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || !f.caixa || f.altura < 0 || !f.lugarCaixa) f.altura = -1;

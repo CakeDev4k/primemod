@@ -13,8 +13,8 @@ const ES = `var s=app.project.activeSequence;if(String(s.name)!==${JSON.stringif
 function prop(m,vez,n){for(var i=c.components.numItems-1;i>=0;i--)if(String(c.components[i].matchName)===m){if(vez===0)return c.components[i].properties[n];vez=vez-1;}return null;}
 `;
 const js = (t) => P.js(ES + t);
-// No 2020 e no 24.0 o desfoque é o antigo (três propriedades, todas com cronômetro), e a fileira das máscaras é a primeira linha de cada efeito.
-const V14 = parseInt(P.versao, 10) < 25 ? 1 : 0;
+// No 2020 e no 24.0 o desfoque é o antigo (três propriedades, todas com cronômetro). Até o 25, a fileira das máscaras é a primeira linha de cada efeito.
+const V14 = parseInt(P.versao, 10) < 25 ? 1 : 0, MASC = parseInt(P.versao, 10) < 26 ? 1 : 0;
 // [matchName, qual dos iguais na ordem do painel, propriedade], e a linha dela no painel.
 const POS = ['AE.ADBE Motion', 0, 0], ROT = ['AE.ADBE Motion', 0, 4], ESC = ['AE.ADBE Motion', 0, 1], OPA = ['AE.ADBE Opacity', 0, 0];
 const onde = (p) => `prop(${JSON.stringify(p[0])},${p[1]},${p[2]})`;
@@ -34,11 +34,11 @@ var c=s.videoTracks[0].clips[0];c.setSelected(true,true);for(i=0;i<c.components.
   const ANT = await js(`return prop(${JSON.stringify(BLUR[1])},0,3)?0:1;`).catch(() => 1);
   confere('montou', nomes.l.length === 6, nomes.l.map((n) => n[0]).join(', '));
   ps('painel');
-  await ate(() => { try { return linha(BLUR[0], 1, ANT ? V14 : 3) >= 0; } catch { return false; } }, 12000);
+  await ate(() => { try { return linha(BLUR[0], 1, ANT ? MASC : 3) >= 0; } catch { return false; } }, 12000);
   // Fechado, o Movimento tem as linhas mas não as mostra. Aberto ou fechado é como a pessoa deixou da última vez.
   if (!ps('linhas').linhas[linha(MOV, 0, 0)].alt) { ps('abre'); await dormir(600); }
   if (V14 && !ps('linhas').linhas[linha(nomes.l[0][0], 0, 2)].alt) { ps('abre', '-i', linha(MOV, 0, 6)); await dormir(600); }
-  const L = { pos: linha(MOV, 0, 0), esc: linha(MOV, 0, 1), rot: linha(MOV, 0, 4), blur: linha(BLUR[0], 0, ANT ? V14 : 3), liga: linha(SOMBRA[0], 0, 5 + V14), sem: ANT ? linha(nomes.l[0][0], 0, 1 + V14) : linha(BLUR[0], 0, 5), cor: linha(TINT[0], 0, 1 + V14) };
+  const L = { pos: linha(MOV, 0, 0), esc: linha(MOV, 0, 1), rot: linha(MOV, 0, 4), blur: linha(BLUR[0], 0, ANT ? MASC : 3), liga: linha(SOMBRA[0], 0, 5 + MASC), sem: ANT ? linha(nomes.l[0][0], 0, 1 + MASC) : linha(BLUR[0], 0, 5), cor: linha(TINT[0], 0, 1 + MASC) };
   if (!confere('as linhas estão no painel', Object.values(L).every((i) => i >= 0), L)) { console.log(ps('linhas').linhas.map((l, i) => i + ' ' + l.efeito + l.vez + '|' + l.nome + '|alt ' + l.alt + ' y ' + l.y).join('\n')); ps('linhas', '-foto', path.join(sai, 'painel.png')); } if (ruins) throw new Error('sem as linhas não dá para provar o resto');
 
   // ---- Alt + clique, como a pessoa faz

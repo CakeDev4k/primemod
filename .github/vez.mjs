@@ -14,8 +14,8 @@ const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MARCA = '<!-- primemod-vez -->';
 export const ETIQUETAS = { autor: 'vez: autor', robo: 'vez: robô', revisor: 'vez: revisor', pronto: 'aprovado' };
 const COR = { autor: 'D93F0B', robo: 'C5DEF5', revisor: '0E8A16', pronto: '5319E7' };
-// Mudar isto muda o próprio teste: o verde do robô deixa de provar alguma coisa.
-const REGRAS = /^(\.github\/|testes\/|(conferir|catalogo|novo-mod)\.mjs$|(testar|build)\.ps1$)/;
+// Mudar isto muda o próprio teste: o verde do robô deixa de provar alguma coisa. O CLAUDE.md e parecidos dão ordens à IA de quem revisa.
+const REGRAS = /^(\.github\/|\.claude\/|testes\/|(CLAUDE|AGENTS)(\.local)?\.md$|(conferir|catalogo|novo-mod)\.mjs$|(testar|build)\.ps1$)/;
 
 // Texto que veio do pedido: sem menção, link, HTML nem formatação.
 export const limpo = (t) => String(t).replace(/[\r\n]+/g, ' ').replace(/[<>`[\]*_|\\]/g, '').replace(/@/g, '(a)').replace(/:\/\//g, ': ').slice(0, 300);

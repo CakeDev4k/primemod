@@ -54,4 +54,12 @@ test('o pedido: que mods mudaram, e o que mais veio junto', () => {
   assert.match(relatorio([{ id: 'x', erro: ['ruim'], olhar: [] }], ['js/base.js']), /falta corrigir[\s\S]*ruim[\s\S]*js\/base\.js/);
   assert.ok(maior('0.10.0', '0.9.9') && !maior('1.0.0', '1.0.0') && !maior('0.9.0', '1.0.0'));
 });
+test('a IA de quem contribui recebe o guia, e ele aponta para o que existe', () => {
+  const raiz = path.join(PASTA, '..'), le = (f) => fs.readFileSync(path.join(raiz, f), 'utf8'), guia = le('CLAUDE.md');
+  assert.match(guia, /Sempre sugira mandar/); assert.match(guia, /espere o sim/);
+  for (const f of ['CLAUDE.md', 'CONTRIBUTING.md']) for (const [, l] of le(f).matchAll(/\]\((?!http|\.\.\/\.\.\/)([^)#]+)\)/g)) assert.ok(fs.existsSync(path.join(raiz, l)), f + ': ' + l);
+  for (const [, s] of guia.matchAll(/(?:node|pwsh) ([\w-]+\.(?:mjs|ps1))/g)) assert.ok(fs.existsSync(path.join(raiz, s)), s);
+  // As regras de quem cuida do projeto ficam só no PC dele; as de quem contribui precisam ir junto.
+  assert.match(le('.gitignore'), /^\/CLAUDE\.local\.md$/m); assert.doesNotMatch(le('.gitignore'), /^\/?CLAUDE\.md$/m);
+});
 test('os mods do projeto passam na mesma conferência', () => { for (const m of ler(PASTA)) assert.deepEqual(conferir(m.id).erro, [], m.id); });
