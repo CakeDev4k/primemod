@@ -6,11 +6,11 @@
 Cada mod tem o seu interruptor: ligue só o que quiser, com o Premiere aberto.</p>
 
 <p align="center">
-<a href="https://github.com/CakeDev4k/primemod/releases/download/v0.2.0/PrimeMod_0.2.0_x64-setup.exe"><img src="docs/baixar-windows.svg" height="52" alt="Baixar para Windows"></a>
-<a href="https://github.com/CakeDev4k/primemod/releases/latest"><img src="docs/baixar-mac.svg" height="52" alt="Baixar para Mac"></a>
+<a href="https://www.threshold-editor.com/api/primemod/download?os=windows"><img src="docs/baixar-windows.svg" height="52" alt="Baixar para Windows"></a>
+<a href="https://www.threshold-editor.com/api/primemod/download?os=mac"><img src="docs/baixar-mac.svg" height="52" alt="Baixar para Mac"></a>
 </p>
 
-<p align="center"><sub>Os botões abrem a versão mais nova: <code>.exe</code> no Windows, <code>.dmg</code> no Mac.<br>
+<p align="center"><sub>Os botões baixam a versão mais nova: <code>.exe</code> no Windows, <code>.dmg</code> no Mac.<br>
 No Mac vem só parte dos mods, e ninguém testou ainda num Premiere de Mac. <a href="LEIA.md">Veja quais</a>.</sub></p>
 
 > [!WARNING]
