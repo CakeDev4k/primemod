@@ -1,327 +1,379 @@
-<p align="center"><b>Português</b> · <a href="docs/idiomas/README.en.md">English</a> · <a href="docs/idiomas/README.es.md">Español</a> · <a href="docs/idiomas/README.fr.md">Français</a> · <a href="docs/idiomas/README.de.md">Deutsch</a> · <a href="docs/idiomas/README.it.md">Italiano</a> · <a href="docs/idiomas/README.ja.md">日本語</a> · <a href="docs/idiomas/README.ko.md">한국어</a> · <a href="docs/idiomas/README.ru.md">Русский</a> · <a href="docs/idiomas/README.zh.md">简体中文</a></p>
+<!-- Gerado por docs/idiomas/gerar.mjs: não edite aqui. -->
+<p align="center"><b>English</b> · <a href="docs/idiomas/README.pt.md">Português</a> · <a href="docs/idiomas/README.es.md">Español</a> · <a href="docs/idiomas/README.fr.md">Français</a> · <a href="docs/idiomas/README.de.md">Deutsch</a> · <a href="docs/idiomas/README.it.md">Italiano</a> · <a href="docs/idiomas/README.ja.md">日本語</a> · <a href="docs/idiomas/README.ko.md">한국어</a> · <a href="docs/idiomas/README.ru.md">Русский</a> · <a href="docs/idiomas/README.zh.md">简体中文</a></p>
 
-<p align="center"><img src="docs/icone.png" width="140" alt="Ícone do PrimeMod: uma peça de encaixe branca com um círculo vermelho"></p>
+<p align="center"><img src="docs/icone.png" width="140" alt="PrimeMod"></p>
 
 <h1 align="center">PrimeMod</h1>
 
-<p align="center"><b>Pequenas melhorias para o Adobe Premiere Pro, em um painel só.</b><br>
-Cada mod tem o seu interruptor: ligue só o que quiser, com o Premiere aberto.</p>
+<p align="center"><b>Small improvements for Adobe Premiere Pro, in a single panel.</b><br>
+Every mod has its own switch: turn on only what you want, with Premiere open.</p>
 
 <p align="center">
-<a href="https://www.threshold-editor.com/api/primemod/download?os=windows"><img src="docs/baixar-windows.svg" height="52" alt="Baixar para Windows"></a>
-<a href="https://www.threshold-editor.com/api/primemod/download?os=mac"><img src="docs/baixar-mac.svg" height="52" alt="Baixar para Mac"></a>
+<a href="https://www.threshold-editor.com/api/primemod/download?os=windows"><img src="docs/download-windows.svg" height="52" alt="Download for Windows"></a>
+<a href="https://www.threshold-editor.com/api/primemod/download?os=mac"><img src="docs/download-mac.svg" height="52" alt="Download for Mac"></a>
 </p>
 
-<p align="center"><sub>Os botões baixam a versão mais nova: <code>.exe</code> no Windows, <code>.dmg</code> no Mac.<br>
-No Mac vem só parte dos mods, e ninguém testou ainda num Premiere de Mac. <a href="LEIA.md">Veja quais</a>.</sub></p>
+<p align="center"><sub>The Mac version has only some of the mods, and nobody has tested it in a real Premiere on a Mac yet.</sub></p>
 
 > [!WARNING]
-> **Protótipo.** Os mods entram no Premiere enquanto ele roda. Trabalhe numa cópia do seu projeto.
-> Do Premiere 2020 (14.9) em diante. Testado no 2020, 2024, 2026 e 2027; o 2021 ao 2023 e o 2025 devem funcionar, mas ninguém testou. Detalhes no [LEIA.md](LEIA.md#versões-do-premiere).
-> Este projeto não é feito, apoiado nem aprovado pela Adobe.
+> **Prototype.** The mods hook into Premiere while it runs. Work on a copy of your project.
+> Premiere 2020 (14.9) or newer. Tested on 2020, 2024, 2026 and 2027; the other versions should work, but nobody has tested them.
+> This project is not made, supported or approved by Adobe.
 
-## O painel
+## Install
 
-<p align="center"><img src="docs/painel.png" width="100%" alt="O painel do PrimeMod: a lista de mods com um interruptor em cada um, e as opções de um mod aberto"></p>
+1. Close Premiere and open the installer. Windows shows "Unknown publisher"; with Smart App Control on, it blocks the installer.
+2. Click the install all button, or choose the mods one by one.
+3. In Premiere, open **Window > Extensions > PrimeMod** and turn on what you want. No restart needed.
 
-Abra em **Window > Extensions > PrimeMod**. Ligar e desligar vale na hora, sem reiniciar o Premiere. Clique num mod para ver a animação e as opções dele.
+<p align="center"><img src="docs/painel.png" width="100%" alt="PrimeMod"></p>
 
-## O app
+## The app
 
-<p align="center"><img src="docs/app.png" width="80%" alt="O app PrimeMod: os mods à esquerda, com um interruptor em cada um, e à direita a animação que mostra o que o mod escolhido faz"></p>
+<p align="center"><img src="docs/app.png" width="80%" alt="The PrimeMod app: the mods on the left, each with its own switch, and on the right the animation that shows what the selected mod does"></p>
 
-É por ele que você instala, atualiza e remove os mods. A animação mostra cada um antes de você escolher, e dá para ligar e desligar por aqui também.
+This is where you install, update and remove the mods. The animation shows each one before you choose, and you can turn them on and off here too.
 
-## O que cada mod faz
+## What each mod does
 
-Do mais útil ao mais simples: [Os destaques](#os-destaques), [Para editar mais rápido](#para-editar-mais-rápido) e [Pequenos ajustes](#pequenos-ajustes).
+From the most useful to the simplest. The animations are drawings that explain each feature, not recordings of Premiere, and their captions are in Portuguese. When a step says "below" or "above", it means the mod's options in the PrimeMod panel.
 
-As animações são desenhos que explicam a função. Não são gravações nem medições do Premiere.
+### Highlights
 
-### Os destaques
+What changes the way you animate and edit.
 
-O que muda o jeito de animar e de editar.
+#### Curves
 
-#### Curvas
+Drag the handles and watch the rhythm change.
 
-Um gráfico de velocidade dentro do Effect Controls. Selecione um clipe com keyframes, aperte **F1** e puxe as alças. Com o gráfico fechado, marque os keyframes e clique numa das curvas que você mais usa, embaixo, ao lado do tempo.
+1. Select a clip with keyframes.
+2. In Effect Controls, click the curve button or press F1.
+3. Drag the handles. Ctrl+Z undoes one change at a time.
 
-<p align="center"><img src="docs/gifs/curvas.gif" width="100%" alt="Antes: só os pontos dos keyframes. Depois: as alças mudam o ritmo do movimento"></p>
+<p align="center"><img src="docs/gifs/curvas.gif" width="100%" alt="Curves: Drag the handles and watch the rhythm change."></p>
 
-#### Texto animado
+#### Animated Text
 
-No Effect Controls, a linha do Text ganha um ícone (um T em movimento) com presets que animam letra por letra, por palavra ou por linha. O mesmo menu está no botão direito do clipe, na timeline. Com o mod Menus ligado, cada preset mostra uma prévia, que toca com o mouse em cima.
+Presets that animate letter by letter, with keyframes.
 
-- Entrada, saída e movimento contínuo, cada um com o seu preset. Dá para combinar os três.
-- Tudo fica no Effect Controls: os keyframes In e Out, a ordem, a curva, a distância, o giro em 3D, o desfoque, a máscara e o rastro.
-- Dê curva aos keyframes In e Out, e cada letra anda por ela, no lugar do Easing do preset. Passar do 100 e voltar também vale.
-- Em **Bounce**, cada letra chega e balança no lugar: Leve, Médio, Forte, Borracha, Gelatina ou Bola. Vale para a entrada e para a saída, e fica quando você troca de preset.
-- Para acertar o bounce, abra o grupo Bounce do efeito: Amount (quanto passa do ponto), Type (passa e volta, ou bate e volta), Speed, Decay (quanto demora a parar), Height (altura do pulo), Squash (amassa e estica) e o que balança: posição, escala ou rotação.
-- O bounce começa quando a letra chega, então precisa de clipe sobrando depois do último keyframe. Na saída ele vem antes do primeiro.
-- Trocar de preset mantém o tempo que você já acertou.
-- As letras são achadas pela imagem. Letra que encosta na outra, como nas fontes manuscritas, anda junto com ela, e um ideograma de traços soltos pode se dividir: nesses casos, anime por palavra ou por linha.
-- O efeito Text Motion vem junto pelo instalador, que pede a permissão de administrador. Outro PC que abrir o projeto também precisa dele.
+1. Click the T icon on the Text row in Effect Controls, or right-click in the timeline.
+2. Choose an In, an Out or a Loop. Under Bounce, add some spring to the landing.
+3. Curve the In and Out keyframes and every letter follows it. The other settings are in Text Motion.
+4. Switching presets keeps the timing you set.
 
-<p align="center"><img src="docs/gifs/texto-animado.gif" width="100%" alt="Antes: o texto anda inteiro, num bloco. Depois: as letras caem e quicam, uma de cada vez"></p>
+<p align="center"><img src="docs/gifs/texto-animado.gif" width="100%" alt="Animated Text: Presets that animate letter by letter, with keyframes."></p>
 
 #### Puppet
 
-O Puppet do After, na barra de ferramentas do Premiere. Clique no botão do pino e depois na imagem para criar pinos. Arraste um pino e a imagem dobra em volta dele.
+Pins on the image, and each part moves on its own.
 
-- Cada pino é uma propriedade no Effect Controls, com cronômetro e keyframes.
-- Alt + clique num pino tira. Esc ou outra ferramenta desliga.
-- A conta roda na placa de vídeo, e a exportação sai igual ao que você vê.
-- O efeito Puppet Prime vem junto pelo instalador, que pede a permissão de administrador. Outro PC que abrir o projeto também precisa dele.
+1. Choose a clip and press the pin, below Premiere's Tools.
+2. In the monitor, click parts of the image: each click adds a pin.
+3. Drag a pin and the image bends. The others hold the rest in place.
+4. Alt + click removes a pin. Esc turns the tool off.
 
-<p align="center"><img src="docs/gifs/puppet.gif" width="100%" alt="Antes: a imagem só anda inteira. Depois: pinos na imagem, e cada parte se mexe sozinha"></p>
+<p align="center"><img src="docs/gifs/puppet.gif" width="100%" alt="Puppet: Pins on the image, and each part moves on its own."></p>
 
 #### Parenting
 
-Puxe a corda de um clipe até outro, e ele passa a seguir o pai. Fica no gráfico de Curvas e pede o Gravador do Parenting.
+Drag the cord to the parent and it follows.
 
-<p align="center"><img src="docs/gifs/parenting.gif" width="100%" alt="Antes: o pai anda e o outro fica para trás. Depois: ele vai junto"></p>
+1. Install the Parenting recorder and turn on Curves.
+2. In the graph, drag the cord from the Parent row to the parent clip.
+3. Release undoes the link.
 
-#### Expressões
+<p align="center"><img src="docs/gifs/parenting.gif" width="100%" alt="Parenting: Drag the cord to the parent and it follows."></p>
 
-Alt + clique no cronômetro de qualquer propriedade do Effect Controls abre um campo de texto, como no After. Vale para o Motion e para todo efeito que aceita keyframes: número, posição, cor e liga/desliga.
+#### Expressions
 
-- Escreva `wiggle(3, 20)`, `loopOut("pingpong")`, `value + time * 90`, ou use uma das prontas.
-- Um **=** vermelho marca a linha que tem expressão. Clique nele para mudar ou tirar.
-- O resultado vira keyframes, então o vídeo exporta igual em qualquer PC. Os que a expressão criou aparecem meio transparentes; os seus continuam normais.
-- Mude, mova, crie ou apague um keyframe seu, ou estique o clipe: a expressão se refaz por cima.
-- Para voltar ao que era, use Tirar no campo: o Ctrl+Z não desfaz.
-- Referências a outras camadas, como `thisComp.layer("x")`, não funcionam no Premiere.
+One line of text shakes, loops or spins any property.
 
-<p align="center"><img src="docs/gifs/expressoes.gif" width="100%" alt="Antes: tremer ou repetir é keyframe por keyframe. Depois: Alt + clique no cronômetro, uma linha de texto, e os keyframes da expressão ficam transparentes"></p>
+1. In Effect Controls, hold Alt and click the property's stopwatch.
+2. Type the expression or pick one from Presets. Ctrl + Enter applies.
+3. The red = marks the row: click it to change or remove. Ctrl+Z does not undo it.
+4. The expression's keyframes look half transparent. Change yours and it rebuilds itself.
 
-#### Tema
+<p align="center"><img src="docs/gifs/expressoes.gif" width="100%" alt="Expressions: One line of text shakes, loops or spins any property."></p>
 
-Uma paleta pronta, ou a sua, no Premiere inteiro.
+#### Theme
 
-<p align="center"><img src="docs/gifs/tema.gif" width="100%" alt="Antes: o cinza com azul do Premiere. Depois: uma paleta escura em tudo"></p>
+A ready-made palette or your own, everywhere.
 
-#### Timeline suave
+1. Turn on Theme in the PrimeMod panel.
+2. Choose a palette.
+3. Want another color? Build your own, color by color.
 
-A rolagem e o zoom deslizam em vez de pular. Em **Movimento** você escolhe como a timeline parte e para (Leve, Ease in e out, Ease in e out forte ou Só ease out), e em **Duração**, quanto tempo leva.
+<p align="center"><img src="docs/gifs/tema.gif" width="100%" alt="Theme: A ready-made palette or your own, everywhere."></p>
 
-<p align="center"><img src="docs/gifs/timeline-suave.gif" width="100%" alt="Antes: cada clique da roda é um pulo. Depois: a timeline desliza até o lugar"></p>
+#### Smooth Timeline
+
+The timeline glides into place.
+
+1. Scroll or zoom the timeline as usual.
+2. In Motion, choose how it starts and stops.
+3. If it feels slow, lower the Duration.
+
+<p align="center"><img src="docs/gifs/timeline-suave.gif" width="100%" alt="Smooth Timeline: The timeline glides into place."></p>
 
 #### Menus
 
-O menu do botão direito tem mais de 40 itens iguais, e muitos nem dá para usar. Aqui ele ganha ícones, um visual limpo e a arrumação que você escolher.
+With icons, short, grouped or in columns.
 
-- **Resumido** deixa o mais usado e guarda o resto em Mais. **Em grupos** separa por assunto. **Em colunas** mostra tudo de uma vez. Ou deixe na ordem de sempre.
-- Os itens apagados somem e voltam sozinhos quando servirem. Dá para desligar isso.
-- Você escolhe o espaço, os ícones, as cores e a borda, reta ou arredondada. No automático, o fundo segue o Tema.
-- A arrumação é do menu do clipe. Os outros menus de botão direito ganham só o visual. Os da barra lá de cima (File, Edit) também, com tudo no lugar de sempre.
+1. Right-click a clip, as usual.
+2. Choose above how it is arranged. No option is lost: what is not in sight is under More or in its group.
+3. The other right-click menus get the look and the icons, in their usual order.
+4. The menus at the top (File, Edit...) get the same look, with everything in its usual place.
 
-<p align="center"><img src="docs/gifs/menus.gif" width="100%" alt="Antes: um menu comprido e cinza. Depois: o mesmo menu com ícones, resumido, em grupos e em colunas"></p>
+<p align="center"><img src="docs/gifs/menus.gif" width="100%" alt="Menus: With icons, short, grouped or in columns."></p>
 
-### Para editar mais rápido
+### To edit faster
 
-O que poupa cliques todo dia.
+What saves you clicks every day.
 
-#### Miniatura ao passar o mouse
+#### Hover Thumbnail
 
-Pare o mouse num clipe e veja o quadro daquele ponto, sem mexer na agulha. Embaixo dela vêm o nome, o começo, o fim e a duração do clipe. Tamanho, cantos, moldura, sombra e o resto se escolhem no painel.
+Rest the mouse and the frame appears, playhead untouched.
 
-<p align="center"><img src="docs/gifs/miniatura.gif" width="100%" alt="Antes: é preciso levar a agulha. Depois: o quadro aparece onde o mouse parou"></p>
+1. Rest the mouse over a timeline clip.
+2. The frame at that point appears, as in the monitor.
+3. Move the mouse and it goes away. Corners, frame, shadow and time are set below.
 
-#### Minimapa
+<p align="center"><img src="docs/gifs/miniatura.gif" width="100%" alt="Hover Thumbnail: Rest the mouse and the frame appears, playhead untouched."></p>
 
-Uma faixa fina acima da régua mostra a sequência inteira. Clique para levar a agulha a qualquer ponto. A área clara é o que está na tela: arraste-a para rolar a timeline.
+#### Minimap
 
-<p align="center"><img src="docs/gifs/minimapa.gif" width="100%" alt="Antes: só o pedaço que está na tela. Depois: a sequência inteira numa faixa, e um clique leva até lá"></p>
+The whole sequence in one strip, and one click takes you there.
 
-#### J-Cut e L-Cut
+1. The strip sits above the timeline ruler.
+2. Click anywhere to take the playhead there.
+3. The light area is what is on screen, with the visible tracks. Drag it to scroll.
 
-O som entra antes da imagem, ou continua depois dela, sem desvincular nada. Alt + clique num clipe pega só o vídeo ou só o som, Alt + Shift + clique junta o vizinho, e aí é só arrastar o corte entre os dois.
+<p align="center"><img src="docs/gifs/minimapa.gif" width="100%" alt="Minimap: The whole sequence in one strip, and one click takes you there."></p>
 
-- Um clipe cresce, o outro encolhe, e o resto da timeline não sai do lugar.
-- Os keyframes do começo do clipe ficam no começo, ao puxar qualquer começo de clipe com o mouse. Os do fim também podem ficar no fim, se você ligar.
-- Isso gasta um Ctrl+Z a mais: um para os keyframes, outro para o corte. Keyframes do caminho de uma máscara não acompanham.
+#### J-Cut and L-Cut
 
-<p align="center"><img src="docs/gifs/jl-cut.gif" width="100%" alt="Antes: puxar o corte abre um buraco no vídeo e no som. Depois: só o vídeo, ou só o som, passa por cima do vizinho"></p>
+Only the video, or only the sound, moves over its neighbor.
 
-#### Zoom na roda
+1. Alt + click a clip to pick only the video or only the sound; Alt + Shift + click adds its neighbor.
+2. Drag the cut between the two.
+3. The animation at the start of the clip follows the cut.
 
-Só gire a roda: o zoom vai para onde está o mouse. **Alt + roda** passa a andar pela timeline.
+<p align="center"><img src="docs/gifs/jl-cut.gif" width="100%" alt="J-Cut and L-Cut: Only the video, or only the sound, moves over its neighbor."></p>
 
-<p align="center"><img src="docs/gifs/zoom-na-roda.gif" width="100%" alt="Antes: a roda só anda pela timeline. Depois: a roda dá zoom onde está o mouse"></p>
+#### Wheel Zoom
 
-#### Tocar sem parar
+Just turn the wheel: the zoom goes to where the mouse is. **Alt + wheel** now scrolls the timeline.
 
-Clicar na timeline não para mais o vídeo: a agulha pula para o ponto e segue tocando.
+<p align="center"><img src="docs/gifs/zoom-na-roda.gif" width="100%" alt="Wheel Zoom: Just turn the wheel: the zoom goes to where the mouse is. Alt + wheel now scrolls the timeline."></p>
 
-<p align="center"><img src="docs/gifs/tocar-sem-parar.gif" width="100%" alt="Antes: o clique para o vídeo. Depois: o vídeo continua do ponto clicado"></p>
+#### Keep Playing
 
-#### Inserir na timeline
+The playhead jumps there and the video goes on.
 
-Clique com o botão direito num espaço vazio da timeline, entre os clipes ou depois do último, e crie ou importe ali mesmo.
+1. Press play.
+2. Click the timeline or the ruler: the video goes on from there.
+3. To stop, press space as usual.
 
-- **Criar aqui:** camada de ajuste (também do tamanho do clipe de baixo), null, cor sólida, texto e uma sequência nova, igual à aberta, vertical, horizontal ou quadrada, com o nome que você der.
-- **Importar aqui:** o que você copiou, os últimos baixados, os últimos usados, um arquivo do PC ou um link, no PrimeDrop.
-- Entra no tempo e na faixa do clique, e nada é apagado: num buraco pequeno, sai do tamanho dele.
+<p align="center"><img src="docs/gifs/tocar-sem-parar.gif" width="100%" alt="Keep Playing: The playhead jumps there and the video goes on."></p>
 
-<p align="center"><img src="docs/gifs/inserir.gif" width="100%" alt="Antes: criar no Projeto, achar e arrastar. Depois: botão direito no buraco, Camada de ajuste, e ela nasce ali"></p>
+#### Insert in Timeline
 
-#### Colar arquivos
+Right-click the empty spot, and it appears there.
 
-Copie uma imagem no navegador, um print ou arquivos de uma pasta e aperte Ctrl + V na timeline. Eles entram na agulha, um depois do outro.
+1. Right-click an empty spot in the timeline, between clips or after them.
+2. Create Here: adjustment layer, null, color, text or a new sequence.
+3. Import Here: what you copied, recent downloads, recently used items or a file from your PC.
+4. It lands at the time and track you clicked. Nothing is erased: in a small gap, it takes the size of the gap.
 
-- Vão para a primeira faixa livre, a partir da faixa alvo: nada é apagado. Sem faixa livre, uma é criada.
-- A imagem copiada fica guardada em `PrimeMod/Colados`, ao lado do projeto. Arquivos são usados de onde estão.
-- Clipes copiados no próprio Premiere colam como sempre.
+<p align="center"><img src="docs/gifs/inserir.gif" width="100%" alt="Insert in Timeline: Right-click the empty spot, and it appears there."></p>
 
-<p align="center"><img src="docs/gifs/colar-arquivos.gif" width="100%" alt="Antes: salvar, importar, achar e arrastar. Depois: Ctrl + C na imagem, Ctrl + V na timeline, e ela entra na agulha"></p>
+#### Paste Files
 
-#### Desfazer nest
+Ctrl + V, and it is in the timeline.
 
-O contrário do Nest: os clipes de dentro voltam para a timeline, no lugar dele, e tudo que você fez no nest passa para eles. Botão direito no nest e Desfazer nest.
+1. Copy an image from the browser, a screenshot or files from a folder.
+2. Click the timeline and press Ctrl + V.
+3. It lands at the playhead, on the first free track: nothing is erased.
+4. The image is stored in the PrimeMod folder, next to the project.
 
-- Vão junto o movimento com as curvas, a opacidade, a mesclagem, os efeitos e o volume. O nest continua no projeto.
-- Clipes que se sobrepõem recebem a opacidade e os efeitos do nest um por um, então ali a imagem pode mudar. Quando isso acontece, ele avisa.
-- Não desfaz multicâmera, nest com velocidade alterada, nem com efeito que o Premiere não deixa copiar: ele diz o motivo e não mexe em nada. Máscara feita no próprio nest não passa para os clipes.
-- Nest animado pede o Premiere 25.6 ou mais novo. O que estava copiado no Ctrl+C é substituído.
+<p align="center"><img src="docs/gifs/colar-arquivos.gif" width="100%" alt="Paste Files: Ctrl + V, and it is in the timeline."></p>
 
-<p align="center"><img src="docs/gifs/desfazer-nest.gif" width="100%" alt="Antes: os clipes ficam fechados dentro do nest. Depois: cada um na sua faixa, com a mesma animação"></p>
+#### Unnest
 
-#### Aninhar como no After
+They return to the timeline, and the video stays the same.
 
-Ao aninhar, escolha se movimento, efeitos e keyframes ficam no clipe ou vão para dentro do nest.
+1. Right-click a nest and choose Unnest.
+2. The clips take its place, with motion, effects and volume.
+3. The nest stays in the project. Ctrl+Z brings it back.
 
-<p align="center"><img src="docs/gifs/aninhar.gif" width="100%" alt="Antes: tudo vai para dentro do nest. Depois: os atributos continuam no clipe"></p>
+<p align="center"><img src="docs/gifs/desfazer-nest.gif" width="100%" alt="Unnest: They return to the timeline, and the video stays the same."></p>
 
-#### Duplicar sequência e nest
+#### Nest like After Effects
 
-Uma cópia de verdade: mudar a cópia não mexe no original.
+They stay on the clip, ready to adjust.
 
-<p align="center"><img src="docs/gifs/duplicar.gif" width="100%" alt="Antes: mexer em um nest muda todos os iguais. Depois: só a cópia muda"></p>
+1. Right-click the clip and Nest, as usual.
+2. Choose to leave attributes on the clip or move everything.
+3. Confirm with OK.
 
-#### Alinhar e distribuir
+<p align="center"><img src="docs/gifs/aninhar.gif" width="100%" alt="Nest like After Effects: They stay on the clip, ready to adjust."></p>
 
-No botão direito do clipe: encoste nas bordas, centralize e deixe o mesmo espaço entre textos e imagens, como no After.
+#### Duplicate Sequence and Nest
 
-- Um clipe se alinha com a tela. Vários se alinham entre eles, ou sempre com a tela, se você preferir. A margem se escolhe no painel.
-- Vale o ponto da agulha. Com keyframes, o caminho inteiro anda junto. Um Ctrl+Z desfaz.
-- Texto e gráfico também: precisam aparecer no ponto da agulha, com o vídeo parado. Um filho do Parent fica de fora: alinhe o pai.
+Only the copy changes; the original stays.
 
-<p align="center"><img src="docs/gifs/alinhar.gif" width="100%" alt="Antes: digitar números até parecer certo. Depois: três imagens na mesma altura e com o mesmo espaço, em dois cliques"></p>
+1. Right-click a nest and Duplicate Nest.
+2. The clip stays in place, with effects and keyframes.
+3. For the open sequence, use the timeline panel menu.
 
-#### Null e camadas de ajuste
+<p align="center"><img src="docs/gifs/duplicar.gif" width="100%" alt="Duplicate Sequence and Nest: Only the copy changes; the original stays."></p>
 
-No botão direito do clipe: crie um null que move todos os selecionados, ou pause as camadas de ajuste para a prévia ficar leve. Religue antes de exportar.
+#### Align and Distribute
 
-<p align="center"><img src="docs/gifs/null-e-ajuste.gif" width="100%" alt="Antes: cada clipe é movido sozinho. Depois: um null move todos"></p>
+Edges, center and even spacing between images, in two clicks.
 
-#### Raio-X do peso
+1. Select the clips in the timeline and right-click.
+2. Align and Distribute: one clip aligns to the screen, several to each other.
+3. With keyframes, the whole path moves along. One Ctrl+Z undoes it.
+4. Text too: it must be visible at the playhead.
 
-A sequência trava e você não sabe por quê? No botão direito de um clipe, o Raio-X cronometra alguns quadros e lista os clipes e efeitos que mais pesam. Clique num deles para ir até ele.
+<p align="center"><img src="docs/gifs/alinhar.gif" width="100%" alt="Align and Distribute: Edges, center and even spacing between images, in two clicks."></p>
 
-- Leva alguns segundos, com o vídeo parado. Nada do projeto muda.
-- O tempo de cada quadro é medido. Quanto dele é de cada clipe é uma estimativa.
+#### Null and Adjustment Layers
 
-<p align="center"><img src="docs/gifs/raio-x.gif" width="100%" alt="Antes: a sequência trava sem dizer por quê. Depois: uma lista do que mais pesa, e um clique leva até o clipe"></p>
+One null moves them all, and adjustment layers pause.
 
-### Pequenos ajustes
+1. Select the clips and right-click.
+2. Create Control Null: move the null and they all follow.
+3. Pause Adjustment Layers: the preview gets lighter. Resume before exporting.
 
-Coisas simples, que fazem falta quando não estão lá.
+<p align="center"><img src="docs/gifs/null-e-ajuste.gif" width="100%" alt="Null and Adjustment Layers: One null moves them all, and adjustment layers pause."></p>
 
-#### Solo nas faixas de vídeo
+#### Weight X-Ray
 
-Um **S** ao lado do olho, como no áudio: mostra só aquela faixa. Dá para somar outras, e tirar o último S devolve tudo como estava.
+A list of the heaviest clips and effects.
 
-<p align="center"><img src="docs/gifs/solo-de-video.gif" width="100%" alt="Antes: esconder uma faixa por vez. Depois: um S mostra só aquela faixa"></p>
+1. Stop the video and right-click any clip.
+2. Weight X-Ray: it times some frames of the sequence. It takes a few seconds, and nothing in the project changes.
+3. Click a clip in the list to go to it.
+4. Each frame's time is measured. Each clip's share is an estimate.
 
-#### Arrastar nas faixas
+<p align="center"><img src="docs/gifs/raio-x.gif" width="100%" alt="Weight X-Ray: A list of the heaviest clips and effects."></p>
 
-Aperte o botão de uma faixa e puxe: as outras ficam iguais. Vale para olho, cadeado, faixa alvo, sync, M e S.
+### Small touches
 
-<p align="center"><img src="docs/gifs/arrastar-nas-faixas.gif" width="100%" alt="Antes: um clique para cada faixa. Depois: aperte no primeiro e puxe até o último"></p>
+Simple things you miss when they are not there.
 
-#### Arrastar com o botão do meio
+#### Solo on video tracks
 
-Segure o botão do meio e puxe a timeline com a mão.
+An **S** next to the eye, as in audio: it shows only that track. You can add others, and removing the last S restores everything.
 
-<p align="center"><img src="docs/gifs/arrastar-no-meio.gif" width="100%" alt="Antes: o botão do meio não faz nada. Depois: ele arrasta a timeline"></p>
+<p align="center"><img src="docs/gifs/solo-de-video.gif" width="100%" alt="Solo on video tracks: An S next to the eye, as in audio: it shows only that track. You can add others, and removing the last S restores everything."></p>
 
-#### Agulha no clique
+#### Drag Across Tracks
 
-Clique num clipe ou num vazio, e a agulha vai até ali. Com o ímã da timeline ligado (S), ela gruda no corte mais perto.
+Press the first and drag to the last.
 
-<p align="center"><img src="docs/gifs/agulha-no-clique.gif" width="100%" alt="Antes: a agulha fica onde estava. Depois: ela vai para o clique"></p>
+1. Press a track's button and hold.
+2. Drag along the column: the others match the first.
+3. Works for eye, lock, target track, sync, M and S.
 
-#### Quadro a quadro na roda
+<p align="center"><img src="docs/gifs/arrastar-nas-faixas.gif" width="100%" alt="Drag Across Tracks: Press the first and drag to the last."></p>
 
-**Shift + roda** com o mouse no monitor: cada giro anda um quadro.
+#### Drag with the middle button
 
-<p align="center"><img src="docs/gifs/quadro-a-quadro.gif" width="100%" alt="Antes: Shift e roda no monitor não andam o vídeo. Depois: um quadro por giro"></p>
+Hold the middle button and pull the timeline by hand.
 
-#### Timeline leve
+<p align="center"><img src="docs/gifs/arrastar-no-meio.gif" width="100%" alt="Drag with the middle button: Hold the middle button and pull the timeline by hand."></p>
 
-Em sequência pesada, a timeline para junto com a sua mão, em vez de continuar andando sozinha.
+#### Playhead jumps to the click
 
-<p align="center"><img src="docs/gifs/timeline-leve.gif" width="100%" alt="Antes: os giros da roda fazem fila. Depois: a timeline para junto com a mão"></p>
+Click a clip or an empty spot and the playhead goes there. With timeline snapping on (S), it sticks to the nearest cut.
 
-#### Cor automática
+<p align="center"><img src="docs/gifs/agulha-no-clique.gif" width="100%" alt="Playhead jumps to the click: Click a clip or an empty spot and the playhead goes there. With timeline snapping on (S), it sticks to the nearest cut."></p>
 
-Texto, nest, ajuste, imagem, vídeo e áudio, cada um com a sua cor. O que entra no projeto já vem colorido; na timeline, use Colorir por tipo no botão direito.
+#### Frame by Frame with the Wheel
 
-<p align="center"><img src="docs/gifs/cor-automatica.gif" width="100%" alt="Antes: todos os clipes da mesma cor. Depois: cada tipo com a sua cor"></p>
+**Shift + wheel** with the mouse over the monitor: each turn moves one frame.
 
-#### Ícones nas faixas
+<p align="center"><img src="docs/gifs/quadro-a-quadro.gif" width="100%" alt="Frame by Frame with the Wheel: Shift + wheel with the mouse over the monitor: each turn moves one frame."></p>
 
-Cada faixa da timeline ganha um ícone do que tem dentro. No vídeo: vídeo, imagem, texto, camada de ajuste, nest e legenda. No áudio: voz, música, efeito sonoro e som em geral.
+#### Light Timeline
 
-- No áudio, o tipo sai do nome da faixa, da pasta ou do arquivo, e da duração. Na dúvida, o ícone é o de som em geral.
-- Clique no ícone para escolher outro. A escolha fica guardada para aquela sequência, só no seu PC.
-- Faixa vazia fica sem ícone. Com duas timelines lado a lado, os ícones somem.
+It stops with your hand, in the same place.
 
-<p align="center"><img src="docs/gifs/icones-nas-faixas.gif" width="100%" alt="Antes: só V1, V2, A1. Depois: um ícone diz o que tem em cada faixa"></p>
+1. Turn on the mod and scroll the timeline as usual.
+2. The distance is the same, only the wait is gone.
+3. Video playback does not change.
 
-#### Selos do Parent
+<p align="center"><img src="docs/gifs/timeline-leve.gif" width="100%" alt="Light Timeline: It stops with your hand, in the same place."></p>
 
-Cada clipe ligado pelo Parent ganha um selo na timeline. O filho mostra o nome do pai, e o pai mostra quantos filhos tem.
+#### Auto Color
 
-- A mesma cor é a mesma família. Vermelho é um filho que perdeu o pai.
-- Como o Parent, precisa do Premiere 25.6 ou mais novo. Nos anteriores o mod não mostra nada.
-- Enquanto você rola ou arrasta, os selos somem, e voltam quando a timeline para.
+Text, nest, image, video and audio, each with its color.
 
-<p align="center"><img src="docs/gifs/selos-do-parent.gif" width="100%" alt="Antes: não dá para saber quem segue quem. Depois: um selo em cada clipe diz o pai, ou quantos filhos ele tem"></p>
+1. What you import enters with its type's color.
+2. In the timeline, select the clips and right-click.
+3. Color by Type. Choose the colors below.
 
-#### Memória leve
+<p align="center"><img src="docs/gifs/cor-automatica.gif" width="100%" alt="Auto Color: Text, nest, image, video and audio, each with its color."></p>
 
-Desfaz na hora a limpeza de RAM que faz o Premiere engasgar, e adormece o que está parado.
+#### Track Icons
 
-<p align="center"><img src="docs/gifs/memoria-leve.gif" width="100%" alt="Antes: o Premiere volta engasgando. Depois: a memória volta na hora"></p>
+An icon on every track: text, image, video, voice, music, effect.
 
-## De outros autores
+1. The icon sits in the track header, after Premiere's buttons.
+2. For audio, the type comes from the track, folder or file name, and the duration.
+3. If it is wrong, click the icon and choose. Automatic goes back.
 
-#### MultiCam Switch, por [GPiason (@GuiPiason)](https://x.com/GuiPiason)
+<p align="center"><img src="docs/gifs/icones-nas-faixas.gif" width="100%" alt="Track Icons: An icon on every track: text, image, video, voice, music, effect."></p>
 
-Gravou jogo, câmera e live no mesmo MP4, cada um numa faixa de vídeo? Selecione um corte na timeline e troque de câmera com um clique ou atalho.
+#### Parent Badges
 
-- É uma extensão à parte, de código aberto (GPL-3.0): [GPiason/MultiCam-Switch](https://github.com/GPiason/MultiCam-Switch). O PrimeMod baixa e abre o instalador do autor.
-- Precisa do Premiere 26 ou mais novo. Na primeira vez, o instalador baixa mais 258 MB.
-- Efeitos aplicados direto no corte podem mudar na troca. Para zoom, o autor recomenda camada de ajuste.
+Every linked clip shows its parent, or how many children it has.
 
-## Faça parte
+1. Link clips with Parent as usual: the badges appear on their own.
+2. The chain is the child, with its parent's name. The three dots are the parent, with the number of children.
+3. Same color, same family. Red is a child that lost its parent.
 
-Tem uma ideia, achou um problema ou quer fazer um mod? [CONTRIBUTING.md](CONTRIBUTING.md) mostra o caminho. Um mod novo é uma pasta só, e começa com `node novo-mod.mjs "Nome do mod"`.
+<p align="center"><img src="docs/gifs/selos-do-parent.gif" width="100%" alt="Parent Badges: Every linked clip shows its parent, or how many children it has."></p>
 
-## Para quem desenvolve
+#### Light Memory
 
-- [LEIA.md](LEIA.md): como funciona, como montar, como testar e o que falta provar.
-- [mods/LEIA.md](mods/LEIA.md): como fazer um mod novo.
-- `node docs/gifs/gerar.mjs [nome…]` refaz os GIFs a partir das cenas de `docs/gifs/cenas.js` e `js/demo/demo.js`. `--fotos <pasta>` salva só alguns quadros, para conferir antes.
+Memory comes back at once, and idle parts go to sleep.
 
-## Licença e créditos
+1. Turn it on and forget it: nothing to click.
+2. Idle panels wake up on their own when used.
+3. Does not add RAM or close programs.
 
-A licença está em [LICENCA](LICENCA). O que veio de outros projetos, como a Sinuosa e o Timeline Tweaks, e o crédito do MultiCam Switch, está em [AVISOS.md](AVISOS.md).
+<p align="center"><img src="docs/gifs/memoria-leve.gif" width="100%" alt="Light Memory: Memory comes back at once, and idle parts go to sleep."></p>
 
-### Inspirado em
+## Good to know
 
-- [Better Premiere](https://plugins.noaeditor.pro/), por [noa (@noaeditor)](https://x.com/noaeditor)
-- [Zen Mods](https://zengane.gumroad.com/l/zenmods), por [Zengane (@Zengane_)](https://x.com/Zengane_)
-- [Timeline Tweaks](https://github.com/mechugo/timeline-tweaks), por [Hugo Mec (@hugoeditor_)](https://x.com/hugoeditor_)
-- [Sinuosa](https://github.com/FelyxArk/sinuosa), por [Felix (@Felyxeditor)](https://x.com/Felyxeditor)
+- Puppet and Animated Text come with a video effect, and the installer asks for administrator permission. Any other PC that opens the project needs the effect too.
+- Parenting and Parent Badges need Premiere 25.6 or newer.
+- Expressions become keyframes, so the video exports the same on any PC. Ctrl+Z does not undo them: use Remove in the field.
+- If a monitor flickers, turn off "Color around the video" in the Theme.
+- The full details of each mod are in the [Portuguese README](docs/idiomas/README.pt.md).
+
+## By other authors
+
+**[MultiCam Switch](https://github.com/GPiason/MultiCam-Switch)**, [GPiason (@GuiPiason)](https://x.com/GuiPiason). Recorded gameplay, camera and stream in one MP4? Switch cameras with a click or a shortcut. It is a separate open source extension and needs Premiere 26 or newer.
+
+## Take part
+
+Have an idea, found a problem or want to make a mod? Messages in English are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) · [Issues](https://github.com/CakeDev4k/primemod/issues)
+
+## For developers
+
+- [LEIA.md](LEIA.md): how it works, how to build, how to test and what is still unproven (in Portuguese).
+- [mods/LEIA.md](mods/LEIA.md): how to make a new mod (in Portuguese). It starts with `node novo-mod.mjs "Mod name"`.
+
+## License
+
+GPLv3. What comes from other projects is credited in the notices (in Portuguese). [LICENCA](LICENCA) · [AVISOS.md](AVISOS.md)
+
+### Inspired by
+
+- [Better Premiere](https://plugins.noaeditor.pro/), by [noa (@noaeditor)](https://x.com/noaeditor)
+- [Zen Mods](https://zengane.gumroad.com/l/zenmods), by [Zengane (@Zengane_)](https://x.com/Zengane_)

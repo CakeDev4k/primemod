@@ -1,5 +1,5 @@
 <!-- Gerado por docs/idiomas/gerar.mjs: não edite aqui. -->
-<p align="center"><a href="../../README.md">Português</a> · <a href="../../docs/idiomas/README.en.md">English</a> · <a href="../../docs/idiomas/README.es.md">Español</a> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <b>日本語</b> · <a href="../../docs/idiomas/README.ko.md">한국어</a> · <a href="../../docs/idiomas/README.ru.md">Русский</a> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
+<p align="center"><a href="../../README.md">English</a> · <a href="../../docs/idiomas/README.pt.md">Português</a> · <a href="../../docs/idiomas/README.es.md">Español</a> · <a href="../../docs/idiomas/README.fr.md">Français</a> · <a href="../../docs/idiomas/README.de.md">Deutsch</a> · <a href="../../docs/idiomas/README.it.md">Italiano</a> · <b>日本語</b> · <a href="../../docs/idiomas/README.ko.md">한국어</a> · <a href="../../docs/idiomas/README.ru.md">Русский</a> · <a href="../../docs/idiomas/README.zh.md">简体中文</a></p>
 
 <p align="center"><img src="../icone.png" width="140" alt="PrimeMod"></p>
 
@@ -349,7 +349,7 @@ Null1つで全部移動し、調整レイヤーは一時停止。
 - Parenting と Parent バッジには Premiere 25.6 以降が必要です。
 - エクスプレッションはキーフレームに変わるので、どの PC でも同じように書き出せます。Ctrl+Z では元に戻せません。入力欄から削除してください。
 - モニターがちらつくときは、テーマの「映像のまわりを塗る」をオフにしてください。
-- 各 Mod の詳しい説明は[ポルトガル語の README](../../README.md)にあります。
+- 各 Mod の詳しい説明は[ポルトガル語の README](README.pt.md)にあります。
 
 ## ほかの作者の Mod
 
