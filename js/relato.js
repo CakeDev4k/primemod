@@ -52,12 +52,12 @@
     return b.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
   }
   // 'ok', 'muitos' ou 'erro'. Nunca lança: mandar relatório não pode criar outro problema.
-  function mandar(https, r, prazo) {
+  function mandar(https, r, prazo, caminho) {
     return new Promise((ok) => {
       let q;
       const corpo = Buffer.from(JSON.stringify(r), 'utf8'), fim = (v) => { clearTimeout(t); ok(v); }, t = setTimeout(() => { fim('erro'); if (q) q.destroy ? q.destroy() : q.abort(); }, prazo || 15000);
       try {
-        q = https.request({ host: ONDE.host, path: ONDE.caminho, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': corpo.length } }, (p) => { p.resume(); fim(p.statusCode === 200 ? 'ok' : p.statusCode === 429 ? 'muitos' : 'erro'); });
+        q = https.request({ host: ONDE.host, path: caminho || ONDE.caminho, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': corpo.length } }, (p) => { p.resume(); fim(p.statusCode === 200 ? 'ok' : p.statusCode === 429 ? 'muitos' : 'erro'); });
         q.on('error', () => fim('erro')); q.end(corpo);
       } catch (e) { fim('erro'); }
     });

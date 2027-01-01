@@ -15,6 +15,22 @@ pub fn sha256(b: &[u8]) -> Option<String> {
 pub struct Ficha { pub id: String, pub arquivos: BTreeMap<String, String>, pub versao: String, pub sha256: String, de: Vec<u32>, ate: Vec<u32>, pub firme: bool }
 
 fn partes(v: &str) -> Option<Vec<u32>> { v.split('.').map(|p| p.trim().parse().ok()).collect() }
+/// Só as partes escritas no limite são comparadas.
+fn entre(v: &[u32], de: &[u32], ate: &[u32]) -> bool {
+    let (d, a) = (de.len().min(v.len()), ate.len().min(v.len()));
+    v[..d] >= de[..d] && v[..a] <= ate[..a]
+}
+/// As versões de um mod desligadas à distância. Cada regra, separada por ";": "de,até,Premiere de,Premiere até", e vazio é sem limite.
+/// Quem confere a assinatura e escreve é o painel escondido (js/avisos.js, com a mesma conta em `bate`). Regra que não se entende não
+/// desliga ninguém.
+pub fn barrada(regras: &str, versao: &str, premiere: [u32; 3]) -> bool {
+    let limite = |t: &str| if t.is_empty() { Some(vec![]) } else { partes(t) };
+    let Some(v) = partes(versao) else { return false };
+    regras.split(';').any(|r| {
+        let l: Option<Vec<_>> = r.split(',').map(limite).collect();
+        l.is_some_and(|l| l.len() == 4 && entre(&v, &l[0], &l[1]) && entre(&premiere, &l[2], &l[3]))
+    })
+}
 
 impl Ficha {
     /// Nada se a ficha falta ou não se entende: sem ela não dá para conferir, e o mod não entra.
@@ -37,7 +53,7 @@ impl Ficha {
 
     /// "até 27.0" inclui o 27.0.1: só as partes escritas são comparadas.
     pub fn aceita(&self, v: [u32; 3]) -> bool {
-        v[..self.de.len().min(3)] >= self.de[..self.de.len().min(3)] && v[..self.ate.len().min(3)] <= self.ate[..self.ate.len().min(3)]
+        entre(&v, &self.de, &self.ate)
     }
 }
 
@@ -72,6 +88,16 @@ mod testes {
         assert!(s.aceita([27, 0, 1]) && !s.aceita([27, 0, 0]) && !s.aceita([27, 0, 2]));
         assert!(f("ate=27.0\n").aceita([26, 5, 3]) && !f("ate=27.0\n").aceita([28, 0, 0]));
         assert!(f("").aceita([99, 0, 0]));
+    }
+    /// O testes/avisos.test.mjs lê estes casos daqui e cobra o mesmo do painel.
+    #[test]
+    fn desligado_a_distancia() {
+        for (regras, versao, premiere, certo) in [
+            (",0.3.1,,", "0.3.1", [27, 0, 1], true), (",0.3.1,,", "0.3.0", [27, 0, 1], true), (",0.3.1,,", "0.3.2", [27, 0, 1], false), (",0.3.1,,", "0.4.0", [14, 0, 0], false),
+            ("0.3.0,0.3.1,,", "0.2.9", [27, 0, 1], false), ("0.3.0,0.3.1,,", "0.3.0", [27, 0, 1], true), (",0.3,,", "0.3.9", [27, 0, 1], true), (",,,", "9.9.9", [14, 0, 0], true),
+            (",0.3.1,27.0,", "0.3.1", [26, 5, 0], false), (",0.3.1,27.0,", "0.3.1", [27, 0, 1], true), (",0.3.1,,24.6", "0.3.1", [24, 6, 4], true), (",0.3.1,,24.6", "0.3.1", [25, 0, 0], false),
+            (",0.1.0,,;0.3.0,0.3.1,,", "0.3.1", [27, 0, 1], true), ("", "0.3.1", [27, 0, 1], false), (",0.3.1", "0.3.1", [27, 0, 1], false), (",x,,", "0.3.1", [27, 0, 1], false), (",0.3.1,,", "", [27, 0, 1], false),
+        ] { assert_eq!(barrada(regras, versao, premiere), certo, "{regras} {versao} {premiere:?}"); }
     }
     #[test]
     fn ficha_ruim_nao_passa() {

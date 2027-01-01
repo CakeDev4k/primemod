@@ -17,6 +17,9 @@ for(j=0;j<c.components.numItems;j++)if(c.components[j].matchName==="AE.ADBE Moti
 try {
   const versao = await P.js('return String(app.version);');
   console.log('Premiere', versao);
+  // O estado de cada mod no registro é de quem escreveu por último: com dois abertos, metade apareceria como fora do Premiere.
+  const abertos = Number(execFileSync('powershell', ['-NoProfile', '-Command', "@(Get-Process 'Adobe Premiere Pro').Count"], { encoding: 'utf8', windowsHide: true }));
+  if (abertos > 1) throw new Error('Há ' + abertos + ' Premieres abertos. Deixe só o que vai ser provado');
   for (const m of catalogo()) {
     const v = await peloAgente(m.id, DADOS).ler(), motor = v[m.id].Motor;
     // Um mod que pede um Premiere mais novo fica de fora daqui, e é o certo: o painel diz isso à pessoa.
@@ -44,7 +47,7 @@ try {
   // A gravação do gráfico: a mesma linha que ele manda. Um Ctrl+Z devolve a alça de antes (o Premiere conta 2 passos: a troca e a volta do nome).
   await P.js(`var s=app.project.activeSequence,t,i;for(t=0;t<s.videoTracks.numTracks;t++)for(i=0;i<s.videoTracks[t].clips.numItems;i++)s.videoTracks[t].clips[i].setSelected(String(s.videoTracks[t].clips[i].nodeId)===${JSON.stringify(a)},true);return 1;`);
   await dormir(300);
-  const pid = execFileSync('powershell', ['-NoProfile', '-Command', "@((Get-Process 'Adobe Premiere Pro').Id)"], { encoding: 'utf8', windowsHide: true }).trim(), dll = path.join(DADOS, 'exec', `motor-${pid}.dll`);
+  const pid = execFileSync('powershell', ['-NoProfile', '-Command', "@((Get-Process 'Adobe Premiere Pro' | Where-Object { !$env:TH_PREMIERE -or $_.FileVersion -like \"$env:TH_PREMIERE.*\" }).Id)"], { encoding: 'utf8', windowsHide: true }).trim(), dll = path.join(DADOS, 'exec', `motor-${pid}.dll`);
   const linhas = (await P.host('grafico', { linha: 'N', dll })).texto.split('\n').map((l) => l.split('\t')), p = linhas.find((l) => l[0] === 'P'), k = linhas.filter((l) => l[0] === 'K').slice(0, 3);
   const chave = (x, saida) => [x[1], x[4], x[5], x[6], x[7], saida || x[8], x[1], x[9]].join(':'), velho = k.map((x) => chave(x)).join('|'), novo = k.map((x, n) => chave(x, n ? '' : '0.9')).join('|');
   const alca = async () => Number((await escala(a)).k[0].a[3]), h = await hist();

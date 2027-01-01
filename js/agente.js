@@ -24,8 +24,22 @@
   if (laco) Base.cep.evalScript('app.setSDKEventMessage(' + JSON.stringify(Idioma.t('O Premiere caiu duas vezes seguidas ao abrir. Desta vez, abriu sem os mods. Na próxima eles voltam')).replace(/[\u007f-\uffff]/g, (c) => '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4)) + ', "warning")', () => {});
   else if (Mods.CATALOGO.some((c) => (agora['Config\\' + c.id] || {}).Ligado === '1')) for (let i = 0; i < 5 && (await Sistema.carregar()); i++) await new Promise((f) => setTimeout(f, 4000));
 
+  // Logo ao abrir, e a cada três horas: um mod com problema sério não pode esperar a pessoa abrir o Premiere de novo.
+  const avisar = () => Sistema.avisos.buscar().catch((e) => console.log('avisos: ' + e.message));
+  avisar(); setInterval(avisar, 3 * 3600000);
+  // Depois de o projeto abrir: procurar versão nova não tem pressa.
+  setTimeout(async () => { try { Sistema.atualizacao.procurar(await Sistema.ler()); } catch (e) { console.log('atualizar: ' + e.message); } }, 60000);
+
   // O Windows disse em que mod o Premiere caiu: uma janela avisa e oferece relatar. Só nesta abertura, e depois de o projeto aparecer.
   if (Relato.deUmMod(caiu, Sistema.relatos.vistos(), Date.now(), Mods.CATALOGO.map((c) => c.id))) setTimeout(() => Base.cep.requestOpenExtension('com.threshold.modspremiere.queda', ''), 5000);
+
+  // Como cada mod se saiu nesta versão do Premiere: só com o envio dos testes ligado, que é outra escolha.
+  setTimeout(async () => {
+    try {
+      const r = await Sistema.ler(), t = (r.Config || {}).Testes === '1' && await Sistema.teste(r);
+      if (t && t.deveIr) await t.mandar();
+    } catch (e) { console.log('teste: ' + e.message); }
+  }, 35000);
 
   // Só com o envio ligado pela pessoa no painel. Espera os mods entrarem, e cada problema vai uma vez.
   setTimeout(async () => {
@@ -70,7 +84,9 @@
     }),
     disco: { nomes: () => fs.readdirSync(pedidos), idade: (f) => Date.now() - fs.statSync(path.join(pedidos, f)).mtimeMs, texto: (f) => fs.readFileSync(path.join(pedidos, f), 'utf8'), apagar: (f) => fs.unlinkSync(path.join(pedidos, f)) },
   });
-  const iniciar = async () => { const r = await Sistema.ler(); await mods.iniciar((id) => (r['Config\\' + id] || {}).Ligado === '1'); };
+  // O script de um mod desligado à distância para junto com a DLL dele.
+  const aqui = (JSON.parse(Base.cep.getHostEnvironment()).appVersion || ''), barrado = (r, id) => { const v = (Mods.CATALOGO.find((c) => c.id === id) || {}).versao || ''; return Avisos.bate((r[id] || {}).Barrado, v, (r.Motor || {}).Premiere || aqui) && (r['Config\\' + id] || {}).MesmoBarrado !== v; };
+  const iniciar = async () => { const r = await Sistema.ler(); await mods.iniciar((id) => (r['Config\\' + id] || {}).Ligado === '1' && !barrado(r, id)); };
   await iniciar();
 
   // trocar.mjs liga e desliga por aqui: o registro que um programa de fora enxerga pode ser uma cópia só dele.

@@ -24,6 +24,12 @@ No Mac vem só parte dos mods, e ninguém testou ainda num Premiere de Mac. <a h
 
 Abra em **Window > Extensions > PrimeMod**. Ligar e desligar vale na hora, sem reiniciar o Premiere. Clique num mod para ver a animação e as opções dele.
 
+## O app
+
+<p align="center"><img src="docs/app.png" width="80%" alt="O app PrimeMod: os mods à esquerda, com um interruptor em cada um, e à direita a animação que mostra o que o mod escolhido faz"></p>
+
+É por ele que você instala, atualiza e remove os mods. A animação mostra cada um antes de você escolher, e dá para ligar e desligar por aqui também.
+
 ## O que cada mod faz
 
 Do mais útil ao mais simples: [Os destaques](#os-destaques), [Para editar mais rápido](#para-editar-mais-rápido) e [Pequenos ajustes](#pequenos-ajustes).
@@ -146,6 +152,16 @@ Só gire a roda: o zoom vai para onde está o mouse. **Alt + roda** passa a anda
 Clicar na timeline não para mais o vídeo: a agulha pula para o ponto e segue tocando.
 
 <p align="center"><img src="docs/gifs/tocar-sem-parar.gif" width="100%" alt="Antes: o clique para o vídeo. Depois: o vídeo continua do ponto clicado"></p>
+
+#### Inserir na timeline
+
+Clique com o botão direito num espaço vazio da timeline, entre os clipes ou depois do último, e crie ou importe ali mesmo.
+
+- **Criar aqui:** camada de ajuste (também do tamanho do clipe de baixo), null, cor sólida, texto e uma sequência nova, igual à aberta, vertical, horizontal ou quadrada, com o nome que você der.
+- **Importar aqui:** o que você copiou, os últimos baixados, os últimos usados, um arquivo do PC ou um link, no PrimeDrop.
+- Entra no tempo e na faixa do clique, e nada é apagado: num buraco pequeno, sai do tamanho dele.
+
+<p align="center"><img src="docs/gifs/inserir.gif" width="100%" alt="Antes: criar no Projeto, achar e arrastar. Depois: botão direito no buraco, Camada de ajuste, e ela nasce ali"></p>
 
 #### Colar arquivos
 

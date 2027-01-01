@@ -150,7 +150,7 @@
   // ------------------------------------------------------------ Tema
   const CINZA = ['Cinza do Premiere', { ...PR, sup: '#1d1d1d' }, ['#000000', '#1d1d1d', '#303030', '#3a3a3a', '#c4c4c4', '#3d8ff2']];
   const paleta = (nome, vao, painel, sup, alto, bor, tx, dest) => [nome, { ...PR, vao, painel, campo: vao, sup, sel: sup, alto, linha: bor, tx, fraco: tx, dest, alvo: dest, janela: painel, letra: tx }, [vao, painel, sup, alto, bor, tx, dest]];
-  const PALETAS = [paleta('Threshold', '#050505', '#0a0a0a', '#121212', '#1c1c1c', '#2b2b2b', '#ffffff', '#dc2626'), paleta('Miku', '#061014', '#0a1920', '#10262d', '#173740', '#28515c', '#ddfbff', '#63f3ee'),
+  const PALETAS = [paleta('Threshold', '#050505', '#070707', '#090909', '#101010', '#202020', '#ffffff', '#dc2626'), paleta('Miku', '#061014', '#0a1920', '#10262d', '#173740', '#28515c', '#ddfbff', '#63f3ee'),
     paleta('Violet', '#0a0414', '#120827', '#1c0c3b', '#2a1257', '#4b2088', '#e2d4fa', '#6d28d9'), paleta('Ember', '#0c0703', '#140b04', '#1f1206', '#2e1a08', '#55300c', '#fbe3c8', '#c2560a'), paleta('Blossom', '#120a0e', '#180d13', '#241320', '#341b2e', '#5a2c4a', '#fbdce8', '#d96a9b')];
   const BONECO = `<g transform="translate(160 130)">${corpo()}</g>`;
   function janela(p, k) {

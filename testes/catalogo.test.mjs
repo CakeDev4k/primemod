@@ -14,7 +14,7 @@ const liga = (o) => ({ tipo: 'liga', chave: 'x', nome: 'X', padrao: 'true', ...o
 const de = (o, fonte) => erros('meu-mod', base(o), ['mod.cpp', 'agente.js'], fonte).join('\n');
 
 test('os mods do projeto estão certos, na ordem do painel', () => {
-  assert.deepEqual(ler().filter((m) => !m.comunidade).map((m) => m.nome), ['Tema', 'Cor automática', 'Ícones nas faixas', 'Selos do Parent', 'Menus', 'Curvas', 'Expressões', 'Texto animado', 'Puppet', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Minimapa', 'Miniatura ao passar o mouse', 'J-Cut e L-Cut', 'Gestos do mouse', 'Alinhar e distribuir', 'Tocar sem parar', 'Colar arquivos', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest', 'Desfazer nest', 'Raio-X do peso']);
+  assert.deepEqual(ler().filter((m) => !m.comunidade).map((m) => m.nome), ['Tema', 'Cor automática', 'Ícones nas faixas', 'Selos do Parent', 'Menus', 'Curvas', 'Expressões', 'Texto animado', 'Puppet', 'Timeline leve', 'Timeline suave', 'Memória leve', 'Arrastar nas faixas', 'Minimapa', 'Miniatura ao passar o mouse', 'J-Cut e L-Cut', 'Gestos do mouse', 'Alinhar e distribuir', 'Inserir na timeline', 'Tocar sem parar', 'Colar arquivos', 'Aninhar como no After', 'Null e camadas de ajuste', 'Duplicar sequência e nest', 'Desfazer nest', 'Raio-X do peso']);
 });
 
 test('uma pasta nova aparece sozinha; o modelo, não', () => {

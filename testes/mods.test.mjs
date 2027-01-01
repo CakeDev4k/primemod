@@ -84,7 +84,7 @@ test('bin está montado com o catálogo e as opções de agora', () => {
   vm.runInNewContext(fs.readFileSync(path.join(pasta, 'bin/mods/paletas.js'), 'utf8'), { window: w });
   assert.equal(w.PALETAS.length, 15);
   const t = w.PALETAS.find((p) => p.id === 'threshold');
-  assert.deepEqual([t.base, t.border, t.text, t.accent], ['#050505', '#2B2B2B', '#FFFFFF', '#DC2626']);
+  assert.deepEqual([t.base, t.border, t.text, t.accent], ['#050505', '#202020', '#FFFFFF', '#DC2626']);
   for (const p of w.PALETAS) for (const k of ['base', 'panel', 'surface', 'raised', 'border', 'text', 'disabledText', 'accent']) assert.ok(M.normalizarCor(p[k]), p.id + '.' + k);
 });
 

@@ -4,7 +4,7 @@
   // No Mac não há registro, motor nem mods: o painel lê uma lista vazia.
   if (raiz.Mods.MAC) {
     raiz.Sistema = { ler: async () => ({}), lerWindhawk: async () => ({}), gravar: async () => false, carregar: async () => 0, acordar() {}, primeiraVez: async () => false,
-      largarWindhawk: async () => 'erro', verQuedas: async () => [], quedas: () => [], esquecerQuedas: () => true, pid: () => '' };
+      largarWindhawk: async () => 'erro', conferir: async () => null, verQuedas: async () => [], quedas: () => [], esquecerQuedas: () => true, pid: () => '' };
     return;
   }
   const cp = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
@@ -35,10 +35,46 @@
     return fila;
   }
 
+  // ---- Cada mod confere se este Premiere tem o que ele usa (conferencia.js). Uma vez por versão do Premiere, e antes de eles entrarem.
+  const C = raiz.Conferencia, feitas = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', 'conferencia.json');
+  let conferindo = null;
+  // O que está guardado desta versão, ou nada se não deu para conferir: aí ninguém é barrado.
+  function conferir() {
+    return conferindo || (conferindo = (async () => {
+      try {
+        const h = JSON.parse(window.__adobe_cep__.getHostEnvironment()), versao = C.tres(h.appVersion), local = h.appUILocale || '', crypto = require('crypto');
+        if (!versao || !M.CATALOGO.length) return null;
+        const marca = C.marca(crypto, local, M.CATALOGO);
+        let g = C.lerGuardado(fs, feitas)[versao];
+        if (!g || g.marca !== marca) {
+          const exe = decodeURIComponent(window.__adobe_cep__.getSystemPath('hostApplication').replace(/^file:\/\/\/?/, ''));
+          const faltam = C.conferir({ fs, path, crypto }, exe, local, M.CATALOGO);
+          fs.mkdirSync(path.dirname(feitas), { recursive: true }); // a primeira abertura num PC novo
+          g = C.guardar(fs, feitas, versao, { id: (g && g.id) || raiz.Relato.novoId(crypto), marca, faltam });
+        }
+        const m = C.noRegistro(await ler(), M.CATALOGO, g.faltam, versao);
+        if (Object.keys(m).length) await gravar(m);
+        return { versao, local };
+      } catch (e) { console.log('conferencia: ' + e.message); return null; }
+    })());
+  }
+  // O resultado desta versão, para a página dele e para o site. reg: o registro, lido agora.
+  async function teste(reg) {
+    const aqui = await conferir(), g = aqui && C.lerGuardado(fs, feitas)[aqui.versao];
+    if (!g || !g.faltam) return null;
+    const crypto = require('crypto'), pacote = C.pacote(g, { mods: M.CATALOGO, reg, pid, premiere: aqui.versao, app: versaoApp(), local: aqui.local }), resumo = C.resumo(crypto, pacote);
+    return {
+      pacote, foi: g.enviado === resumo, novo: !g.enviado && !g.visto, deveIr: C.deveIr(g, resumo, Date.now()),
+      dispensar: () => { C.guardar(fs, feitas, aqui.versao, { visto: true }); },
+      mandar: async () => { const r = await R.mandar(require('https'), pacote, 0, C.ONDE); if (r === 'ok') C.guardar(fs, feitas, aqui.versao, { enviado: resumo, quando: Date.now() }); return r; },
+    };
+  }
+
   // 0 pronto, 2 sem Premiere, 3 sem janela, 4 recusado, 5 não entrou, 6 motor incompleto, 7 falta o script pôr.
   // Entra pelo script do próprio Premiere; o gancho do Windows fica de reserva, para um script que demora ou não consegue.
   async function carregar() {
     const chama = async (args) => { const r = await rodar(path.join(pasta, 'bin', 'carregar.exe'), args, 100000), m = /\d+/.exec(r.out); if (m) pid = m[0]; return r.codigo; };
+    await conferir();
     const r = await chama(['--copia']);
     if (r !== 7) return r;
     let t = null;
@@ -93,6 +129,37 @@
     novoId: () => R.novoId(require('crypto')), mandar: (r) => R.mandar(require('https'), r),
   };
 
+  // ---- Mod desligado à distância e atualização sozinha (avisos.js)
+  const A = raiz.Avisos, arqAviso = path.join(dados, 'avisos.json'), doApp = path.join(dados, 'app'), arqNota = path.join(doApp, 'atualizado.json');
+  const chave = () => fs.readFileSync(path.join(pasta, 'chave-publica.txt'), 'utf8');
+  const avisos = {
+    // Uma regra que mudou chega ao motor pelo Pulso: ele só vigia a pasta Config do registro.
+    buscar: async () => {
+      const a = await A.buscar({ conferir: raiz.Instalados.conferir, fs, https: require('https'), crypto: require('crypto'), arquivo: arqAviso, chave: chave() });
+      if (!a) return false;
+      const m = A.noRegistro(await ler(), a);
+      return Object.keys(m).length > 0 && gravar(Object.assign(m, { Config: { Pulso: String(Date.now()) } }));
+    },
+    motivo: (id, versao, premiere, lingua) => A.motivo(A.guardado(raiz.Instalados.conferir, fs, require('crypto'), arqAviso, chave()), id, versao, premiere, lingua),
+  };
+  // O app que instalou tudo isto. Ele diz onde está; quem desenvolve não o tem, e nada acontece.
+  const programa = () => { try { const f = fs.readFileSync(path.join(doApp, 'programa.txt'), 'utf8').trim(); return /[\\/]primemod\.exe$/i.test(f) && fs.existsSync(f) ? f : ''; } catch (e) { return ''; } };
+  // Solto: ele precisa continuar depois que o Premiere fechar.
+  const abrirPrograma = (args) => { const f = programa(); if (!f) return false; try { const p = cp.spawn(f, args, { detached: true, stdio: 'ignore', windowsHide: args.length > 0 }); p.on('error', () => {}); p.unref(); return true; } catch (e) { return false; } };
+  const atualizacao = {
+    nota: () => A.lerNota(fs, arqNota),
+    viu: (muda) => { try { fs.writeFileSync(arqNota + '.novo', JSON.stringify(Object.assign({}, A.lerNota(fs, arqNota), muda))); fs.renameSync(arqNota + '.novo', arqNota); } catch (e) { /* aparece de novo */ } },
+    abrir: () => abrirPrograma([]),
+    // Uma vez por dia, mesmo com vários Premieres. O app procura, e se há algo novo espera o Premiere fechar para trocar.
+    procurar: (reg) => {
+      if ((reg.Config || {}).Atualizar === '0' || !programa()) return false;
+      const f = path.join(doApp, 'procurou');
+      try { if (Date.now() - fs.statSync(f).mtimeMs < 20 * 3600000) return false; } catch (e) { /* a primeira vez */ }
+      try { fs.writeFileSync(f, ''); } catch (e) { return false; }
+      return abrirPrograma(['--sem-janela', 'atualizar']);
+    },
+  };
+
   async function primeiraVez(reg) {
     if (!M.CATALOGO.length || M.CATALOGO.some((c) => reg['Config\\' + c.id])) return false;
     await gravar(M.doWindhawk(await lerWindhawk()));
@@ -112,5 +179,12 @@
   const temExtensao = (id) => fs.existsSync(path.join(process.env.APPDATA || '', 'Adobe', 'CEP', 'extensions', id, 'CSXS', 'manifest.xml'));
   const site = (url) => { window.cep.util.openURLInDefaultBrowser(url); };
 
-  raiz.Sistema = { temExtensao, site, ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, verQuedas, quedas, esquecerQuedas, relatos, pid: () => pid };
+  // Os temas que a pessoa criou. Num arquivo, e não no registro: o reg.exe estraga acento no nome.
+  const arqTemas = path.join(dados, 'temas.json');
+  const temas = {
+    ler() { try { const t = JSON.parse(fs.readFileSync(arqTemas, 'utf8')); return Array.isArray(t.lista) ? { atual: Number(t.atual) || 0, lista: t.lista.filter((x) => x && typeof x.nome === 'string' && M.lerTema(x.tema)) } : null; } catch (e) { return null; } },
+    gravar(t) { try { fs.mkdirSync(dados, { recursive: true }); fs.writeFileSync(arqTemas + '.novo', JSON.stringify(t)); fs.renameSync(arqTemas + '.novo', arqTemas); return true; } catch (e) { return false; } },
+  };
+
+  raiz.Sistema = { temas, temExtensao, site, ler, lerWindhawk, gravar, carregar, acordar, primeiraVez, largarWindhawk, conferir, teste, verQuedas, quedas, esquecerQuedas, relatos, avisos, atualizacao, pid: () => pid };
 })(window);

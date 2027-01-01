@@ -26,7 +26,7 @@ um mod novo não mexe em mais nada do projeto.
 | `versao` | Como `0.1.0`. Suba a cada mudança |
 | `comunidade` | `true` em mod de quem contribui, que não precisa de animação no painel nem de GIF no README. O `novo-mod.mjs` já põe |
 | `licenca` | Opcional. Sem ela, vale a MIT de `mods/LICENCA` |
-| `premiere` | Em que versões você testou: `{ "de": "24.0", "ate": "27.0" }`. `27.0` inclui 27.0.1. Fora delas o mod não entra, e o painel oferece "Usar assim mesmo". Com `"firme": true` não oferece: use se o mod depende de endereços internos. `{}` é para quem não depende da versão |
+| `premiere` | Em que versões você testou: `{ "de": "24.0", "ate": "27.0" }`. `27.0` inclui 27.0.1. Fora delas o mod não entra, e o painel oferece "Usar assim mesmo". O que falta numa versão nova o painel acha sozinho, lendo no seu código os textos de menu (`"/Menu/5500/Nest="`), os botões e as funções de script que você usa. Com `"firme": true` não oferece: use se o mod depende de endereços internos. `{}` é para quem não depende da versão |
 | `bibliotecas` | As do Windows que o código usa, sem o `-l`: `["gdi32"]` |
 | `icone`, `grupo` | Opcionais. O ícone é um nome de `js/icones.js`; o grupo é `aparencia`, `edicao`, `desempenho` ou `outros` |
 | `ordem` | Opcional. Lugar no grupo; sem ela, vai para o fim, por nome |
@@ -40,10 +40,10 @@ Cada opção tem `tipo`, `chave`, `nome` e `padrao` (sempre texto: `"true"`, `"2
 | `tipo` | A mais |
 |---|---|
 | `liga` | `padrao` é `"true"` ou `"false"` |
-| `escolha` | `valores`: `[["valor", "Nome"], …]` |
+| `escolha` | `valores`: `[["valor", "Nome"], …]`. `etiquetas: true`: os valores são as cores de etiqueta do Premiere, e o painel mostra bolinhas |
 | `faixa` | `min`, `max`, `un` |
 | `cor` | `opcional: true` deixa ficar vazia (automático) |
-| `titulo` | Só `nome`; separa grupos |
+| `titulo` | Só `nome`; separa grupos. `fechado: true` recolhe o que vem embaixo |
 
 O tipo `paleta` é do Tema. Erro no `mod.json` para a montagem e diz qual é.
 

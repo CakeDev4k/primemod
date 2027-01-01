@@ -84,7 +84,7 @@ inline Lugar achar(const Foto& f, double e) {
     if (passo < 24 * e || passo > 44 * e) return r;
     std::vector<double> c(colunas, 0);
     std::vector<int> quantos(colunas, 0);
-    const Icone* apagada = nullptr;
+    const Icone *apagada = nullptr, *quadrado = nullptr;
     for (int k = 0, i = 0; k < m; k++) for (size_t j = 0; j < v[k].size(); j++, i++) {
         const Icone& q = v[k][j];
         if (std::fabs(centro(q) - centro(v[0][0]) - k * passo) > 4.5 * e || q.a1 - q.a0 > 30 * e || q.a1 - q.a0 < 8 * e || q.c1 - q.c0 > 30 * e) return r;
@@ -95,13 +95,24 @@ inline Lugar achar(const Foto& f, double e) {
         // A acesa é um quadrado cheio: os cantos de dentro têm cor.
         const int d = (int)(3 * e);
         const DWORD p = em(q.a0 + d, q.c0 + d);
-        if (q.a1 - q.a0 > 20 * e && dif(p, fundo) > 60 && !dif(p, em(q.a1 - d, q.c1 - d))) { r.escolhida = i; r.aceso = cor(p); }
+        if (q.a1 - q.a0 > 20 * e && dif(p, fundo) > 60 && !dif(p, em(q.a1 - d, q.c1 - d))) { r.escolhida = i; r.aceso = cor(p); quadrado = &q; }
+    }
+    // Até o Premiere 24 a acesa não tem quadrado: é o próprio desenho dela que fica colorido, no meio dos cinzas. Com o destaque cinza no
+    // Tema nenhum é colorido, e aí o botão aceso também é cinza.
+    auto viva = [](DWORD p) { const int x = p >> 16 & 255, y = p >> 8 & 255, z = p & 255; return std::max({x, y, z}) - std::min({x, y, z}); };
+    for (int k = 0, i = 0; k < m; k++) for (size_t j = 0; j < v[k].size(); j++, i++) {
+        const Icone& q = v[k][j];
+        if (&q == quadrado) continue;
+        DWORD mais = fundo;
+        for (int a = q.a0; a <= q.a1; a++) for (int x = q.c0; x <= q.c1; x++) if (const DWORD p = em(a, x); viva(p) > viva(mais)) mais = p;
+        if (viva(mais) > viva(fundo) + 80) { if (!quadrado && r.escolhida < 0) { r.escolhida = i; r.aceso = cor(mais); } }
         else if (i && !apagada) apagada = &q;
     }
     // A tinta dos ícones: a cor mais longe do fundo num que não está aceso.
     int longe = 0;
     if (apagada) for (int a = apagada->a0; a <= apagada->a1; a++) for (int x = apagada->c0; x <= apagada->c1; x++) if (const int d = dif(em(a, x), fundo); d > longe) { longe = d; r.tinta = cor(em(a, x)); }
     r.fundo = cor(fundo);
+    if (r.escolhida < 0 && apagada) { auto meia = [](int a, int b) { return (a * 45 + b * 55) / 100; }; r.aceso = RGB(meia(GetRValue(r.tinta), GetRValue(r.fundo)), meia(GetGValue(r.tinta), GetGValue(r.fundo)), meia(GetBValue(r.tinta), GetBValue(r.fundo))); }
     r.passo = (int)std::lround(passo);
     const size_t casa = vaga < (size_t)m ? v[vaga].size() : 0;
     r.meio = (int)std::lround(c[casa] / quantos[casa]);

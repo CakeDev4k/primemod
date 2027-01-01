@@ -24,7 +24,7 @@ export const GIFS = {
   'tocar-sem-parar': ['MODS', P + 'tocar-sempre'], 'curvas': ['MODS', P + 'curvas'], 'parenting': ['MODS', 'parenting'],
   'aninhar': ['MODS', P + 'aninhar'], 'expressoes': ['MODS', P + 'expressoes'], 'puppet': ['MODS', P + 'puppet'], 'texto-animado': ['MODS', P + 'texto-animado'], 'null-e-ajuste': ['MODS', P + 'null-ajuste'], 'duplicar': ['MODS', P + 'duplicar-sequencia'], 'desfazer-nest': ['MODS', P + 'desfazer-nest'], 'tema': ['MODS', P + 'pro-theme'],
   'cor-automatica': ['MODS', P + 'cor-automatica'], 'icones-nas-faixas': ['MODS', P + 'icones-faixas'], 'minimapa': ['MODS', P + 'minimapa'], 'miniatura': ['MODS', P + 'miniatura'],
-  'selos-do-parent': ['MODS', P + 'selos-parent'], 'alinhar': ['MODS', P + 'alinhar'], 'colar-arquivos': ['MODS', P + 'colar-arquivos'], 'raio-x': ['MODS', P + 'raio-x'], 'menus': ['MODS', P + 'menus'],
+  'selos-do-parent': ['MODS', P + 'selos-parent'], 'alinhar': ['MODS', P + 'alinhar'], 'colar-arquivos': ['MODS', P + 'colar-arquivos'], 'inserir': ['MODS', P + 'inserir'], 'raio-x': ['MODS', P + 'raio-x'], 'menus': ['MODS', P + 'menus'],
 };
 
 const navegador = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((f) => f && fs.existsSync(f));

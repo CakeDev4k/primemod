@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { ler as catalogo } from '../catalogo.mjs';
+const Conferencia = createRequire(import.meta.url)('../js/conferencia.js');
 
 const ADOBE = 'C:\\Program Files\\Adobe', RAIZ = path.join(import.meta.dirname, '..');
 const pastas = (fs.existsSync(ADOBE) ? fs.readdirSync(ADOBE) : []).filter((p) => +(/^Adobe Premiere Pro (\d{4})$/.exec(p) || [])[1] >= 2020).map((p) => path.join(ADOBE, p)).filter((p) => fs.existsSync(path.join(p, 'Adobe Premiere Pro.exe')));
@@ -42,6 +44,12 @@ for (const p of pastas) {
     // Os selos mostram os vínculos do Parenting, que só existe do 25.6 em diante: antes disso o painel diz que não funciona.
     const semParent = compara('25.6') < 0 ? ['Selos do Parent'] : [];
     assert.deepEqual(fora, semParent, 'confira estes mods nesta versão e aumente o "ate" do mod.json');
+  });
+  // A mesma conferência que roda no PC das pessoas. Se ela barrar um mod aqui, barra lá também: conserte o mod, ou a conferência.
+  test(`${nome}: a conferência ao abrir não barra ninguém, em nenhum idioma, e acha o que não existe`, () => {
+    const exe = path.join(p, 'Adobe Premiere Pro.exe'), mods = catalogo(), F = { fs, path, crypto: { createHash } };
+    for (const i of [...fs.readdirSync(path.join(p, 'Dictionaries')).filter((x) => /^[a-z]{2}_[A-Z]{2}$/.test(x)), 'xx_XX']) assert.deepEqual(Conferencia.conferir(F, exe, i, mods), {}, i);
+    assert.deepEqual(Conferencia.nomesQueFaltam(fs, fs.existsSync(path.join(p, 'ScriptLayerPPro.dll')) ? path.join(p, 'ScriptLayerPPro.dll') : exe, ['setValueAtKey', 'funcaoQueNaoExiste']), ['funcaoQueNaoExiste']);
   });
   test(`${nome}: os textos dos menus, em todos os idiomas`, () => {
     const d = path.join(p, 'Dictionaries'), ruins = [];

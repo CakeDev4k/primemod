@@ -183,6 +183,11 @@ static FARPROC WINAPI FakeGetProcAddress(HMODULE module, LPCSTR name) {
 
 #include "mod.cpp"
 
+// With the settings in force, as the hooks do.
+static bool ConvertDvaColor(const DvaColorRGBA& in, DvaColorRGBA* out) {
+    return ConvertDvaColorWith(CurrentSettings(), in, out);
+}
+
 static int g_failures = 0;
 
 #define CHECK(cond)                                             \
@@ -2822,6 +2827,33 @@ static void TestHighlight() {
     Reload();
 }
 
+/*
+    A panel gray that comes back and is converted again must not part from the
+    ones that did not: in Threshold the whole window is one black. Every panel
+    gray of either look, and still no lighter panel under a darker one.
+*/
+static void TestThresholdIsOneBlack() {
+    g_fakePalette = L"threshold";
+    LoadSettings();
+
+    int last = 0;
+
+    for (int gray = 22; gray <= 42; gray++) {
+        BYTE g = static_cast<BYTE>(gray);
+        COLORREF once = Convert8(RGB(g, g, g));
+        COLORREF again = once;
+
+        for (int i = 0; i < 6; i++) {
+            again = Convert8(again);
+        }
+
+        CHECK(GetRValue(once) <= 11);
+        CHECK(GetRValue(once) - GetRValue(again) <= 6);
+        CHECK(GetRValue(once) >= last);
+        last = GetRValue(once);
+    }
+}
+
 // A call that ends in rgb( is not a color, whatever its arguments look like.
 static void TestCssColorFunction() {
     g_fakePalette = L"onyx";
@@ -3411,6 +3443,34 @@ static void TestFramedWindowsOnly() {
     }
 
     g_themedWindows.clear();
+
+    // A dialog's own window is made inside user32 and never comes through the
+    // hook above. It is dark by the time whoever asked for it has it, and before
+    // it is shown.
+    struct {
+        DLGTEMPLATE head;
+        WORD rest[3];
+    } blank{{WS_POPUP | WS_CAPTION | DS_MODALFRAME, 0, 0, 0, 0, 50, 50}, {}};
+    auto nothing = [](HWND, UINT, WPARAM, LPARAM) -> INT_PTR { return FALSE; };
+
+    CreateDialogIndirectParamW_Original = CreateDialogIndirectParamW;
+    HWND dialog = CreateDialogIndirectParamW_Hook(GetModuleHandleW(nullptr), &blank.head,
+                                                  nullptr, nothing, 0);
+    CHECK(dialog && !IsWindowVisible(dialog) && g_themedWindows.count(dialog) == 1);
+
+    BOOL dark = FALSE;
+    DwmGetWindowAttribute(dialog, ImmersiveDarkModeAttribute(), &dark, sizeof(dark));
+    CHECK(dark);
+    DestroyWindow(dialog);
+
+    // One that could not be made answers as Windows did, reason included.
+    SetLastError(0);
+    CHECK(!CreateDialogIndirectParamW_Hook(GetModuleHandleW(nullptr), &blank.head,
+                                           reinterpret_cast<HWND>(1), nothing, 0));
+    CHECK(GetLastError() == ERROR_INVALID_WINDOW_HANDLE);
+    CreateDialogIndirectParamW_Original = nullptr;
+
+    g_themedWindows.clear();
     CreateWindowExW_Original = nullptr;
 }
 
@@ -3423,6 +3483,13 @@ static void TestExplorerThemeClasses() {
     CHECK(bar && WantsExplorerTheme(bar));
     CHECK(label && !WantsExplorerTheme(label));  // everything else: no WM_THEMECHANGED
     CHECK(!WantsExplorerTheme(nullptr));
+
+    for (DWORD scroll : {0ul, static_cast<DWORD>(WS_VSCROLL), static_cast<DWORD>(WS_HSCROLL)}) {
+        HWND box = CreateWindowExW(0, L"EDIT", L"", WS_POPUP | ES_MULTILINE | scroll, 0, 0,
+                                   10, 10, nullptr, nullptr, nullptr, nullptr);
+        CHECK(box && WantsExplorerTheme(box) == (scroll != 0));
+        DestroyWindow(box);
+    }
 
     DestroyWindow(bar);
     DestroyWindow(label);
@@ -4008,6 +4075,235 @@ static void TestThemeChangeEnds() {
 
     ChangeColor_Original = nullptr;
     ColorHook<0>::original = before;
+}
+
+/*
+    A selected row of the old look: a gray told by the number it is asked for
+    with, since disabled text is the same one.
+*/
+static void TestOldSelectionTakesHighlight() {
+    SetFakeInt(L"dvauiHook", 1);
+    SetFakeInt(L"highlight", 1);
+    CHECK(AllocateSlots());
+
+    static DvaColorRGBA own[8];
+    static uintptr_t ids[] = {5000066, 5000067, 5000078, 4000038,
+                              4000044, 3000003, 5000059, 5000079};
+    const int levels[] = {69, 69, 69, 64, 64, 84, 69, 49};
+    auto answer = [](uintptr_t, uintptr_t id, uintptr_t, uintptr_t)
+        -> const DvaColorRGBA* {
+        for (size_t i = 0; i < ARRAYSIZE(ids); i++) {
+            if (ids[i] == id) {
+                return &own[i];
+            }
+        }
+        return &own[0];
+    };
+    GenericColorFn before0 = ColorHook<0>::original;
+    GenericColorFn before3 = ColorHook<3>::original;
+    GenericColorFn before5 = ColorHook<5>::original;
+    ColorHook<0>::original = answer;
+    ColorHook<3>::original = [](uintptr_t id, uintptr_t, uintptr_t, uintptr_t)
+        -> const DvaColorRGBA* { return id == 5000067 ? &own[1] : &own[6]; };
+    ColorHook<5>::original = [](uintptr_t, uintptr_t, uintptr_t, uintptr_t)
+        -> const DvaColorRGBA* { return &own[6]; };
+
+    for (size_t i = 0; i < ARRAYSIZE(ids); i++) {
+        own[i] = Gray(levels[i]);
+    }
+
+    for (const NamedPalette& palette : kPalettes) {
+        int failed = g_failures;
+        g_fakePalette = palette.id;
+
+        for (bool old : {true, false}) {
+            g_oldLook = old;
+            LoadSettings();
+            InterlockedIncrement(&g_generation);
+            const Settings& s = CurrentSettings();
+            bool tints = old && s.selection != CLR_INVALID;
+            CHECK(old || s.selection == CLR_INVALID);
+
+            for (size_t i = 0; i < ARRAYSIZE(ids); i++) {
+                DvaColorRGBA got = *ColorHook<0>::Hook(1, ids[i], 0, 0);
+                DvaColorRGBA gray = own[i];
+                ConvertDvaColor(own[i], &gray);
+
+                if (i < 6 && tints) {
+                    CHECK(DvaToGdi(got) == s.selection);
+                    CHECK(std::fabs(Luminance(DvaToGdi(got)) -
+                                    Luminance(DvaToGdi(Gray(69)))) < 0.01f);
+
+                    // Handed out again from Premiere's own list, or painted.
+                    DvaColorRGBA again{};
+                    ForgetRecentProduced();
+                    CHECK(!PaintFromBelow(&got, &again));
+                } else {
+                    CHECK(SameColor(got, gray));
+                }
+            }
+
+            CHECK(SameColor(*ColorHook<3>::Hook(5000067, 0, 0, 0),
+                            *ColorHook<0>::Hook(1, 5000067, 0, 0)));
+            CHECK(SameColor(*ColorHook<5>::Hook(5000067, 5000067, 0, 0),
+                            *ColorHook<0>::Hook(1, 5000059, 0, 0)));
+        }
+
+        if (g_failures > failed) {
+            std::printf("  in the palette %ls\n", palette.id);
+        }
+    }
+
+    // What Premiere holds follows the palette, and goes back on the way out.
+    g_oldLook = true;
+    g_fakePalette = L"threshold";
+    LoadSettings();
+    InterlockedIncrement(&g_generation);
+    const DvaColorRGBA* held = ColorHook<0>::Hook(1, 5000067, 0, 0);
+    COLORREF red = DvaToGdi(*held);
+    CHECK(GetRValue(red) > 2 * GetGValue(red) && GetRValue(red) > 2 * GetBValue(red));
+    g_fakePalette = L"violet";
+    LoadSettings();
+    InterlockedIncrement(&g_generation);
+    RecomputeColorTable(false);
+    CHECK(DvaToGdi(*held) == CurrentSettings().selection && DvaToGdi(*held) != red);
+    RecomputeColorTable(true);
+    CHECK(SameColor(*held, own[1]));
+
+    // A field being edited goes dark with its text light, both or neither.
+    for (const NamedPalette& palette : kPalettes) {
+        g_fakePalette = palette.id;
+        LoadSettings();
+        InterlockedIncrement(&g_generation);
+        const Settings& s = CurrentSettings();
+        ids[6] = 5000029;
+        ids[7] = 5000031;
+        own[6] = Gray(232);
+        own[7] = Gray(22);
+        DvaColorRGBA field = *ColorHook<0>::Hook(1, 5000029, 0, 0);
+        DvaColorRGBA text = *ColorHook<0>::Hook(1, 5000031, 0, 0);
+        CHECK(DvaToGdi(field) == s.field && DvaToGdi(text) == s.fieldText);
+        float a = Luminance(s.field) + 0.05f, b = Luminance(s.fieldText) + 0.05f;
+        CHECK(b / a >= 7.0f);
+
+        // The gray of disabled text, the white of the rest: not by these numbers.
+        CHECK(SameColor(*ColorHook<5>::Hook(5000029, 5000029, 0, 0), own[6]));
+
+        // Dark to begin with, as in a skin that has it so: as any other gray.
+        own[6] = Gray(22);
+        DvaColorRGBA gray = own[6];
+        ConvertDvaColor(own[6], &gray);
+        CHECK(SameColor(*ColorHook<0>::Hook(1, 5000029, 0, 0), gray));
+    }
+
+    g_oldLook = false;
+    LoadSettings();
+    CHECK(CurrentSettings().field == CLR_INVALID &&
+          CurrentSettings().fieldText == CLR_INVALID);
+    g_oldLook = true;
+
+    // The Project panel's tile, asked for by name.
+    g_fakePalette = L"threshold";
+    LoadSettings();
+    InterlockedIncrement(&g_generation);
+    GdiPlusFillRect_Original = [](void*, const DvaColorRGBA*, const void*) {};
+    ManagerColor_Original = [](unsigned char* into, const void*) {
+        memset(into, 108, 3);
+        return into;
+    };
+    g_compareName = [](const void* name, const char* other) {
+        return strcmp(static_cast<const char*>(name), other);
+    };
+
+    for (const char* name : {"colors.asl.Formula.C", "colors.asl.Formula.L"}) {
+        unsigned char rgb[3];
+        ManagerColor_Hook(rgb, name);
+        CHECK((RGB(rgb[0], rgb[1], rgb[2]) == CurrentSettings().selection) ==
+              (name[19] == 'C'));
+        CHECK(name[19] == 'C' || rgb[0] == 108);
+        g_managerReads = 1;  // an ingredient of another color
+        ManagerColor_Hook(rgb, name);
+        CHECK(rgb[0] == 108 && rgb[1] == 108);
+        g_managerReads = 0;
+    }
+
+    g_compareName = nullptr;
+
+    // Premiere's own list keeps what the theme answered, by name, and one name
+    // can stand for another. It is emptied once per change, never mid-read.
+    static unsigned char kept[3];
+    static bool has = false;
+    static int emptied = 0;
+    static int reading = 0;
+    static const int alias = 1, direct = 2;
+    GdiPlusFillRect_Original = [](void*, const DvaColorRGBA*, const void*) {};
+    ManagerColor_Original = [](unsigned char* into, const void* name) -> unsigned char* {
+        reading++;
+        if (name == &alias) {
+            ManagerColor_Hook(into, &direct);
+        } else {
+            if (!has) {
+                COLORREF c = DvaToGdi(*ColorHook<0>::Hook(1, 5000067, 0, 0));
+                kept[0] = GetRValue(c);
+                kept[1] = GetGValue(c);
+                kept[2] = GetBValue(c);
+                has = true;
+            }
+            memcpy(into, kept, 3);
+        }
+        reading--;
+        return into;
+    };
+    g_flushManagerColors = [] {
+        CHECK(reading == 0);
+        has = false;
+        emptied++;
+    };
+    g_managerGeneration = -1;
+
+    // Kept from before the mod was on.
+    memset(kept, 69, 3);
+    has = true;
+
+    for (const wchar_t* id : {L"violet", L"threshold", L"violet"}) {
+        g_fakePalette = id;
+        LoadSettings();
+        InterlockedIncrement(&g_generation);
+        RecomputeColorTable(false);
+        int before = emptied;
+
+        for (const void* name : {static_cast<const void*>(&alias),
+                                 static_cast<const void*>(&direct),
+                                 static_cast<const void*>(&alias)}) {
+            unsigned char rgb[3];
+            ManagerColor_Hook(rgb, name);
+            CHECK(RGB(rgb[0], rgb[1], rgb[2]) == CurrentSettings().selection);
+        }
+
+        CHECK(emptied == before + 1);
+    }
+
+    g_flushManagerColors = nullptr;
+    GdiPlusFillRect_Original = nullptr;
+    ManagerColor_Original = nullptr;
+
+    // With the highlight off, and in Premiere's light appearance, it stays gray.
+    own[1] = Gray(180);
+    LoadSettings();
+    InterlockedIncrement(&g_generation);
+    CHECK(SameColor(*ColorHook<0>::Hook(1, 5000067, 0, 0), own[1]));
+    SetFakeInt(L"highlight", 0);
+    LoadSettings();
+    CHECK(CurrentSettings().selection == CLR_INVALID);
+    SetFakeInt(L"highlight", 1);
+
+    ColorHook<0>::original = before0;
+    ColorHook<3>::original = before3;
+    ColorHook<5>::original = before5;
+    g_oldLook = false;
+    g_fakePalette = L"onyx";
+    LoadSettings();
+    InterlockedIncrement(&g_generation);
 }
 
 /*
@@ -4920,6 +5216,7 @@ int main() {
     TestManagerColors();
     TestOldRulersNotice();
     TestThemeChangeEnds();
+    TestOldSelectionTakesHighlight();
     TestZoomBarKeepsTheme();
     TestIconPictures();
     TestOldRectFill();
@@ -4939,6 +5236,7 @@ int main() {
     TestCustomTheme();
     TestThemeForSharing();
     TestHighlight();
+    TestThresholdIsOneBlack();
     TestStylesheetRewrite();
     TestCssColorFunction();
     TestStylesheetChromeCeiling();

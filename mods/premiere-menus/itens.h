@@ -47,6 +47,23 @@ inline constexpr Nosso kNossos[] = {
     {{L"Create Control Null", L"Criar null de controle", L"Crear nulo de control"}, 0xE7C9}, {{L"Pause Adjustment Layers", L"Pausar camadas de ajuste", L"Pausar capas de ajuste"}, 0xE769},
     {{L"Resume Adjustment Layers", L"Religar camadas de ajuste", L"Reactivar capas de ajuste"}, 0xE768}, {{L"Align and Distribute", L"Alinhar e distribuir", L"Alinear y distribuir"}, 0xE8E3},
     {{L"Animate Text", L"Animar texto", L"Animar texto"}, 0xE8D2}, {{L"Weight X-Ray", L"Raio-X do peso", L"Rayos X del peso"}, 0xE9D9}, {{L"Duplicate Sequence", L"Duplicar sequência", L"Duplicar secuencia"}, 0xF413},
+    // Do "Inserir na timeline".
+    {{L"Create Here", L"Criar aqui", L"Crear aquí"}, 0xE710},
+    {{L"Import Here", L"Importar aqui", L"Importar aquí"}, 0xE8B5},
+    {{L"Adjustment Layer Over the Clip Below", L"Camada de ajuste no clipe de baixo", L"Capa de ajuste sobre el clip de abajo"}, 0xE81E},
+    {{L"Null", L"Null", L"Nulo"}, 0xE7C9},
+    {{L"Solid Color", L"Cor sólida", L"Color sólido"}, 0xE771},
+    {{L"Choose Color", L"Escolher cor", L"Elegir color"}, 0xE790},
+    {{L"New Sequence", L"Nova sequência", L"Nueva secuencia"}, 0xE8F4},
+    {{L"Same as This One", L"Igual a esta", L"Igual a esta"}, 0xE8C8},
+    {{L"Vertical, 1080 x 1920", L"Vertical, 1080 x 1920", L"Vertical, 1080 x 1920"}, 0xE8EA},
+    {{L"Horizontal, 1920 x 1080", L"Horizontal, 1920 x 1080", L"Horizontal, 1920 x 1080"}, 0xE7F4},
+    {{L"Square, 1080 x 1080", L"Quadrada, 1080 x 1080", L"Cuadrada, 1080 x 1080"}, 0xE739},
+    {{L"Paste What You Copied", L"Colar o que foi copiado", L"Pegar lo copiado"}, 0xE77F},
+    {{L"Recent Downloads", L"Últimos baixados", L"Últimas descargas"}, 0xE896},
+    {{L"Recently Used", L"Últimos usados", L"Últimos usados"}, 0xE81C},
+    {{L"File From This PC", L"Arquivo do PC", L"Archivo del PC"}, 0xE8E5},
+    {{L"Copied Link, in PrimeDrop", L"Link copiado, no PrimeDrop", L"Enlace copiado, en PrimeDrop"}, 0xE71B},
 };
 struct Sabe { wchar_t icone; Grupo grupo; bool essencial, aninhar; Idioma idioma = kIngles; };
 inline std::unordered_map<std::wstring, Sabe> g_sabe;
@@ -87,7 +104,7 @@ inline const Sabe* sabe(const std::wstring& texto) {
     const auto t = limpo(texto);
     if (const auto i = g_sabe.find(t); i != g_sabe.end()) return &i->second;
     // Nossos itens num idioma que o mod não traz: o nome está no arquivo que o agente deixou.
-    if (fala::lingua() == fala::kOutra) for (const auto& n : kNossos) if (t == fala::outra(n.nomes[0], n.nomes[1])) return &g_sabe.try_emplace(t, Sabe{n.icone, kMods, false, false}).first->second;
+    if (fala::lingua() == fala::kOutra) for (const auto& n : kNossos) if (t == limpo(fala::outra(n.nomes[0], n.nomes[1])) || t == limpo(fala::outra(n.nomes[0], (std::wstring(n.nomes[1]) + L"...").c_str()))) return &g_sabe.try_emplace(t, Sabe{n.icone, kMods, false, false}).first->second;
     return nullptr;
 }
 

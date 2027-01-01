@@ -161,7 +161,7 @@ function pedirSenha(texto) {
   });
 }
 
-export { novaChave };
+export { novaChave, pedirSenha };
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const args = process.argv.slice(2).filter((x) => x !== '--senha-stdin'), mac = args[0] === '--mac' && args.shift(), pasta = mac && args.splice(2, 1)[0], [a, b, assinado, app] = args;

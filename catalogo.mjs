@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { NOMES, GRUPOS } = createRequire(import.meta.url)('./js/icones.js');
+const { SCRIPT, JANELA } = createRequire(import.meta.url)('./js/conferencia.js');
 
 export const PASTA = path.join(path.dirname(fileURLToPath(import.meta.url)), 'mods');
 
@@ -60,10 +61,10 @@ const CAMPOS = ['nome', 'resumo', 'autor', 'versao', 'licenca', 'comunidade', 'i
 const DE_TODAS = ['tipo', 'chave', 'nome', 'padrao', 'dica', 'so', 'painel'];
 // O que cada tipo de opção tem a mais, e o que o padrão dela precisa ser.
 const TIPOS = {
-  titulo: [[], () => true],
+  titulo: [['fechado'], (o) => o.fechado === undefined || o.fechado === true],
   liga: [[], (o) => o.padrao === 'true' || o.padrao === 'false'],
   cor: [['opcional'], (o) => (o.padrao === '' && o.opcional) || /^#[0-9A-F]{6}$/.test(o.padrao)],
-  escolha: [['valores'], (o) => Array.isArray(o.valores) && o.valores.every((v) => Array.isArray(v) && v.length === 2 && v.every(texto)) && o.valores.some((v) => v[0] === o.padrao)],
+  escolha: [['valores', 'etiquetas'], (o) => Array.isArray(o.valores) && o.valores.every((v) => Array.isArray(v) && v.length === 2 && v.every(texto)) && o.valores.some((v) => v[0] === o.padrao)],
   faixa: [['min', 'max', 'un'], (o) => [o.min, o.max].every(Number.isFinite) && typeof o.un === 'string' && texto(o.padrao) && Number(o.padrao) >= o.min && Number(o.padrao) <= o.max],
   paleta: [[], (o) => texto(o.padrao)],
 };
@@ -131,6 +132,26 @@ export function errosDosIdiomas(m, t) {
   return r;
 }
 
+// De que partes do Premiere o mod precisa, lido do código dele: escrita à mão, a lista ficaria para trás no primeiro conserto.
+// js/conferencia.js diz o que é cada uma, e as confere na primeira abertura de cada versão.
+export function precisa(pasta) {
+  const vistos = new Set(), junto = (f) => {
+    if (vistos.has(f) || !fs.existsSync(f)) return '';
+    vistos.add(f);
+    const t = fs.readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    return t + [...t.matchAll(/^\s*#include "([^"]+)"/gm)].map((m) => junto(path.join(path.dirname(f), m[1]))).join('\n');
+  };
+  const c = junto(path.join(pasta, 'mod.cpp')), r = new Set();
+  const jsx = fs.readdirSync(pasta).filter((f) => f.endsWith('.jsx')).map((f) => fs.readFileSync(path.join(pasta, f), 'utf8').replace(/^\s*\/\/.*$/gm, '')).join('\n');
+  for (const m of c.matchAll(/"(\/[A-Za-z]\w*(?:\/\w+)*(?:=|\/))"/g)) r.add('menu:' + m[1].replace(/=$/, ''));
+  const nomes = /kTimelines\[\] = \{([\s\S]*?)\};/.exec(c);
+  if (nomes) r.add('nome:/Libraries/UIF/Timelines=' + [...nomes[1].matchAll(/L("[^"]+")/g)].map((m) => JSON.parse(m[1])).join('|'));
+  if (/\bparecido\(|\bkDesenhos\b/.test(c)) r.add('botoes');
+  if (c.includes('L"' + JANELA)) r.add('janela:paineis');
+  for (const n of Object.values(SCRIPT).flat()) if (new RegExp('\\.' + n + '\\s*\\(').test(jsx)) r.add('script:' + n);
+  return [...r];
+}
+
 // O que vai para a DLL. "painel" são as opções que só os scripts do mod leem.
 const doMotor = (m) => Object.fromEntries(m.opcoes.filter((o) => o.chave && !o.painel).map((o) => [o.chave, o.padrao]));
 
@@ -146,7 +167,8 @@ export function ler(pasta = PASTA) {
     let idiomas;
     if (arquivos.includes('idiomas.json')) { try { idiomas = JSON.parse(fs.readFileSync(path.join(aqui, 'idiomas.json'), 'utf8')); } catch (e) { ruins.push(`${d.name}: idiomas.json: ${e.message}`); } }
     if (idiomas && Array.isArray(m.opcoes)) ruins.push(...errosDosIdiomas(m, idiomas).map((e) => `${d.name}: ${e}`));
-    r.push({ id: d.name, ...m, ...(idiomas && { idiomas }) });
+    const usa = precisa(aqui);
+    r.push({ id: d.name, ...m, ...(usa.length && { precisa: usa }), ...(idiomas && { idiomas }) });
   }
   if (ruins.length) throw new Error(ruins.join('\n'));
   return r.sort((a, b) => (a.ordem ?? 1000) - (b.ordem ?? 1000) || a.nome.localeCompare(b.nome, 'pt-BR'));

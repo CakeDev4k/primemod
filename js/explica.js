@@ -455,6 +455,18 @@
   MODS['premiere-colar-arquivos'] = { f: colaArq, dura: [2.4, 4.6], lados: ['Sem', 'Com'], sem: 'A imagem copiada precisa virar arquivo e ser importada', com: 'Ctrl + V, e ela já está na timeline',
     passos: ['Copie uma imagem no navegador, um print ou arquivos de uma pasta', 'Clique na timeline e aperte Ctrl + V', 'Entra na agulha, na primeira faixa livre: nada é apagado', 'A imagem fica guardada na pasta PrimeMod, ao lado do projeto'] };
 
+  // Inserir: botão direito no buraco entre dois clipes, e a camada nasce ali, do tamanho dele.
+  function insere(t, com) {
+    const pos = com && t > 3, u = pos ? vai(t, 3, 3.25) : 0;
+    let s = fundo + ret(0, 84, 320, 96, PR.painel) + clipe(8, 134, 100, 28, COR.video, 'gameplay') + clipe(212, 134, 100, 28, COR.video, 'gameplay') + (u ? g(clipe(108, 134, 104, 28, COR.titulo, 'Camada'), u) : '');
+    if (!com) return s + nota(t < 1.2 ? 'Criar no Projeto, achar' : 'e arrastar até o buraco', 1, 60);
+    if (t > 1 && t < 3) s += ret(128, 20, 92, 40, '#1e1e20', 4, 'stroke="#46464c"') + ret(129, 21, 90, 18, '#2c2c30') + txt('Criar aqui', 136, 33, 10.5, '#fff') + txt('Importar aqui', 136, 53, 10.5, tx);
+    if (t > 1.7 && t < 3) s += ret(220, 20, 92, 58, '#1e1e20', 4, 'stroke="#46464c"') + (t > 2.3 ? ret(221, 21, 90, 18, '#2c2c30') : '') + txt('Camada de ajuste', 226, 33, 10, '#fff') + txt('Null', 226, 52, 10, tx) + txt('Texto', 226, 71, 10, tx);
+    return s + mouse(...passeio(t, [[.6, 150, 148], [1.5, 170, 32], [2.3, 262, 32]]), t, [.9, 2.8]);
+  }
+  MODS['premiere-inserir'] = { f: insere, dura: [2.4, 4.6], lados: ['Sem', 'Com'], sem: 'Criar o item no painel Projeto, achar e arrastar até o lugar', com: 'Botão direito no espaço vazio, e ele nasce ali',
+    passos: ['Clique com o botão direito num espaço vazio da timeline, entre os clipes ou depois deles', 'Criar aqui: camada de ajuste, null, cor, texto ou uma sequência nova', 'Importar aqui: o que você copiou, os últimos baixados, os últimos usados ou um arquivo do PC', 'Entra no tempo e na faixa do clique. Nada é apagado: num buraco pequeno, sai do tamanho dele'] };
+
   // Raio-X: os quadros são cronometrados e a lista aparece, do mais pesado para o mais leve.
   const PESADOS = [['V3', 'estabilizado.mp4', 210, 1], ['V2', 'abertura', 96, .46], ['V1', 'b-roll.mp4', 12, .06]], calor = (k) => (k > .8 ? '#e8423e' : k > .3 ? '#f0ba46' : '#5cc882');
   function raiox(t, com) {
@@ -540,16 +552,17 @@
     const { el } = raiz.Base, s = el('div', 'explica'), p = el('div', 'palco'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), b = el('button', 'tocar'), anda = el('i'), fala = el('div', 'fala'), dito = el('div', 'dito'), l = el('div', 'lados'), leg = el('p', 'legenda'), como = el('details'), ol = el('ol');
     svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', tr('O que muda com ' + nome));
     const bs = c.lados.map((x) => { const k = el('button', '', x); l.append(k); return k; });
-    ol.append(...c.passos.map((x) => el('li', '', x))); como.append(el('summary', '', 'Como usar'), ol); como.open = innerWidth >= 620;
+    ol.append(...c.passos.map((x) => el('li', '', x))); como.append(el('summary', '', 'Como usar'), ol); 
     // Fora da cena, para não cobrir nada dela.
     b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg>'; const desenho = b.querySelector('path'), junto = el('div', 'controles'); junto.append(b, l);
-    p.append(svg, anda); dito.append(leg, junto); fala.append(dito, como); s.append(p, fala);
+    p.append(svg, anda); dito.append(leg, junto); fala.append(dito); s.append(p, fala, como);
     const X = tocar(svg, { ...c, lados: c.caixa ? c.lados : null }, { parado: true, avisa({ com, vivo, p: q }) {
       desenho.setAttribute('d', vivo ? 'M4 3h3v10H4zM9 3h3v10H9z' : 'M5 3l8 5-8 5z'); b.setAttribute('aria-label', tr(vivo ? 'Pausar' : 'Continuar')); anda.style.transform = `scaleX(${q})`;
       bs.forEach((k, i) => k.setAttribute('aria-pressed', String(+com === i)));
       leg.textContent = tr(com ? c.com : c.sem);
     } });
-    b.onclick = svg.onclick = () => X.alterna(); bs.forEach((k, i) => { k.onclick = () => X.lado(!!i); });
+    b.onclick = () => X.alterna(); svg.onclick = () => s.classList.toggle('grande'); // pequena no canto; o clique amplia e reduz
+    bs.forEach((k, i) => { k.onclick = () => X.lado(!!i); });
     // Clicar na timeline tira o foco daqui, e a cena espera: enquanto se edita, ela não gasta nada.
     let aVista = false, usando = true;
     const decide = () => X.ver(aVista && usando && !document.hidden), olha = new IntersectionObserver((v) => { aVista = v[v.length - 1].isIntersecting; decide(); }, { threshold: .35 });

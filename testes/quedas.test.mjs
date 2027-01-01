@@ -57,9 +57,10 @@ test('culpado só quando parou dentro de um arquivo nosso, deste processo', () =
 test('depois de uma queda com culpado, só ele fica de fora', () => {
   const ids = ['a', 'b', 'c'], reg = { a: { Estado: 'carregando' }, b: { Estado: 'carregando' }, c: { Estado: 'ligado' }, d: { Estado: 'carregando' } };
   assert.deepEqual(Q.depois([{ culpado: 'a' }], reg, ids), { a: { Estado: 'seguro', Motivo: 'queda' }, b: { Estado: 'desligado' } });
-  assert.deepEqual(Q.depois([{ culpado: '' }], reg, ids), {}, 'sem culpado, o modo seguro vale para todos');
-  assert.deepEqual(Q.depois([{ culpado: 'a' }, { culpado: '' }], reg, ids), { a: { Estado: 'seguro', Motivo: 'queda' } });
-  assert.deepEqual(Q.depois([{ culpado: 'motor' }], reg, ids), {}); assert.deepEqual(Q.depois([], reg, ids), {});
+  const duvida = { Duvida: '1' };
+  assert.deepEqual(Q.depois([{ culpado: '' }], reg, ids), { a: duvida, b: duvida }, 'sem culpado, o modo seguro vale para todos os que entravam');
+  assert.deepEqual(Q.depois([{ culpado: 'a' }, { culpado: '' }], reg, ids), { a: { Estado: 'seguro', Motivo: 'queda' }, b: duvida });
+  assert.deepEqual(Q.depois([{ culpado: 'motor' }], reg, ids), { a: duvida, b: duvida }); assert.deepEqual(Q.depois([], reg, ids), {});
 });
 
 test('duas quedas seguidas logo ao abrir, sem culpado: a próxima abertura fica sem os mods, uma vez', () => {

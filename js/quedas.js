@@ -65,11 +65,13 @@
     return !!(novas || []).length && logo(a) && logo(b) && agora - Date.parse(a.quando) < 15 * 60000 && Date.parse(a.quando) - Date.parse(b.quando) < 15 * 60000;
   }
   // O que muda nos mods depois das quedas. O culpado espera um "Religar". Os que ainda estavam entrando iriam para o modo seguro só por
-  // estarem perto: quando toda queda tem culpado, eles voltam sozinhos.
+  // estarem perto: quando toda queda tem culpado, eles voltam sozinhos. Sem culpado, pode ter sido qualquer um deles, e a dúvida diz ao
+  // motor que desta vez houve queda de verdade: sem ela, ele entenderia que a pessoa só fechou o Premiere, e daria outra chance.
   function depois(novas, reg, ids) {
     const m = {}, nosso = (q) => ids.includes(q.culpado);
     for (const q of novas) if (nosso(q)) m[q.culpado] = { Estado: 'seguro', Motivo: 'queda' };
-    if (novas.length && novas.every(nosso)) for (const id of ids) if (!m[id] && (reg[id] || {}).Estado === 'carregando') m[id] = { Estado: 'desligado' };
+    const volta = novas.every(nosso) ? { Estado: 'desligado' } : { Duvida: '1' };
+    if (novas.length) for (const id of ids) if (!m[id] && (reg[id] || {}).Estado === 'carregando') m[id] = { ...volta };
     return m;
   }
   const juntar = (antes, novas) => novas.concat(Array.isArray(antes) ? antes : []).sort((a, b) => (a.quando < b.quando ? 1 : -1)).slice(0, GUARDA);
@@ -97,7 +99,7 @@
 
   // Cada Premiere deixa na pasta de dados uns oito arquivos com o número dele. Depois que ele fecha, ninguém mais os lê, e eles só somavam.
   // Aos poucos: quem abriu mil vezes não espera mil arquivos de uma vez.
-  const DE_UM_SO = /^(?:solo-video|icones-faixas|minimapa|minimapa-agulha|minimapa-alvo|selos|expressoes|expressoes-sinais|miniatura|miniatura-quadro|miniatura-pronta|jl-cut|desfazer-nest|puppet|null-ajuste|cor-comando|troca)-(\d+)[-.]/;
+  const DE_UM_SO = /^(?:solo-video|icones-faixas|minimapa|minimapa-agulha|minimapa-alvo|selos|expressoes|expressoes-sinais|miniatura|miniatura-quadro|miniatura-pronta|jl-cut|desfazer-nest|puppet|inserir|null-ajuste|cor-comando|troca)-(\d+)[-.]/;
   function sobras(nomes, vivo, max) {
     const vistos = {}, l = [];
     for (const n of nomes) {

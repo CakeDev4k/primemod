@@ -24,10 +24,11 @@ const grava = (k, n, v) => execFileSync('reg', ['add', `${R}\\${k}`, '/v', n, '/
 const le = (k, n) => { const r = spawnSync('reg', ['query', R, '/s'], { encoding: 'utf8' }); return (M.lerReg(r.stdout, 'ThresholdModsHospedeiro\\Software\\ThresholdMods')[k] || {})[n]; };
 async function ate(k, n, v, ms = 6000) { const t = Date.now(); while (Date.now() - t < ms) { if (le(k, n) === v) return; await espera(120); } assert.equal(le(k, n), v, `${k}\\${n}`); }
 // Um Premiere de verdade aberto segura a trava dos mods: a cópia testada usa outro nome.
-const bin = path.join(tmp, 'bin');
+// TH_BIN: uma montagem noutra pasta (build.ps1 -Saida), para provar o motor novo sem fechar o Premiere.
+const montado = process.env.TH_BIN || path.join(pasta, 'bin'), bin = path.join(tmp, 'bin');
 fs.mkdirSync(path.join(bin, 'mods'), { recursive: true }); // cpSync derruba o Node com "Extensões" no caminho
-for (const f of fs.readdirSync(path.join(pasta, 'bin', 'mods'))) fs.copyFileSync(path.join(pasta, 'bin', 'mods', f), path.join(bin, 'mods', f));
-for (const f of ['motor.dll', 'motor.sha256', 'carregar.exe']) fs.copyFileSync(path.join(pasta, 'bin', f), path.join(bin, f));
+for (const f of fs.readdirSync(path.join(montado, 'mods'))) fs.copyFileSync(path.join(montado, 'mods', f), path.join(bin, 'mods', f));
+for (const f of ['motor.dll', 'motor.sha256', 'carregar.exe']) fs.copyFileSync(path.join(montado, f), path.join(bin, f));
 {
   // Com o nome de verdade, o Windhawk instalado neste PC entraria junto.
   const f = path.join(bin, 'carregar.exe'), b = fs.readFileSync(f);
@@ -166,11 +167,16 @@ test('menu da timeline: item novo no lugar certo e o resto igual', async () => {
   assert.match((await menu(1, 1))[0], /itens 6/);
 });
 
-test('queda na carga: modo seguro na próxima, e religar funciona', async () => {
+test('fechado à força na carga: volta uma vez, na segunda seguida vai para o modo seguro, e religar funciona', async () => {
   assert.equal(le(TEMA, 'Estado'), 'carregando');
+  // Uma vez, sem queda anotada por ninguém: a pessoa fechou. Os mods voltam.
   h.kill(); await espera(400);
   await abrir();
-  await ate(TEMA, 'Motor', 'seguro');
+  await ate(TEMA, 'Motor', 'ligado'); await ate(LEVE, 'Motor', 'ligado');
+  assert.equal(le(TEMA, 'Duvida'), '1'); assert.equal(le(TEMA, 'Estado'), 'carregando');
+  h.kill(); await espera(400);
+  await abrir();
+  await ate(TEMA, 'Motor', 'seguro'); assert.equal(le(TEMA, 'Duvida'), '0');
   await ate(LEVE, 'Motor', 'seguro');
   grava(TEMA, 'Estado', 'desligado');
   grava('Config', 'Pulso', String(Date.now()));
@@ -205,7 +211,13 @@ test('fechado normalmente logo depois de abrir não é queda: os mods entram na 
   await abrir(); await ate(TEMA, 'Motor', 'ligado'); await mata(96); assert.equal(le(TEMA, 'Estado'), 'carregando');
   // Esta foi queda, e o motor a anotou: sai daqui para não aparecer nos testes de baixo.
   const s = path.join(tmp, 'ThresholdMods', 'sessoes'), caidas = fs.readdirSync(s).filter((f) => /^caiu\t/m.test(fs.readFileSync(path.join(s, f), 'utf8')));
-  assert.equal(caidas.length, 1); assert.ok(caidas[0].startsWith(h.pid + '-')); fs.unlinkSync(path.join(s, caidas[0]));
+  assert.equal(caidas.length, 1); assert.ok(caidas[0].startsWith(h.pid + '-'));
+  // Com a queda anotada não há segunda chance, nem com o motor entrando antes do agente.
+  assert.notEqual(le(TEMA, 'Duvida'), '1'); await abrir(); await ate(TEMA, 'Motor', 'seguro'); await ate(LEVE, 'Motor', 'seguro'); await sai();
+  fs.unlinkSync(path.join(s, caidas[0]));
+  // O agente leu a queda no Windows e apagou o diário: a dúvida que ele deixa vale o mesmo. E um fechamento normal a desfaz.
+  grava(TEMA, 'Estado', 'carregando'); grava(TEMA, 'Duvida', '1'); await abrir(); await ate(TEMA, 'Motor', 'seguro'); await sai();
+  grava(TEMA, 'Estado', 'ligado'); grava(TEMA, 'Duvida', '1'); await abrir(); await ate(TEMA, 'Motor', 'ligado'); assert.equal(le(TEMA, 'Duvida'), '0'); await sai();
   grava(TEMA, 'Estado', 'desligado'); grava(LEVE, 'Estado', 'desligado');
   await abrir(); await ate(TEMA, 'Motor', 'ligado'); await ate(LEVE, 'Motor', 'ligado'); vivo();
 });
@@ -224,6 +236,20 @@ test('arquivo trocado e versão não testada ficam de fora; insistir vale só pa
   await liga('0'); ficha(NOVO, { ate: '26.5\nfirme=1' });
   await liga('1'); await ate(NOVO, 'Motor', 'versao');
   await liga('0'); ficha(NOVO, { de: '27.0', ate: '27.0' }); await liga('1'); await ate(NOVO, 'Motor', 'ligado');
+  // Falta uma parte do Premiere nesta versão (js/conferencia.js): fica de fora, até a pessoa insistir ou a parte aparecer.
+  await liga('0'); grava(`Config\\${NOVO}`, 'Mesmo', ''); grava(NOVO, 'Falta', '25.2.0;27.0.1'); await liga('1'); await ate(NOVO, 'Motor', 'falta');
+  grava(`Config\\${NOVO}`, 'Mesmo', '27.0.1'); await ate(NOVO, 'Motor', 'ligado');
+  await liga('0'); grava(`Config\\${NOVO}`, 'Mesmo', ''); grava(NOVO, 'Falta', '25.2.0;27.0.10'); await liga('1'); await ate(NOVO, 'Motor', 'ligado');
+  // Desligado à distância (js/avisos.js) com ele no ar: sai na hora. Volta se a pessoa insiste nesta versão, ou quando o aviso cai.
+  const pulso = () => grava('Config', 'Pulso', String(Date.now())), tem = JSON.parse(fs.readFileSync(path.join(tmp, 'mods', NOVO, 'mod.json'), 'utf8')).versao;
+  grava(NOVO, 'Barrado', `,${tem},28.0,`); pulso(); await espera(500); assert.equal(le(NOVO, 'Motor'), 'ligado', 'a regra é de outro Premiere');
+  grava(NOVO, 'Barrado', `,${tem},,`); pulso(); await ate(NOVO, 'Motor', 'barrado');
+  grava(`Config\\${NOVO}`, 'MesmoBarrado', '0.0.1'); await espera(500); assert.equal(le(NOVO, 'Motor'), 'barrado', 'insistiu em outra versão');
+  grava(`Config\\${NOVO}`, 'MesmoBarrado', tem); await ate(NOVO, 'Motor', 'ligado');
+  grava(`Config\\${NOVO}`, 'MesmoBarrado', ''); await ate(NOVO, 'Motor', 'barrado');
+  grava(NOVO, 'Barrado', ''); pulso(); await ate(NOVO, 'Motor', 'ligado');
+  // Já barrado ao ligar: nem entra.
+  await liga('0'); grava(NOVO, 'Barrado', `,${tem},,`); await liga('1'); await ate(NOVO, 'Motor', 'barrado'); grava(NOVO, 'Barrado', ''); pulso(); await ate(NOVO, 'Motor', 'ligado');
   vivo();
 });
 
@@ -298,7 +324,7 @@ test('mods instalados: entram com a assinatura certa, sem nada na pasta do paine
   const k = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey, chave = publica(k), AN = 'premiere-aninhar';
   const orig = path.join(tmp, 'orig'), pac = path.join(tmp, 'pacote'), inst = path.join(tmp, 'ThresholdMods', 'instalados'), painel = path.join(pac, 'painel', 'bin');
   fs.mkdirSync(path.join(orig, 'mods'), { recursive: true });
-  for (const f of fs.readdirSync(path.join(pasta, 'bin', 'mods'))) fs.copyFileSync(path.join(pasta, 'bin', 'mods', f), path.join(orig, 'mods', f));
+  for (const f of fs.readdirSync(path.join(montado, 'mods'))) fs.copyFileSync(path.join(montado, 'mods', f), path.join(orig, 'mods', f));
   fs.copyFileSync(path.join(bin, 'carregar.exe'), path.join(orig, 'carregar.exe'));
   const m = fs.readFileSync(path.join(pasta, 'bin', 'motor.dll')), i = m.indexOf(fs.readFileSync(path.join(pasta, 'chave-publica.txt'), 'utf8').trim());
   assert.ok(i > 0); m.write(chave, i);

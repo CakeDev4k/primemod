@@ -387,7 +387,7 @@ fn recomecar() -> usize {
 /// Keyframe inteiro: `setValueAtKey` cria a ação "adicionar" com uma cópia só dela,
 /// e a cópia sai daqui com o tempo, o tipo e as alças pedidos. Adicionar onde já
 /// existe um keyframe troca o que estava lá. `cru` leva a cor, que não cabe num número do script.
-struct Muda { tempo: i64, modo: i32, alcas: [f64; 4], cru: Option<u64> }
+struct Muda { tempo: i64, modo: i32, alcas: [f64; 4], cru: Option<u64>, caminho: Option<Caminho> }
 static MUDA: Mutex<Option<Muda>> = Mutex::new(None);
 
 unsafe fn mudar(acao: *const Acao) {
@@ -402,12 +402,48 @@ unsafe fn mudar(acao: *const Acao) {
     // Só mexe se a forma for a esperada e se a cópia for só da ação e do script que a criou.
     if (*k).tempo as usize != *a.add(onde + 2) || contador(&[0, 0, dono], 8).load(Ordering::Acquire) > 3 { return; }
     if m.cru.is_some() != tipo.starts_with("_K") { return; }
+    // Sem saber onde o caminho fica, nada é gravado, e o script avisa.
+    let ponto = ponto(k, &tipo);
+    if m.caminho.is_some() && ponto.is_none() { return; }
     (*k).tempo = m.tempo;
     *a.add(onde + 2) = m.tempo as usize;
     (*k).modo = m.modo;
     (*k).alcas = m.alcas;
     if let Some(c) = m.cru { *(k as *mut u64).add(7) = c; }
+    if let (Some(c), Some(p)) = (m.caminho, ponto) { c.por(p); }
     *trava(&LIDO) = Some("{}".into());
+}
+
+/// Por onde a imagem passa num keyframe de ponto (Posição, âncora). O valor vem logo depois das alças, e isto depois dele. O automático
+/// do Premiere é (5, 4), com tangentes de um sexto do caminho entre os vizinhos; o reto é (0, 0), sem tangente.
+#[repr(C)]
+struct Ponto2 { valor: [f64; 2], tipo: [i32; 2], tangentes: [f64; 4] }
+/// Vira e Dobra: retos, e com a marca de quem os deixou assim: a virada que uma curva pronta criou, e a ponta dela, que volta ao automático
+/// quando a curva sai. É um bilionésimo do quadro, que não muda imagem nenhuma.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Caminho { Auto, Reto, Vira, Dobra }
+const MARCAS: [(Caminho, f64); 3] = [(Caminho::Reto, 0.0), (Caminho::Vira, 7.25e-10), (Caminho::Dobra, 5.5e-10)];
+impl Caminho {
+    fn lido(t: &str) -> Option<Caminho> { Some(match t { "auto" => Caminho::Auto, "reto" => Caminho::Reto, "vira" => Caminho::Vira, "dobra" => Caminho::Dobra, _ => return None }) }
+    /// 0: automático; 1: reto; 2: vira; 3: dobra; 4: puxado à mão.
+    fn de(p: &Ponto2) -> u8 {
+        if p.tipo != [0, 0] { return if p.tipo == [5, 4] { 0 } else { 4 }; }
+        MARCAS.iter().position(|(_, m)| *m > 0.0 && (p.tangentes[0] - m).abs() < 1e-12).map_or(1, |i| i as u8 + 1)
+    }
+    fn por(self, p: &mut Ponto2) {
+        match self {
+            // As tangentes que a pessoa puxou ficam: só o que nós deixamos reto volta ao automático.
+            Caminho::Auto => if p.tipo == [0, 0] { p.tipo = [5, 4]; p.tangentes = [0.0; 4]; },
+            _ => { p.tipo = [0, 0]; p.tangentes = [MARCAS.iter().find(|(c, _)| *c == self).map_or(0.0, |(_, m)| *m), 0.0, 0.0, 0.0]; }
+        }
+    }
+}
+/// A parte de ponto de um keyframe, se ele for um e tiver a forma que se conhece. Lida nas DLLs do 2020 e do 2024 e vista no 2026 e no 2027.
+unsafe fn ponto<'a>(k: *mut Keyframe, classe: &str) -> Option<&'a mut Ponto2> {
+    if !classe.starts_with("V?$PointT@N@geom@dvacore@@@MF@@") || !legivel(k as usize, 56 + std::mem::size_of::<Ponto2>()) { return None; }
+    let p = &mut *((k as *mut u8).add(56) as *mut Ponto2);
+    let certo = p.tipo.iter().all(|t| (0..=8).contains(t)) && p.valor.iter().all(|v| v.is_finite() && v.abs() < 1e7) && p.tangentes.iter().all(|v| v.is_finite() && v.abs() < 1e7);
+    certo.then_some(p)
 }
 
 /// O tipo de um keyframe que já existe, para o 2020. O número que o script manda entra cru no keyframe, e lá são os mesmos de hoje
@@ -581,7 +617,8 @@ unsafe extern "system" fn pega(este: *mut c_void, saida: *mut *mut Keyframe, tem
     };
     let a = k.alcas;
     let cru = if classe.starts_with("_K") { format!("{:016x}", *(k as *const Keyframe as *const u64).add(7)) } else { String::new() };
-    let texto = format!("{{\"tempo\":\"{}\",\"modo\":{},\"extra\":{},\"alcas\":[{:?},{:?},{:?},{:?}],\"cru\":\"{cru}\",\"classe\":\"{}\"}}", k.tempo, k.modo, k.extra, a[0], a[1], a[2], a[3], classe);
+    let reto = ponto(k, &classe).map_or(0, |p| Caminho::de(p));
+    let texto = format!("{{\"tempo\":\"{}\",\"modo\":{},\"extra\":{},\"alcas\":[{:?},{:?},{:?},{:?}],\"cru\":\"{cru}\",\"reto\":{reto},\"classe\":\"{}\"}}", k.tempo, k.modo, k.extra, a[0], a[1], a[2], a[3], classe);
     *trava(&LIDO) = Some(texto);
     if let Pedido::Gravar(novo) = pedido { k.alcas = novo; }
     r
@@ -654,13 +691,14 @@ fn atender(t: &str) -> String {
             *trava(&PEDIDO) = Pedido::Gravar(v);
             "{}".into()
         }
-        // mudar <tempo> <tipo> <alças> [cor]: vale para o próximo setValueAtKey.
+        // mudar <tempo> <tipo> <alças> [cor | auto | reto | vira | dobra]: vale para o próximo setValueAtKey.
         Some("mudar") => {
             let v: Vec<&str> = p.collect();
             let ok = || Some(Muda {
                 tempo: v.first()?.parse().ok()?, modo: v.get(1)?.parse().ok().filter(|m| [0, 4, 5].contains(m))?,
                 alcas: <[f64; 4]>::try_from(v.get(2..6)?.iter().filter_map(|x| x.parse().ok()).filter(|x: &f64| x.is_finite()).collect::<Vec<_>>()).ok()?,
-                cru: match v.get(6) { Some(c) => Some(u64::from_str_radix(c, 16).ok()?), None => None },
+                caminho: v.get(6).and_then(|c| Caminho::lido(c)),
+                cru: match v.get(6) { Some(c) if Caminho::lido(c).is_none() => Some(u64::from_str_radix(c, 16).ok()?), _ => None },
             });
             let Some(m) = ok() else { return erro("keyframe inválido") };
             trava(&LIDO).take();
@@ -781,6 +819,33 @@ mod testes {
     }
 
     // ---- ações de mentira, com a cara que o Premiere dá às dele
+
+    /// O caminho de um keyframe de Posição, na forma lida nas DLLs do 2020 e do 2024: valor, dois números e quatro tangentes.
+    #[test]
+    fn caminho_de_um_ponto() {
+        const P: &str = "V?$PointT@N@geom@dvacore@@@MF@@";
+        let mut m = [0u64; 14];
+        m[7] = 0.5f64.to_bits(); m[8] = 0.25f64.to_bits(); m[9] = 5 | 4 << 32; m[10] = (-0.1f64).to_bits(); m[12] = 0.1f64.to_bits();
+        let kf = |m: &mut [u64; 14]| m.as_mut_ptr() as *mut Keyframe;
+        unsafe {
+            assert!(ponto(kf(&mut m), "N@MF@@").is_none() && ponto(kf(&mut m), "_K@MF@@").is_none());
+            assert_eq!(Caminho::de(ponto(kf(&mut m), P).unwrap()), 0);
+            for (c, n) in [(Caminho::Reto, 1), (Caminho::Vira, 2), (Caminho::Dobra, 3), (Caminho::Auto, 0)] {
+                c.por(ponto(kf(&mut m), P).unwrap());
+                let p = ponto(kf(&mut m), P).unwrap();
+                assert_eq!((Caminho::de(p), p.valor), (n, [0.5, 0.25]), "{c:?}");
+                assert!(p.tangentes.iter().all(|t| t.abs() < 1e-9));
+            }
+            // As tangentes que a pessoa puxou não são nossas.
+            m[9] = 5 | 2 << 32; m[10] = 0.3f64.to_bits();
+            Caminho::Auto.por(ponto(kf(&mut m), P).unwrap());
+            assert_eq!((ponto(kf(&mut m), P).unwrap().tangentes[0], Caminho::de(ponto(kf(&mut m), P).unwrap())), (0.3, 4));
+            // Outra forma nesse lugar: não se toca.
+            m[9] = 0x7ff6_1234_5678;
+            assert!(ponto(kf(&mut m), P).is_none());
+        }
+        assert_eq!((Caminho::lido("vira"), Caminho::lido("reto"), Caminho::lido("ffff0000ffff8001")), (Some(Caminho::Vira), Some(Caminho::Reto), None));
+    }
 
     /// Uma classe com o nome onde o Premiere o guarda. Mora no próprio programa de teste, como as do Premiere moram nele.
     #[repr(C, align(16))]

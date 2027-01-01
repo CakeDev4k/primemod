@@ -1,0 +1,13 @@
+{
+  "nome": "Inserir na timeline",
+  "resumo": "Botão direito no espaço vazio da timeline: criar camada de ajuste, null, cor, texto e sequência, ou importar o que você acabou de baixar",
+  "autor": "Threshold Editor",
+  "versao": "0.1.0",
+  "icone": "inserir",
+  "grupo": "edicao",
+  "ordem": 57,
+  "premiere": { "de": "14.9" },
+  "bibliotecas": ["gdi32", "user32", "comdlg32", "gdiplus", "ole32", "shell32", "uuid"],
+  "agente": ["agente.js"],
+  "opcoes": []
+}

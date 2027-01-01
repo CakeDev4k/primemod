@@ -101,12 +101,15 @@ $.thresholdMods = (function () {
     try { pr.setInterpolationTypeAtKey(t, ui ? 1 : 0, !!ui); } finally { certo = alcas.thAlcas("tipou"); }
     if (certo !== "1") throw new Error("O Premiere recusou este keyframe.");
   }
+  // Como o caminho de uma Posicao passa pelo keyframe. vira e dobra sao nossos: a virada que uma curva pronta criou, e a ponta dela. A
+  // pessoa puxou o caminho (mao): so avisa, para ninguem mexer nele.
+  var RETO = ["", "reto", "vira", "dobra", "mao"];
   function lerChave(pr, k) {
     pedeAlcas("ler");
     try { var v = pr.getValueAtKey(k); } finally { var r = alcas.thAlcas("fim"); }
     var m = /"modo":(-?\d+).*"alcas":\[([^\]]*)\],"cru":"([^"]*)"/.exec(r);
     if (!m) throw new Error("N\u00e3o deu para ler as al\u00e7as deste keyframe.");
-    return { v: v, modo: Number(m[1]), a: m[2].split(","), cru: m[3] };
+    return { v: v, modo: Number(m[1]), a: m[2].split(","), cru: m[3], reto: RETO[Number((/"reto":(\d)/.exec(r) || [0, 0])[1])] || "" };
   }
   function limpo(t) { return String(t).replace(/[\t\r\n|]/g, " "); }
   function hex4(t, i) { return parseInt(t.substr(i, 4), 16) / 65535; }
@@ -146,8 +149,8 @@ $.thresholdMods = (function () {
             for (e = 0; antes && e < v.length; e++) d += (v[e] - antes[e]) * (v[e] - antes[e]);
             soma += Math.sqrt(d); antes = v; y = soma;
           }
-          ls.push(["K", tk, (num(tk) - ini) / TPS, y, q.modo].concat(q.a, [txt]).join("\t"));
-          guarda[tk] = marca(q.modo, q.a, txt);
+          ls.push(["K", tk, (num(tk) - ini) / TPS, y, q.modo].concat(q.a, [txt, q.reto]).join("\t"));
+          guarda[tk] = marca(q.modo, q.a, comReto(txt, q.reto));
         }
         if (ls.length !== ks.length) continue;
         var id = [k.nodeId, c, p, limpo(comp.matchName)].join(",");
@@ -161,6 +164,7 @@ $.thresholdMods = (function () {
     return cab + "\n" + out.join("\n");
   }
 
+  function comReto(txt, reto) { return reto && reto !== "mao" ? txt + ":" + reto : txt; }
   function marca(modo, a, txt) {
     var r = [modo], i;
     for (i = 0; i < 4; i++) r.push(Math.round(Number(a[i]) * 1e9) / 1e9);
@@ -184,7 +188,7 @@ $.thresholdMods = (function () {
     return Number(txt);
   }
 
-  // Deixa a propriedade igual a lista: tempo:tipo:4 alcas:origem:valor. Guardando as
+  // Deixa a propriedade igual a lista: tempo:tipo:4 alcas:origem:valor[:reto|vira|dobra]. Guardando as
   // acoes, o projeto continua como era ate o fim: por isso tudo parte do que existe agora.
   // Desfazer "adicionar" apaga o keyframe: em cima de um que existe, tira antes de por.
   // calado: outra gravacao vem logo depois. Pedir redesenho custa ~9 ms por chamada, contra
@@ -195,7 +199,7 @@ $.thresholdMods = (function () {
     for (i = 0; i < ks.length; i++) { m = tks[i] = ks[i].ticks; agora[m] = ks[i]; }
     for (i = 0; i < lista.length; i++) {
       m = lista[i].split(":"); t = new Time(); t.ticks = m[0]; fica[m[0]] = 1;
-      x = marca(m[1], m.slice(2, 6), m[7]); novo[m[0]] = x;
+      x = marca(m[1], m.slice(2, 6), comReto(m[7], m[8])); novo[m[0]] = x;
       if (agora[m[0]] && sei[m[0]] === x) continue;
       if (Number(m[0]) < 0) throw new Error("Este keyframe ficaria antes do come\u00e7o do arquivo.");
       faz.push(m);
@@ -206,7 +210,7 @@ $.thresholdMods = (function () {
       var ve = !calado && !tira.length && i === faz.length - 1;
       var tipo = m[1] === "0" || m[1] === "4" ? m[1] : "5", al = m.slice(2, 6).join(" ");
       ref = agora[m[6]] || agora[m[0]] || ks[0];
-      if (agora[m[0]] && sei[m[0]] && sei[m[0]].split(":")[5] === m[7]) {
+      if (agora[m[0]] && sei[m[0]] && sei[m[0]].split(":").slice(5).join(":") === comReto(m[7], m[8])) {
         // Mesmo lugar e mesmo valor: so o tipo e as alcas. Reta, parada ou bezier: o 6 fecha o Premiere.
         // Ver se e um liga/desliga le o keyframe: tem de ser antes do pedido, e o texto do valor ja diz quando vale a pena perguntar.
         if ((m[7] === "true" || m[7] === "false") && semTipo(pr, t)) { porTipo(pr, t, tipo, ve); continue; }
@@ -215,7 +219,9 @@ $.thresholdMods = (function () {
       } else {
         var cor = !!lerChave(pr, ref).cru, v = cor ? 0 : valorDe(pr, m[7], t);
         if (guardando && agora[m[0]]) pr.removeKey(t, false);
-        pedeAlcas("mudar " + m[0] + " " + tipo + " " + al + (cor ? " " + m[7] : ""));
+        // A copia vem do keyframe de origem: se ele e reto e este nao, diz que e para voltar ao automatico.
+        var reto = m[8] || (/:(reto|vira|dobra)$/.test(sei[ref.ticks] || "") ? "auto" : "");
+        pedeAlcas("mudar " + m[0] + " " + tipo + " " + al + (cor ? " " + m[7] : reto ? " " + reto : ""));
         // Se der errado, o pedido sai: armado, ele cairia na proxima gravacao de outra pessoa.
         try { pr.setValueAtKey(ref, v, ve); } finally { x = alcas.thAlcas("fim"); }
       }

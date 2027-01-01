@@ -119,10 +119,10 @@ edge, the accent and the highlight:
 | Level     | Amethyst  | Threshold |
 |-----------|-----------|-----------|
 | Base      | `#050507` | `#050505` |
-| Panel     | `#09090D` | `#0A0A0A` |
-| Surface   | `#0F0F16` | `#121212` |
-| Raised    | `#181823` | `#1C1C1C` |
-| Border    | `#33254F` | `#2B2B2B` |
+| Panel     | `#09090D` | `#070707` |
+| Surface   | `#0F0F16` | `#090909` |
+| Raised    | `#181823` | `#101010` |
+| Border    | `#33254F` | `#202020` |
 | Text      | `#E4DCF2` | `#FFFFFF` |
 | Accent    | `#6730C6` | `#DC2626` |
 | Highlight | `#7537DF` | `#BC2020` |
@@ -690,6 +690,13 @@ struct Settings {
 
     // What each of kInterfaceBlues becomes, computed with the palette.
     COLORREF highlightShades[kInterfaceBlueCount];
+
+    // What a selected row is filled with in the old look, and a text field
+    // being edited with its text. CLR_INVALID leaves each as Premiere has it;
+    // see ThemeRole.
+    COLORREF selection;
+    COLORREF field;
+    COLORREF fieldText;
 };
 
 /*
@@ -1658,8 +1665,83 @@ static bool ConvertDvaColorWith(const Settings& s, const DvaColorRGBA& in,
     return true;
 }
 
-static bool ConvertDvaColor(const DvaColorRGBA& in, DvaColorRGBA* out) {
-    return ConvertDvaColorWith(CurrentSettings(), in, out);
+/*
+    The old look fills a selected row with a gray, #454545, where later versions
+    use a blue. The blue takes the highlight and the gray cannot be told by its
+    value: the same one is disabled text and the handle of a scroll bar being
+    dragged. So it is told by the number the theme is asked for it with, which
+    Premiere's own theme files name: ListBoxBackgroundHighlighted and
+    ListBoxBackgroundSelected, TreeSelected, and the same two things in the two
+    skins before this one. Effect Controls, the Project panel and every list
+    drawn by UIFramework get theirs from ListBoxBackgroundSelected.
+
+    TreeSelectedDisabled stays gray: it is what says the row is not in use.
+
+    The same goes for a text field while it is being edited, which the old look
+    turns almost white with dark text on it: TextFieldBackgroundFocused and
+    TextFieldFaceFocused. The two change together or not at all. The ring around
+    the field, in the highlight, is what still says it has the focus.
+*/
+enum class ThemeRole : unsigned char { kOther, kSelection, kField, kFieldText };
+
+constexpr float kOldSelection = 69.0f / 255.0f;
+
+static ThemeRole RoleOfId(uintptr_t id) {
+    switch (id) {
+        case 5000066:
+        case 5000067:
+        case 5000078:
+        case 4000038:
+        case 4000044:
+        case 3000003:
+            return ThemeRole::kSelection;
+        case 5000029:
+            return ThemeRole::kField;
+        case 5000031:
+            return ThemeRole::kFieldText;
+        default:
+            return ThemeRole::kOther;
+    }
+}
+
+/*
+    The highlight at the luminance of the gray it replaces, so the text on the
+    row keeps its contrast. Only over a dark gray: with Premiere's own
+    appearance set to light, the row is light and its text dark. The field is
+    the other way round, light in every appearance the mod is for.
+*/
+static bool ConvertRole(const Settings& s, ThemeRole role, const DvaColorRGBA& in,
+                        DvaColorRGBA* out) {
+    if (role == ThemeRole::kOther || !IsSaneChannel(in.r) ||
+        !IsSaneChannel(in.g) || !IsSaneChannel(in.b) || !IsSaneChannel(in.a) ||
+        !IsNeutral(in.r, in.g, in.b, 0.035f)) {
+        return false;
+    }
+
+    float level = (in.r + in.g + in.b) / 3.0f;
+    COLORREF target = role == ThemeRole::kSelection ? s.selection
+                      : role == ThemeRole::kField   ? s.field
+                                                    : s.fieldText;
+    bool expected = role == ThemeRole::kSelection ? level <= 0.5f
+                    : role == ThemeRole::kField   ? level >= 0.75f
+                                                  : level <= 0.25f;
+
+    if (target == CLR_INVALID || !expected) {
+        return false;
+    }
+
+    out->r = BlendWith(s.strength, in.r, GetRValue(target) / 255.0f);
+    out->g = BlendWith(s.strength, in.g, GetGValue(target) / 255.0f);
+    out->b = BlendWith(s.strength, in.b, GetBValue(target) / 255.0f);
+    out->a = in.a;
+
+    return true;
+}
+
+// What a theme function answers, knowing what it was asked for.
+static bool ConvertThemeColor(const Settings& s, ThemeRole role,
+                              const DvaColorRGBA& in, DvaColorRGBA* out) {
+    return ConvertRole(s, role, in, out) || ConvertDvaColorWith(s, in, out);
 }
 
 // ============================================================================
@@ -1691,6 +1773,7 @@ struct ColorSlot {
     volatile LONG state;       // 0 free, 1 being filled, 2 ready
     volatile LONG generation;  // the settings generation dst was computed under
     uintptr_t key;
+    ThemeRole role;  // what the number it was asked for with stands for
     DvaColorRGBA src;
     DvaColorRGBA dst;
 };
@@ -1799,7 +1882,7 @@ static void RefreshSlot(ColorSlot& slot, LONG generation, bool restoreOriginals)
     DvaColorRGBA dst = slot.src;
 
     if (!restoreOriginals && s.dvauiHook) {
-        ConvertDvaColorWith(s, slot.src, &dst);
+        ConvertThemeColor(s, slot.role, slot.src, &dst);
     }
 
     slot.dst = dst;
@@ -1809,7 +1892,8 @@ static void RefreshSlot(ColorSlot& slot, LONG generation, bool restoreOriginals)
 volatile LONG g_slotsFullLogged = FALSE;
 
 static const DvaColorRGBA* StoreColor(uintptr_t key, const DvaColorRGBA& src,
-                                      const DvaColorRGBA& dst, LONG generation) {
+                                      const DvaColorRGBA& dst, LONG generation,
+                                      ThemeRole role = ThemeRole::kOther) {
     if (!g_slots) {
         return nullptr;
     }
@@ -1824,6 +1908,7 @@ static const DvaColorRGBA* StoreColor(uintptr_t key, const DvaColorRGBA& src,
         if (state == 0) {
             if (InterlockedCompareExchange(&slot.state, 1, 0) == 0) {
                 slot.key = key;
+                slot.role = role;
                 slot.src = src;
                 slot.dst = dst;
                 slot.generation = generation;
@@ -1872,7 +1957,9 @@ static const DvaColorRGBA* StoreColor(uintptr_t key, const DvaColorRGBA& src,
             the worst case is one frame painted in a color that is half the
             old one and half the new.
         */
-        if (current != generation || !SameColor(slot.src, src)) {
+        if (current != generation || !SameColor(slot.src, src) ||
+            slot.role != role) {
+            slot.role = role;
             slot.src = src;
             slot.dst = dst;
             slot.generation = generation;
@@ -1948,7 +2035,8 @@ static void ForgetRecentProduced() {
     }
 }
 
-static const DvaColorRGBA* ConvertColorRef(const DvaColorRGBA* original) {
+static const DvaColorRGBA* ConvertColorRef(const DvaColorRGBA* original,
+                                           ThemeRole role = ThemeRole::kOther) {
     // Read before the settings are, so a change in between is caught as stale.
     LONG generation = g_generation;
 
@@ -1976,12 +2064,13 @@ static const DvaColorRGBA* ConvertColorRef(const DvaColorRGBA* original) {
 
     DvaColorRGBA converted{};
 
-    if (!ConvertDvaColor(*original, &converted)) {
+    if (!ConvertThemeColor(CurrentSettings(), role, *original, &converted)) {
         return original;
     }
 
-    const DvaColorRGBA* stored = StoreColor(reinterpret_cast<uintptr_t>(original),
-                                            *original, converted, generation);
+    const DvaColorRGBA* stored =
+        StoreColor(reinterpret_cast<uintptr_t>(original), *original, converted,
+                   generation, role);
 
     if (!stored) {
         return original;
@@ -2191,7 +2280,11 @@ struct ColorHook {
         void* caller = I == 0 ? __builtin_return_address(0) : nullptr;
         auto here = reinterpret_cast<uintptr_t>(__builtin_frame_address(0));
 
-        return WantsRealColors(caller, here) ? color : ConvertColorRef(color);
+        // The first three of kColorSymbols are methods asked with a number, the
+        // fourth is a function asked with one. The rest take something else.
+        ThemeRole role = I < 4 ? RoleOfId(I == 3 ? a : b) : ThemeRole::kOther;
+
+        return WantsRealColors(caller, here) ? color : ConvertColorRef(color, role);
     }
 };
 
@@ -2237,7 +2330,8 @@ static void ThemeSetColor_Hook(void* theme, uintptr_t id, const DvaColorRGBA* co
     if (const ColorSlot* slot = SlotAt(color); slot && color == &slot->dst) {
         own = slot->src;
     } else if (last.theme == theme && last.id == id &&
-               ConvertDvaColor(last.own, &converted) &&
+               ConvertThemeColor(CurrentSettings(), RoleOfId(id), last.own,
+                                 &converted) &&
                SameColor(converted, *color)) {
         own = last.own;
         last.theme = nullptr;
@@ -2938,8 +3032,63 @@ using ManagerColor_t = unsigned char* (*)(unsigned char*, const void*);
 
 ManagerColor_t ManagerColor_Original = nullptr;
 
+/*
+    The list works each color out once and keeps the answer by name, the theme's
+    own among them: a selected row would stay on the last palette's highlight,
+    and the ruler on its gray, until Premiere restarted. So the answers are
+    thrown out when the settings have changed since, and once at the start, for
+    the ones from before the mod was on.
+
+    Here and not where the settings change: the list is a plain tree with no
+    lock, as disassembled from 2020, so only the thread that reads it may empty
+    it. And never inside another read, which is still walking it: one name can
+    stand for a second one.
+*/
+using FlushManagerColors_t = void (*)();
+
+FlushManagerColors_t g_flushManagerColors = nullptr;
+LONG g_managerGeneration = -1;
+thread_local int g_managerReads = 0;
+
+struct ManagerRead {
+    ManagerRead() {
+        LONG now = g_generation;
+
+        if (!g_managerReads++ && g_flushManagerColors && g_managerGeneration != now) {
+            g_managerGeneration = now;
+            g_flushManagerColors();
+        }
+    }
+
+    ~ManagerRead() { g_managerReads--; }
+};
+
+/*
+    The Project panel's selected tile has no number. Its name is there,
+    IconView.Selected.Background, but nothing asks for it: the panel asks for
+    colors.asl.Formula.C, which is the panel's gray 40% of the way to white, and
+    no other module does. Compared with Premiere's own function, because where
+    the text is kept in an ImmutableString changed between 2020 and 24.
+
+    Only as it was asked for: inside another read the name is an ingredient of
+    some other color.
+*/
+using CompareName_t = int (*)(const void*, const char*);
+
+CompareName_t g_compareName = nullptr;
+
+static bool IsSelectedTile(const void* name) {
+    return name && g_compareName && !g_managerReads &&
+           g_compareName(name, "colors.asl.Formula.C") == 0;
+}
+
 unsigned char* ManagerColor_Hook(unsigned char* out, const void* name) {
-    unsigned char* color = ManagerColor_Original(out, name);
+    unsigned char* color;
+
+    {
+        ManagerRead read;
+        color = ManagerColor_Original(out, name);
+    }
 
     if (!GdiPlusFillRect_Original || !color || !(color[0] | color[1] | color[2])) {
         return color;
@@ -2949,7 +3098,11 @@ unsigned char* ManagerColor_Hook(unsigned char* out, const void* name) {
     DvaColorRGBA in{color[0] / 255.0f, color[1] / 255.0f, color[2] / 255.0f, 1.0f};
     DvaColorRGBA converted{};
 
-    if (!s.dvauiHook || !ConvertDvaColorWith(s, in, &converted)) {
+    ThemeRole role = s.selection != CLR_INVALID && IsSelectedTile(name)
+                         ? ThemeRole::kSelection
+                         : ThemeRole::kOther;
+
+    if (!s.dvauiHook || !ConvertThemeColor(s, role, in, &converted)) {
         return color;
     }
 
@@ -2977,6 +3130,14 @@ void UifFrameRectParam_Hook(void* self, const void* rect, const void* color) {
 
 static void InstallUifHooks(HMODULE uif, HookCount& count) {
     // Not counted: only Premiere 2020 and 24 need it.
+    g_flushManagerColors = reinterpret_cast<FlushManagerColors_t>(
+        GetProcAddress(uif, "?FlushCache@ColorManager@UIF@@SAXXZ"));
+
+    if (HMODULE core = GetModuleHandleW(L"dvacore.dll")) {
+        g_compareName = reinterpret_cast<CompareName_t>(GetProcAddress(
+            core, "?Compare@ImmutableString@utility@dvacore@@QEBAHPEBD@Z"));
+    }
+
     InstallHook(uif,
                 {"?GetColor@ColorManager@UIF@@SA?AV?$ParamColor@E@ASL@@"
                  "AEBVImmutableString@utility@dvacore@@@Z",
@@ -6439,12 +6600,19 @@ static void SetFrameColors(HWND hwnd, COLORREF border, COLORREF caption,
     has its handle — and MFC and ProfUIS windows are known to deadlock on it;
     Premiere hosts third-party plugin dialogs. Every other window only gets
     AllowDarkModeForWindow, which sends nothing.
+
+    A text box only when it scrolls, as the description in New Sequence does:
+    its bar is all the theme class changes, and the rest of them have none.
 */
 static bool WantsExplorerTheme(HWND hwnd) {
     wchar_t name[64];
 
     if (!GetClassNameW(hwnd, name, ARRAYSIZE(name))) {
         return false;
+    }
+
+    if (_wcsicmp(name, L"Edit") == 0) {
+        return (GetWindowLongPtrW(hwnd, GWL_STYLE) & (WS_VSCROLL | WS_HSCROLL)) != 0;
     }
 
     return _wcsicmp(name, L"SysListView32") == 0 ||
@@ -6787,6 +6955,35 @@ HWND WINAPI CreateWindowExA_Hook(DWORD exStyle, LPCSTR className,
     if (hwnd && parent != HWND_MESSAGE) {
         KeepLastError keep;
         NoteWindowForStaticDisplaySurface(hwnd);
+        ApplyDarkModeToWindow(hwnd);
+    }
+
+    return hwnd;
+}
+
+/*
+    The window of a dialog is made inside user32, which does not go through the
+    exports above: Preferences, New Sequence, Keyboard Shortcuts and the rest of
+    what Premiere opens with a frame kept a white title bar. The toolkit makes
+    every one of them here, hidden, and shows it later, so the bar is dark from
+    the first time it is seen.
+
+    What goes inside cannot bring its dialog along instead: it is made under
+    another window and only then moved in.
+*/
+using CreateDialogIndirectParamW_t = HWND(WINAPI*)(HINSTANCE, LPCDLGTEMPLATEW, HWND,
+                                                   DLGPROC, LPARAM);
+
+CreateDialogIndirectParamW_t CreateDialogIndirectParamW_Original = nullptr;
+
+HWND WINAPI CreateDialogIndirectParamW_Hook(HINSTANCE instance,
+                                            LPCDLGTEMPLATEW layout, HWND parent,
+                                            DLGPROC proc, LPARAM param) {
+    HWND hwnd = CreateDialogIndirectParamW_Original(instance, layout, parent, proc,
+                                                    param);
+
+    if (hwnd) {
+        KeepLastError keep;
         ApplyDarkModeToWindow(hwnd);
     }
 
@@ -8095,6 +8292,13 @@ struct NamedPalette {
     Contrast through Miku also carry a highlight, the hue Premiere's blue
     takes; Threshold is threshold-editor.com.br's #050505 / #FFFFFF / #DC2626,
     and Miku is the only one to name a monitor band of its own.
+
+    Threshold's first three steps sit two apart on purpose. Premiere keeps some
+    panel colors and hands them back later, and a gray of ours cannot be told
+    from one of its own, so it goes down the ramp again. With a wider ramp the
+    panels that came back were near black and the rest plainly gray, side by
+    side: in Premiere 2020, 8 against 18. A tinted palette is spared, since only
+    grays are converted.
 */
 static const NamedPalette kPalettes[] = {
     {L"onyx",
@@ -8195,8 +8399,8 @@ static const NamedPalette kPalettes[] = {
       RGB(0xB9, 0x1C, 0x1C)}},
 
     {L"threshold",
-     {{RGB(0x05, 0x05, 0x05), RGB(0x0A, 0x0A, 0x0A), RGB(0x12, 0x12, 0x12),
-       RGB(0x1C, 0x1C, 0x1C), RGB(0x2B, 0x2B, 0x2B)},
+     {{RGB(0x05, 0x05, 0x05), RGB(0x07, 0x07, 0x07), RGB(0x09, 0x09, 0x09),
+       RGB(0x10, 0x10, 0x10), RGB(0x20, 0x20, 0x20)},
       RGB(0xFF, 0xFF, 0xFF),
       RGB(0x80, 0x80, 0x80),
       RGB(0xDC, 0x26, 0x26),
@@ -8413,6 +8617,24 @@ static void LoadSettings() {
                 ShadeWithLuminance(p.highlight, Luminance(kInterfaceBlues[i]));
         }
     }
+
+    // A gray highlight would only be another gray, and one of a theme function
+    // read again from Premiere's own list would be taken for a panel's.
+    next.selection = CLR_INVALID;
+
+    if (next.oldLook && next.highlight &&
+        !IsNeutral(GetRValue(p.highlight) / 255.0f, GetGValue(p.highlight) / 255.0f,
+                   GetBValue(p.highlight) / 255.0f, 0.1f)) {
+        next.selection = ShadeWithLuminance(
+            p.highlight, LuminanceOf(kOldSelection, kOldSelection, kOldSelection));
+    }
+
+    // One step above the panel behind it, with the palette's own text. A theme
+    // whose text is dark keeps Premiere's pair.
+    COLORREF field = PickTarget(next, kOldPanelTop);
+    bool reads = next.oldLook && Brightness(p.text) - Brightness(field) > 0.35f;
+    next.field = reads ? field : CLR_INVALID;
+    next.fieldText = reads ? p.text : CLR_INVALID;
 
     Settings& copy = g_settingsCopies[g_nextSettingsCopy];
     copy = next;
@@ -9694,6 +9916,8 @@ BOOL Wh_ModInit() {
               L"CreateWindowExW");
     HookOrLog(CreateWindowExA, CreateWindowExA_Hook, &CreateWindowExA_Original,
               L"CreateWindowExA");
+    HookOrLog(CreateDialogIndirectParamW, CreateDialogIndirectParamW_Hook,
+              &CreateDialogIndirectParamW_Original, L"CreateDialogIndirectParamW");
 
     HookOrLog(GetSysColor, GetSysColor_Hook, &GetSysColor_Original, L"GetSysColor");
     HookOrLog(GetSysColorBrush, GetSysColorBrush_Hook, &GetSysColorBrush_Original,

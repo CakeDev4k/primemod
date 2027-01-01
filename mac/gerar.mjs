@@ -23,7 +23,7 @@ export const MODS = {
   'premiere-texto-animado': ['texto-animado.jsx'],
 };
 // Os outros mudam o Premiere por dentro, com a DLL. O teste confere que todo mod está num lado ou no outro.
-export const SO_WINDOWS = ['premiere-arrastar-faixas', 'premiere-curvas', 'premiere-gestos-mouse', 'premiere-icones-faixas', 'premiere-memoria-leve', 'premiere-menus', 'premiere-miniatura', 'premiere-minimapa', 'premiere-pro-theme',
+export const SO_WINDOWS = ['premiere-arrastar-faixas', 'premiere-curvas', 'premiere-gestos-mouse', 'premiere-icones-faixas', 'premiere-inserir', 'premiere-memoria-leve', 'premiere-menus', 'premiere-miniatura', 'premiere-minimapa', 'premiere-pro-theme',
   'premiere-selos-parent', 'premiere-timeline-leve', 'premiere-timeline-suave', 'premiere-tocar-sempre'];
 export const EFEITOS = { PuppetPrime: 'puppet', TextMotion: 'texto' };
 

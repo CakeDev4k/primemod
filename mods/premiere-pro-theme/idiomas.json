@@ -45,7 +45,8 @@
     "Faixa dos monitores": "Monitor band",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "Changes GPU drawing. Turn this off first if a monitor fails",
     "Painéis novos": "New panels",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Text, Import, Export and Home. Only affects what you open next"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Text, Import, Export and Home. Only affects what you open next",
+    "Avançado": "Advanced"
   },
   "es": {
     "Tema": "Tema",
@@ -93,7 +94,8 @@
     "Faixa dos monitores": "Franja de los monitores",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "Modifica el dibujo por la tarjeta gráfica. Es lo primero que hay que desactivar si falla un monitor",
     "Painéis novos": "Paneles nuevos",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Texto, Importar, Exportar e Inicio. Solo cambia lo que abras después"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Texto, Importar, Exportar e Inicio. Solo cambia lo que abras después",
+    "Avançado": "Avanzado"
   },
   "fr": {
     "Tema": "Thème",
@@ -141,7 +143,8 @@
     "Faixa dos monitores": "Bande des moniteurs",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "Modifie le dessin par le GPU. À désactiver en premier si un moniteur plante",
     "Painéis novos": "Nouveaux panneaux",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Texte, Importer, Exporter et Accueil. N'affecte que les prochaines ouvertures"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Texte, Importer, Exporter et Accueil. N'affecte que les prochaines ouvertures",
+    "Avançado": "Avancé"
   },
   "de": {
     "Tema": "Design",
@@ -189,7 +192,8 @@
     "Faixa dos monitores": "Monitorstreifen",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "Ändert das GPU-Zeichnen. Bei Monitorfehlern zuerst ausschalten",
     "Painéis novos": "Neue Bedienfelder",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Text, Importieren, Exportieren und Start. Gilt nur für danach Geöffnetes"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Text, Importieren, Exportieren und Start. Gilt nur für danach Geöffnetes",
+    "Avançado": "Erweitert"
   },
   "it": {
     "Tema": "Tema",
@@ -237,7 +241,8 @@
     "Faixa dos monitores": "Fascia dei monitor",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "Modifica il disegno della GPU. È la prima da disattivare se un monitor dà problemi",
     "Painéis novos": "Nuovi pannelli",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Testo, Importa, Esporta e Home. Vale solo per ciò che apri dopo"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Testo, Importa, Esporta e Home. Vale solo per ciò che apri dopo",
+    "Avançado": "Avanzate"
   },
   "ja": {
     "Tema": "テーマ",
@@ -285,7 +290,8 @@
     "Faixa dos monitores": "モニターの帯",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "GPU描画を変更。モニターに不具合が出たら最初にオフ",
     "Painéis novos": "新しいパネル",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "テキスト、読み込み、書き出し、ホーム。次に開くものだけに適用"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "テキスト、読み込み、書き出し、ホーム。次に開くものだけに適用",
+    "Avançado": "詳細"
   },
   "ko": {
     "Tema": "테마",
@@ -333,7 +339,8 @@
     "Faixa dos monitores": "모니터 띠",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "GPU 그리기를 변경합니다. 모니터에 문제가 생기면 가장 먼저 끄세요",
     "Painéis novos": "새 패널",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "텍스트, 가져오기, 내보내기, 홈. 다음에 여는 항목부터 적용됩니다"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "텍스트, 가져오기, 내보내기, 홈. 다음에 여는 항목부터 적용됩니다",
+    "Avançado": "고급"
   },
   "ru": {
     "Tema": "Тема",
@@ -381,7 +388,8 @@
     "Faixa dos monitores": "Полоса мониторов",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "Меняет отрисовку на GPU. Отключайте первой, если монитор сбоит",
     "Painéis novos": "Новые панели",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Текст, Импорт, Экспорт и Главная. Только для открытого позже"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "Текст, Импорт, Экспорт и Главная. Только для открытого позже",
+    "Avançado": "Дополнительно"
   },
   "zh": {
     "Tema": "主题",
@@ -429,6 +437,7 @@
     "Faixa dos monitores": "监视器色带",
     "Mexe no desenho pela placa de vídeo. É a primeira a desligar se um monitor falhar": "改动 GPU 绘制。如果监视器出问题，先关闭它",
     "Painéis novos": "新面板",
-    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "文本、导入、导出和主页。只影响之后打开的内容"
+    "Texto, Importar, Exportar e Início. Só muda no que abrir depois": "文本、导入、导出和主页。只影响之后打开的内容",
+    "Avançado": "高级"
   }
 }

@@ -22,6 +22,7 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 | Menus | DLL entra em `NtUserTrackPopupMenuEx`, a última porta antes de o menu abrir, depois dos ganchos dos outros mods. As figuras das extensões são lidas da pasta de cada uma no PC (`figuras.h`), nunca copiadas para cá. Troca os itens por outros desenhados aqui e devolve o menu igual ao fechar. O que cada item é vem dos dicionários do Premiere, em qualquer idioma (`itens.h`) | fora do Premiere, com os itens do 27.0.1 e o menu do Windows de verdade numa área de trabalho invisível: submenus, teclado, comando escolhido e nenhum item perdido. Provado no 27.0.1 (`quatro.mjs menus`), no modo em colunas: só somem os comandos apagados, os escolhidos funcionam e desligar devolve o menu. A borda arredondada é pedida ao Windows 11; no 10 a janela é recortada, provado só fora do Premiere |
 | Texto animado | DLL põe o submenu e o ícone de animar na linha do Text do Effect Controls (`botao.h`, com o `lista.h` do Puppet); a prévia do menu (`previa.h`) usa o motor do efeito e é desenhada pelo Menus, que aceita a de qualquer mod (`nativo/compat/previa.h`); `presets.js` é a fonte dos presets (dele saem `presets.h` e o teste); `texto-animado.jsx` põe o efeito Text Motion e os keyframes. O efeito (`efeitos/texto`) acha as letras na imagem e desenha na CPU | provado no 27.0.1 com `testes/bancada/texto-animado.mjs`; o botão, clicado por mensagem. Tirar gasta um Ctrl+Z por efeito |
 | Alinhar e distribuir | DLL põe o submenu; `contas.js` calcula e o `ancPor` da base (o da Âncora) grava tudo num Ctrl+Z só. De texto e gráfico o Premiere não conta o tamanho: `texto.jsx` tira uma foto do clipe sozinho em TIFF (fundo transparente, uns 50 ms) e desfaz o que escondeu | provado no 27.0.1 (`quatro.mjs alinhar` e `alinhar-texto.mjs`): um e três clipes, girado, com keyframes, texto, texto cortado pela borda, e um Ctrl+Z só |
+| Inserir na timeline | DLL põe "Criar aqui" e "Importar aqui" no menu do buraco entre dois clipes; depois do último clipe, onde o Premiere não abre nada, o menu é só dela. O tempo sai dos números da régua (`tempo.h`) e a faixa, do nome (`letras.h`); sem ler a régua, entra na agulha. `modelo.jsx` monta um projeto de um item só, único jeito de criar camada de ajuste e cor. A cor se escolhe numa janela própria (`cor.h`), no lugar da do Windows, que abria no preto: ali toda cor clicada continuava preta. A sequência nova nasce de um modelo estéreo do Premiere: o primeiro da pasta do 2027 é "mono discrete", e nele o som da A1 sai só do lado esquerdo. O texto é o do próprio Premiere: o agente leva a agulha, a DLL manda o comando do Ctrl+T (21801) e o script sobe o clipe para a faixa do clique. Um item novo são uns 4 passos no histórico; repetido, um só. Só Windows | provado no 27.0.1 pelo menu, no buraco e depois do último clipe: criar, baixados, usados e sequência. Falta ver colar, arquivo do PC, PrimeDrop e as outras versões |
 | Colar arquivos | gancho nas teclas da tela: Ctrl + V com a timeline em foco (`achar.h`) e imagem ou arquivo de outro programa na área de transferência não chega ao Premiere. A DLL guarda a imagem e deixa o pedido; `colar.jsx` importa e põe na faixa livre | só fora do Premiere. A provar: se o foco fica mesmo no painel da timeline, se o que o Premiere copia tem ele como dono da área de transferência, e a duração da imagem |
 | Raio-X do peso | script cronometra `exportFrameJPEG` em até 60 pontos, dois quadros em cada, e `peso.js` reparte o tempo entre os clipes; a DLL mostra a janela. Só lê | provado no 27.0.1 (`quatro.mjs raio-x`): a ordem e o custo batem com uma cronometragem à parte. O `enabled` do QE não existe: um efeito desligado entra na lista como se estivesse ligado |
 | Minimapa | DLL põe uma faixa no vão acima da régua; script lê os clipes e leva a agulha. O trecho à vista sai dos números da régua (`tempo.h`) e dos nomes das faixas (`letras.h`); arrastar a área manda a roda do mouse à timeline. O script lê a agulha 3 vezes por segundo, com a hora, e a DLL calcula o meio do caminho; no arrasto, a DLL deixa o último lugar num arquivo e o script vai atrás até a mão soltar | provado no 27.0.1: clique, arrasto, a área com a agulha e os clipes fora da tela, e só faixas vazias à vista. Números lidos em 23,976, 24, 25, 29,97 e 30 quadros. Se a régua mostra outra coisa (quadros, amostras de áudio), vale a conta antiga, e na dúvida a área some. Não testado: outro Premiere e tela em 125% ou mais |
@@ -46,6 +47,8 @@ Extensão do Premiere (só Windows) com mods nativos, entre eles um gráfico de 
 - Modo seguro: queda até 20 s depois de um mod entrar, ou dentro da DLL dele, a qualquer hora = esse mod espera um "Religar". Fechar o
   Premiere logo depois de abrir não conta: ele se encerra com `TerminateProcess` e código 0, e o motor reconhece (`encerrar`, em `lib.rs`).
   Quando se sabe em que mod foi a queda, só ele fica de fora; os que estavam entrando junto voltam sozinhos (`Quedas.depois`).
+  Encerrado à força nesses 20 s, sem queda anotada pelo Windows nem pelo motor, os mods voltam uma vez (`Duvida`, no registro); na segunda
+  seguida vão para o modo seguro. Provado no 24.0.0: 16 mods no meio da entrada, encerrado à força, e os 16 voltaram.
 - Versão: fora das que o `mod.json` diz testadas, o mod não entra. "Usar assim mesmo" vale só para aquela versão.
 - Arquivo: `bin/mods/<id>.ficha` leva o SHA-256 da DLL, e `bin/motor.sha256` o do motor. Diferente = não entra.
 - Onde ficam os mods: os **montados aqui**, em `bin/mods`, valem sem assinatura e só existem no PC de quem desenvolve. Os
@@ -201,8 +204,15 @@ Também em cada um dos quatro: abrir e fechar com os mods ligados, fechar no mei
 queda de propósito dentro de um mod (só ele fica desligado na volta, e o aviso aparece). O que a bancada não alcança: exportação longa em
 4K, projeto de horas, e outro computador.
 
+- No PC das pessoas, `js/conferencia.js` faz a mesma leitura na primeira abertura de cada versão do Premiere, antes de os mods entrarem:
+  textos de menu no idioma dela, botões, janela dos painéis e funções de script. Leva uns 40 ms, não abre projeto, e o resultado fica em
+  `%LOCALAPPDATA%\ThresholdMods\conferencia.json`. Do que cada mod precisa sai do código dele (`precisa` em `catalogo.mjs`). Faltou algo:
+  `<id>\Falta` no registro guarda a versão, e o motor o deixa de fora, com "Usar assim mesmo" no painel. Não deu para conferir: ninguém é barrado.
+- Quem quiser manda o resultado (clicar na versão, no alto do painel, ou a linha que aparece na primeira vez). O site junta em
+  `/api/v1/mod-check`, e a aba "Mods por versão" do threshold-control mostra mod por versão: é assim que se enxerga o 2021 ao 2023 e o 2025.
+  O pacote é combinado com o site: o mesmo exemplo está em `testes/conferencia.test.mjs` e em `Threshold Site/tests/reports/check.test.ts`.
 - `testes/versoes.test.mjs` confere **todo Premiere instalado**, do 2020 em diante, sem abrir nenhum: se cada mod aceita a versão, os
-  textos dos menus em todos os idiomas, o desenho dos botões da timeline, a janela dos painéis, as funções de script e as cores do Tema.
+  textos dos menus em todos os idiomas, que a conferência de cima não barra ninguém, o desenho dos botões da timeline, a janela dos painéis, as funções de script e as cores do Tema.
   `nativo/tests/alcas.rs` confere os endereços do motor, e o teste do Curvas, os campos da lista de efeitos. Instalou outra versão? Rode de novo.
 - No Premiere de DLLs, o motor (`parte`, `achar`) procura cada coisa na DLL dela, e o Curvas (`lerForma`) lê o lugar dos campos nas
   funções que têm nome. Por isso o 2021 ao 2023, o 2025 e o 26.0 a 26.2 devem funcionar, mas nenhum foi testado: não estão nesta máquina.
@@ -231,6 +241,22 @@ número que só cresce: uma mais antiga que a última vista não vale. `chave-pu
 e nenhum mod instalado entra. Para o Mac: `node empacotar.mjs --mac <pasta vazia> <chave.pem> <pasta do montar-mac.ps1> [painel assinado] [.dmg do app]`; ele procura os
 `.plugin` dentro da pasta, e o efeito que faltar só fica de fora. Para criar a chave, num terminal: `node empacotar.mjs --nova-chave <arquivo fora do projeto>` e depois `build.ps1`.
 **Perder a chave ou a senha é não poder mais atualizar quem já instalou:** guarde uma cópia fora do PC.
+
+## Desligar à distância
+
+Para quando um mod derruba o Premiere ou estraga projeto e o conserto ainda não está pronto. Um arquivo pequeno, assinado com a chave do PrimeMod, diz o mod e até que versão:
+
+```
+node avisos.mjs desligar premiere-curvas --ate 0.3.1 --pt "some com a curva ao desfazer" --en "loses the curve on undo"
+node avisos.mjs publicar
+```
+
+- O primeiro só mexe em `avisos.json`, aqui. O segundo pede a senha da chave, mostra o que vai e pergunta. Dá para limitar ao Premiere: `--premiere-de 27.0 --premiere-ate 27.0`.
+- O painel escondido busca ao abrir e a cada três horas (`js/avisos.js`), confere a assinatura e escreve `Barrado` no registro. O motor tira o mod na hora, com o Premiere
+  aberto, e o painel diz o motivo, com "Usar assim mesmo". Insistir vale só para aquela versão do mod.
+- **O conserto precisa subir a versão do mod.** A versão nova não está no aviso e volta sozinha, ligada. Por isso `--ate` é obrigatório.
+- `node avisos.mjs liberar <id>` e `publicar` desfazem. Um aviso mais antigo que o último visto não vale, e sem internet fica tudo como estava.
+- Não serve para o motor nem para o painel: para eles, uma versão nova.
 
 ## Licença
 
@@ -301,7 +327,9 @@ passa do ponto e volta. O gráfico já refazia a alça; quem movia na lista do P
 - Com o gráfico fechado o mod agora lê os keyframes quando o painel se desenha e sossega, como já fazia aberto.
 - No gráfico: passar por cima do vizinho e a passagem lisa pelo keyframe do meio também não saem mais do ponto.
 - Opção "Alças sempre retas" (vem desligada): a alça puxada na lista do Premiere volta para a horizontal ao soltar, e trocar o valor não
-  entorta a curva. O que já estava no projeto e o que se faz no gráfico ficam como estão.
+  entorta a curva. O que já estava no projeto e o que se faz no gráfico ficam como estão. O gráfico anota o que é dele ao gravar, e não ao
+  receber a resposta: quem aplicava uma curva e logo arrastava a agulha a via voltar para a suave (0 de 8 no 24.0.0; agora 18 de 18).
+  Prova: `node testar-premiere.mjs preset`. Quem grava alças por fora do gráfico (script, colar) ainda passa pela opção.
 - Provado no 27.0.1 arrastando na lista do Premiere: escala de 50 a 100, o segundo keyframe de 0,8 s para 2,8 s. Sem o mod o valor vai a 143; com
   ele, 100. Alça puxada para cima: 146 sem a opção, 100 com ela. O Premiere conta cada um desses arrastos como dois passos no histórico, com ou sem o mod.
 - Falta provar no Premiere, só testado fora: os dois casos do gráfico.

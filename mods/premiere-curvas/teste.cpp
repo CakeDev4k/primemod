@@ -186,6 +186,62 @@ int main(int, char** v) {
     CONFERE(g_gravando == 1);
     volta();
     CONFERE(g_gravando == 0);
+    // Posição: o caminho não anda para trás, então a curva que passa do ponto ganha um keyframe em cada virada, e o movimento é o do desenho
+    {
+        const auto eram = g_ativas; const double q0 = g_d.quadro;
+        g_ativas = {"n1,1,0,M"};
+        // Cada leitura troca a lista inteira: uma referência guardada apontaria para a velha.
+        #define KS (g_d.ps[0].ks)
+        auto pos = [](const Chave& k) { auto x = partir(k.txt, ','); return std::pair{numero(x[0]), numero(x[1])}; };
+        // O maior desvio, em fração do trecho de a até b, entre onde a imagem passa e onde o desenho da curva manda.
+        auto desvio = [&](const Curva& c, int a, int b) {
+            double pior = 0; auto [ax, ay] = pos(KS[a]); auto [bx, by] = pos(KS[b]); const double D2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay), t0 = KS[a].t, T = KS[b].t - t0;
+            auto prog = [&](int k) { auto [x, y] = pos(KS[k]); return ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / D2; };
+            const Bez e{{0, std::max(c.x1, .001), std::min(c.x2, .999), 1}, {0, c.y1, c.y2, 1}};
+            for (int i = 0; i <= 400; i++) {
+                const double t = T * i / 400; int k = a; while (k + 1 < b && t + t0 >= KS[k + 1].t) k++;
+                const Bez z = bez(g_d.ps[0], k); const double f = (cub(z.v, achaU(z, t + t0)) - KS[k].v) / (KS[k + 1].v - KS[k].v);
+                pior = std::max(pior, std::fabs(prog(k) + (prog(k + 1) - prog(k)) * f - cub(e.v, achaU(e, t / T))));
+            }
+            return pior;
+        };
+        auto usa = [&](int qual, double quadro = 0) { g_d.quadro = quadro; aplicar(kProntas[qual].c); std::string r = gravacao(p); g_gravando = 0; return itens(r); };
+        for (auto [qual, n] : {std::pair{7, 3}, {8, 3}, {9, 4}}) {
+             volta(); g_ativas = {"n1,1,0,M"};
+            auto ci = usa(qual);
+            CONFERE((int)KS.size() == n && desvio(kProntas[qual].c, 0, n - 1) < 1e-6 && g_erro.empty() && g_d.ps[1].ks.size() == 3);
+            CONFERE(KS.front().reto == 0 && KS.back().reto == 0 && KS[1].reto == 2 && KS[1].a[0] == 0 && KS[1].a[2] == 0 && KS[0].txt == "0,0" && KS[n - 1].txt == "0.3,0.4");
+            CONFERE(ci.size() == 4 && ci[1] == "n1,1,0,M"); if (ci.size() == 4) { auto l = partir(ci[2], '|'); CONFERE((int)l.size() == n && partir(l[1], ':').back() == "vira" && partir(l[0], ':').size() == 8 && partir(ci[3], '|').size() == 2); }
+            // no quadro certo, o desvio é o de menos de um quadro
+            volta(); g_ativas = {"n1,1,0,M"}; usa(qual, .05); CONFERE((int)KS.size() == n && std::fabs(KS[1].t / .05 - std::round(KS[1].t / .05)) < 1e-9 && desvio(kProntas[qual].c, 0, n - 1) < .05);
+            // outra por cima: as viradas saem, e a curva é a de sempre. Com os dois da ponta selecionados também, como no rodapé
+            for (bool sel : {false, true}) { volta(); g_ativas = {"n1,1,0,M"}; usa(qual); if (sel) { selecionarNada(); KS.front().sel = KS.back().sel = true; } usa(1); CONFERE(KS.size() == 2 && desvio(kProntas[1].c, 0, 1) < 1e-6 && std::fabs(KS[1].v - .5) < 1e-12); }
+        }
+        // "Ultrapassa" duas vezes não soma viradas; e um keyframe da pessoa nunca é tirado, mesmo passando do ponto
+        volta(); g_ativas = {"n1,1,0,M"}; usa(7); usa(7); CONFERE(KS.size() == 3);
+        KS[1].reto = 1; usa(1); CONFERE(KS.size() == 3 && g_erro.empty());
+        // no meio do caminho, quem recebe a imagem de costas passa reto; parado no mesmo lugar, não precisa
+        for (bool longe : {true, false}) { volta(); g_ativas = {"n1,1,0,M"}; Chave f = KS[1]; f.t = 3; f.tk = KS[0].tk + 3 * (long long)kTicks; f.txt = longe ? "0.9,0.1" : "0.3,0.4"; KS.push_back(f); caminho(g_d.ps[0], g_d.ps[0]); g_antes = g_d.ps; selecionarNada(); KS[0].sel = KS[1].sel = true; usa(7);
+          CONFERE(KS.size() == 4 && KS[2].reto == (longe ? kDobra : 0) && KS[2].txt == "0.3,0.4" && KS[3].reto == 0 && desvio(kProntas[7].c, 0, 2) < 1e-6); }
+        // a ponta volta a ser como era quando a curva sai; a que a pessoa puxou, ou deixou reta, nem muda
+        for (int era : {0, 1, (int)kMao}) { volta(); g_ativas = {"n1,1,0,M"}; Chave f = KS[1]; f.t = 3; f.tk = KS[0].tk + 3 * (long long)kTicks; f.txt = "0.9,0.1"; KS[1].reto = era; KS.push_back(f); caminho(g_d.ps[0], g_d.ps[0]); g_antes = g_d.ps; auto dois = [&] { selecionarNada(); KS.front().sel = true; for (auto& k : KS) if (k.txt == "0.3,0.4") k.sel = true; };
+          dois(); auto ci = usa(7); CONFERE(KS.size() == 4 && KS[2].reto == (era ? era : (int)kDobra)); if (ci.size() == 4) { auto l = partir(ci[2], '|'); CONFERE(partir(l[2], ':').size() == (era == kMao ? 8u : 9u) && partir(l[3], ':').size() == 8); } else CONFERE(!"gravou");
+          dois(); usa(1); CONFERE(KS.size() == 3 && KS[1].reto == era); }
+        // trecho de dois quadros: não há onde pôr a virada, e ele avisa
+        volta(); g_ativas = {"n1,1,0,M"}; usa(7, 1.5); CONFERE(KS.size() == 2 && !g_erro.empty() && KS[0].a[2] > 0); g_erro.clear();
+        // o que o script leu de um projeto salvo
+        { std::string d2 = dados; d2.replace(d2.find("0.3,0.4") + 7, 0, "\tvira"); g_gravando = 0; falar(p, d2); CONFERE(KS[1].reto == 2 && KS[0].reto == 0); }
+        #undef KS
+        g_d.quadro = q0; g_gravando = 0; volta(); g_ativas = eram; bombear(30);
+    }
+    // o desenho do painel do Premiere não passa por cima das nossas janelas, nem se ele trocar a região dele no meio
+    {
+        RECT r, t; GetWindowRect(g_graf.h, &r); MapWindowPoints(nullptr, pai, (POINT*)&r, 2); GetClientRect(pai, &t);
+        HDC d = GetDC(nullptr), m = CreateCompatibleDC(d); HBITMAP bm = CreateCompatibleBitmap(d, t.right, t.bottom); HGDIOBJ era = SelectObject(m, bm); HBRUSH b = CreateSolidBrush(RGB(200, 0, 0));
+        PatBlt(m, 0, 0, t.right, t.bottom, BLACKNESS); SaveDC(m); poupar(pai, m); SelectClipRgn(m, nullptr); FillRect(m, &t, b); RestoreDC(m, -1);
+        CONFERE(GetPixel(m, (r.left + r.right) / 2, (r.top + r.bottom) / 2) == 0 && GetPixel(m, r.left, r.top) == 0 && GetPixel(m, r.left - 1, r.top) == RGB(200, 0, 0) && GetPixel(m, 5, 5) == RGB(200, 0, 0));
+        DeleteObject(b); SelectObject(m, era); DeleteObject(bm); DeleteDC(m); ReleaseDC(nullptr, d);
+    }
     // alça: ao vivo no caminho, uma gravação no fim
     CONFERE(oQueTem({(LONG)px(.8), (LONG)py(g_d.ps[1], 150)}).t != kAlca);
     g_d.ps[1].ks[0].sel = true;
@@ -277,6 +333,14 @@ int main(int, char** v) {
             CONFERE(g_d.ps[0].ks[1].a[0] == 100 && g_d.ps[0].ks[1].a[2] == 0);
             // feita no gráfico: fica
             falar(p, "R\n" + monta({N0, N1, N2})); s2.a[0] = 270; CONFERE(novo("R\n" + monta({N0, s2, N2})).empty() && g_d.ps[0].ks[1].a[0] == 270);
+            // e fica também quando a resposta chega com a agulha já sendo arrastada, e só a leitura seguinte vê o que mudou
+            for (char tipo : {'G', 'V'}) {
+                falar(p, "R\n" + monta({N0, N1, N2})); comecar_mudanca(); g_valeram.clear(); g_inteiras.clear();
+                g_d.ps[0].ks[0].a[2] = 160; g_d.ps[0].ks[1].a[0] = 35; gravar(tipo);
+                T q0 = N0, q1 = N1; q0.a[2] = 160; q1.a[0] = 35;
+                g_arr.g = kAgulha; falar(p, (tipo == 'G' ? "R\n" : "") + monta({q0, q1, N2})); g_arr = {}; g_gravando = 0;
+                CONFERE(novo(monta({q0, q1, N2})).empty() && g_d.ps[0].ks[0].a[2] == 160 && g_d.ps[0].ks[1].a[0] == 35);
+            }
             // valor trocado: o formato acompanha
             falar(p, "R\n" + monta({A, B})); auto f0 = formato(0); { T C = B; C.v = 40; CONFERE(!novo(monta({A, C})).empty() && igualF(f0, formato(0))); }
             g_op[L"retas"] = L"0"; SendMessageW(g_ctl, kAjustes, 0, 0); g_valeram.clear();
@@ -342,12 +406,12 @@ int main(int, char** v) {
     g_d.ps[1].ks[0].sel = g_d.ps[1].ks[1].sel = true; comando(kApagar); CONFERE(g_d.ps.size() == 3 && g_erro.empty() && !g_ativas.empty()); volta();
     // todos: a lista nova vai vazia, com a antiga do lado; os outros continuam no gráfico
     comando(kFicha + 1); while (!ouvir(p, 150).empty()) {} { std::string id = g_d.ps[1].id, veio; for (auto& k : g_d.ps[1].ks) k.sel = true; comando(kApagar); veio = gravacao(p); CONFERE(g_d.ps.size() == 3); CONFERE(veio.find("G\t" + id + "\t\t") == 0); bombear(60); } volta(); comando(kFicha + 1);
-    // cor não suaviza, mas se move; ponto não anda para trás; parada não tem alça
+    // cor não suaviza, mas se move; ponto não anda para trás, nem na virada que a curva criou; parada não tem alça
     comando(kFicha + 3); bombear(30); clicar(kPreset); CONFERE(!g_erro.empty() && ouvir(p, 200).find('G') == std::string::npos);
     x = px(1); y = py(g_d.ps[3], 1); arrasta(x, y, px(1.5) - x, 30); solta(px(1.5), y + 30);
     CONFERE(std::fabs(g_d.ps[3].ks[1].t - 1.5) < 1e-6 && g_d.ps[3].ks[1].txt == "ffffffff00001234"); volta();
     comando(kFicha); bombear(30); clicar(kPreset + 7);
-    CONFERE(g_d.ps[0].ks[0].a[2] * .34 * 2 <= .5 + 1e-9); volta();
+    { auto& q = g_d.ps[0].ks; CONFERE(q.size() == 3); for (size_t i = 0; i + 1 < q.size(); i++) { const double T = q[i + 1].t - q[i].t, L = q[i + 1].v - q[i].v; CONFERE(q[i].a[2] >= 0 && q[i + 1].a[0] >= 0 && q[i].a[2] * q[i].a[3] * T <= L + 1e-9 && q[i + 1].a[0] * q[i + 1].a[1] * T <= L + 1e-9); } } volta();
     comando(kFicha + 2); D2D1_POINT_2F al; g_d.ps[2].ks[0].sel = true; CONFERE(!lugarAlca(g_d.ps[2], 0, 1, al));
     // várias juntas, cada uma na sua altura
     selecao(0, true); selecao(1, true); CONFERE(g_ativas.size() == 3); bombear(30); clicar(kNome + 1); CONFERE(principal() == 1); g_d.ps[1].ks[0].sel = g_d.ps[1].ks[1].sel = true; repintar(); bombear(20);
@@ -529,6 +593,8 @@ int main(int, char** v) {
             g_listaFalsa = true; g_losangos = {{400, 300}, {460, 300}};
             olharMarcados(); porRodape(); CONFERE(g_marcados.size() == 2 && g_rod.h && IsWindowVisible(g_rod.h)); bombear(60);
             RECT rr, rb; GetWindowRect(g_rod.h, &rr); GetWindowRect(g_bot.h, &rb); CONFERE(rr.right <= rb.left && g_rodAlvos.back().id == kMais && g_rodAlvos.size() == 5 && rr.right - rr.left == 4 * kRodCel + kRodSeta);
+            // no rodapé baixo, do 2020 ao 24, não cobre a linha de cima nem a borda do painel
+            { const bool era = g_baixinho; RECT t; GetWindowRect(pai, &t); g_baixinho = true; posicionar(); g_marcados = {{400, 300}, {460, 300}}; porRodape(); bombear(60); for (HWND f : {g_rod.h, g_bot.h}) { RECT r; GetWindowRect(f, &r); CONFERE(t.bottom - r.bottom == 1 && t.bottom - r.top == 19); } foto(g_rod.h, std::string(v[1]) + "/rodape-baixo.bmp"); g_baixinho = era; posicionar(); g_marcados = {{400, 300}, {460, 300}}; porRodape(); bombear(60); }
             CONFERE(g_rodAlvos[0].id == kPreset + 1 && g_rodAlvos[1].id == kPreset + 3 && g_rodAlvos[2].id == kPreset + 4 && g_rodAlvos[3].id == kPreset + 5);
             // o uso muda quem entra, mas só quando a barra aparece de novo; e fica guardado
             { for (int i = 0; i < 3; i++) usou(kProntas[2].c); usou(kProntas[8].c); porRodape(); CONFERE(g_rodAlvos[1].id == kPreset + 3); auto m0 = g_marcados; g_marcados.clear(); porRodape(); g_marcados = m0; g_usos.clear(); lerUsos(); porRodape();

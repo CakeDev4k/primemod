@@ -117,7 +117,7 @@ impl Onde {
     }
 }
 
-struct Mod { id: String, onde: Onde, padroes: String, dono: usize, base: isize, desistiu: bool, queria: bool, motivo: &'static str, prova: Option<std::time::Instant> }
+struct Mod { id: String, versao: String, onde: Onde, padroes: String, dono: usize, base: isize, desistiu: bool, queria: bool, motivo: &'static str, prova: Option<std::time::Instant> }
 
 unsafe fn funcao(base: isize, nome: &str) -> Option<unsafe extern "system" fn() -> isize> {
     let n = format!("{nome}\0");
@@ -149,20 +149,27 @@ fn ler_opcoes(padroes: &str, id: &str) -> BTreeMap<String, String> {
 }
 
 impl Mod {
+    /// Esta versão dele foi desligada à distância, e a pessoa não insistiu nela. Com a versão consertada, a insistência não vale mais.
+    fn barrado(&self, versao: &str, aqui: &Aqui) -> bool {
+        ler(&format!("{RAIZ}\\{}", self.id), "Barrado").is_some_and(|r| ficha::barrada(&r, versao, aqui.versao)) && ler(&format!("{RAIZ}\\Config\\{}", self.id), "MesmoBarrado").as_deref() != Some(versao)
+    }
     unsafe fn ligar(&mut self, aqui: &Aqui) -> &'static str {
         if SAINDO.load(Ordering::SeqCst) { return "desligado"; } // o Premiere está fechando
         if pelo_windhawk(&self.id) { return "windhawk"; }
         let Some(ficha) = self.onde.ficha(&self.id) else { return "arquivo" };
-        if !ficha.aceita(aqui.versao) {
-            if ficha.firme { return "versao"; }
-            // A pessoa pode insistir, e vale só para esta versão do Premiere.
-            if ler(&format!("{RAIZ}\\Config\\{}", self.id), "Mesmo") != Some(ficha::escrita(aqui.versao)) { return "testar"; }
-        }
+        let (aceita, daqui) = (ficha.aceita(aqui.versao), ficha::escrita(aqui.versao));
+        if !aceita && ficha.firme { return "versao"; }
+        if self.barrado(&ficha.versao, aqui) { return "barrado"; }
+        // As versões em que o painel conferiu e não achou uma parte de que o mod precisa (js/conferencia.js).
+        let falta = ler(&format!("{RAIZ}\\{}", self.id), "Falta").is_some_and(|f| f.split(';').any(|v| v == daqui));
+        // A pessoa pode insistir, e vale só para esta versão do Premiere.
+        if (falta || !aceita) && ler(&format!("{RAIZ}\\Config\\{}", self.id), "Mesmo") != Some(daqui) { return if falta { "falta" } else { "testar" }; }
         // Conferido na memória e gravado dela: o que entra é exatamente o que foi conferido.
         let Some(dll) = self.onde.dll(&self.id) else { return "arquivo" };
         if ficha::sha256(&dll).as_deref() != Some(&ficha.sha256) { return "arquivo"; }
         let Some(padroes) = self.onde.padroes(&self.id, &ficha) else { return "arquivo" };
         self.padroes = padroes;
+        self.versao = ficha.versao.clone();
         self.desistiu = true;
         // Uma cópia nova a cada vez: o mod espera a memória dele zerada, e o
         // arquivo de origem fica livre para ser atualizado.
@@ -297,10 +304,14 @@ unsafe fn sincronizar(lista: &mut [Mod], aqui: &Aqui) -> bool {
             if e == "seguro" { m.motivo = "seguro"; }
             else if !m.desistiu {
                 let r = m.ligar(aqui);
-                if r != m.motivo && matches!(r, "testar" | "versao" | "arquivo") { anotar(&format!("{}: não entrou ({r})", m.id)); }
+                if r != m.motivo && matches!(r, "testar" | "falta" | "versao" | "arquivo" | "barrado") { anotar(&format!("{}: não entrou ({r})", m.id)); }
                 m.motivo = r;
                 if m.motivo == "recusado" && estado(&m.id) == "versao" { m.motivo = "versao"; }
             }
+        } else if m.barrado(&m.versao, aqui) {
+            // O aviso chegou com ele no ar. Sai como se a pessoa o desligasse, e volta sozinho quando o aviso cair.
+            m.desligar(aqui);
+            (m.motivo, m.desistiu) = ("barrado", false);
         } else {
             let novas = ler_opcoes(&m.padroes, &m.id);
             let mudou = { let mut o = OPCOES.lock().unwrap_or_else(|e| e.into_inner()); o.insert(m.dono, novas.clone()).as_ref() != Some(&novas) };
@@ -318,7 +329,7 @@ fn achar(painel: &std::path::Path, instalados: &std::path::Path) -> Vec<Mod> {
     let mut lista: Vec<Mod> = vec![];
     let mut por = |id: String, onde: Onde| {
         let certo = id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
-        if certo && !lista.iter().any(|m| m.id == id) { lista.push(Mod { id, onde, padroes: String::new(), dono: 0, base: 0, desistiu: false, queria: true, motivo: "", prova: None }); }
+        if certo && !lista.iter().any(|m| m.id == id) { lista.push(Mod { id, versao: String::new(), onde, padroes: String::new(), dono: 0, base: 0, desistiu: false, queria: true, motivo: "", prova: None }); }
     };
     let nomes = |p: &std::path::Path| std::fs::read_dir(p).map(|d| d.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()).unwrap_or_default();
     for n in nomes(painel) { if let Some(id) = n.strip_suffix(".dll") { por(id.into(), Onde::Painel(painel.into())); } }
@@ -335,15 +346,23 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
         // Curvas e Aninhar seguem as cores do Tema, que pode estar num lugar ou no outro.
         let cores = std::iter::once(mods.join("paletas.js")).chain(lista.iter().filter_map(|m| match &m.onde { Onde::Instalado(p) => Some(p.join("paletas.js")), _ => None })).find(|f| f.is_file());
         gravar(&format!("{RAIZ}\\Motor"), "Paletas", &cores.unwrap_or_default().to_string_lossy());
-        let outro = outro_abrindo();
+        let (outro, caiu) = (outro_abrindo(), ultimo_caiu());
         for m in &lista {
-            // O Premiere fechou logo depois de um mod entrar, da outra vez: esse mod espera alguém religar.
-            let e = estado(&m.id);
+            // O Premiere fechou logo depois de um mod entrar, da outra vez.
+            let (e, chave) = (estado(&m.id), format!("{RAIZ}\\{}", m.id));
+            let duvida = ler(&chave, "Duvida").as_deref() == Some("1");
             // O Windhawk põe os dele mais cedo, e "carregando" então é desta abertura, não uma queda.
             // E, com outro Premiere aberto agora há pouco, é dele.
-            if (e == "carregando" && !outro && !pelo_windhawk(&m.id)) || e == "seguro" { gravar(&format!("{RAIZ}\\{}", m.id), "Estado", "seguro"); }
+            if e == "carregando" && !outro && !pelo_windhawk(&m.id) {
+                // Com queda anotada, por nós ou pelo Windows (js/quedas.js põe a dúvida), o mod espera alguém religar. Sem nenhuma, o mais comum é
+                // a pessoa ter fechado: ele volta, e só na segunda vez seguida fica de fora. Uma vez só bastava, e em 31/12/2026 seis mods
+                // sumiram de um 2024 que só foi fechado e aberto de novo.
+                let fora = duvida || caiu;
+                gravar(&chave, "Estado", if fora { "seguro" } else { "desligado" });
+                gravar(&chave, "Duvida", if fora { "0" } else { "1" });
+            } else if duvida && e != "carregando" { gravar(&chave, "Duvida", "0"); }
             // Sem isto, o aviso falaria de uma queda antiga.
-            if e == "carregando" { gravar(&format!("{RAIZ}\\{}", m.id), "Motivo", ""); }
+            if e == "carregando" { gravar(&chave, "Motivo", ""); }
         }
         let versao = ficha::versao_daqui();
         gravar(&format!("{RAIZ}\\Motor"), "Premiere", &ficha::escrita(versao));
@@ -378,14 +397,23 @@ unsafe extern "system" fn principal(_: *mut c_void) -> u32 {
 /// O último Premiere em que o motor entrou continua aberto, e sem ter caído: o "carregando" que está no registro é dele, e não de uma queda.
 /// Um que caiu pode seguir aberto atrás do aviso do Windows; esse já tem a queda escrita no diário da sessão.
 unsafe fn outro_abrindo() -> bool {
-    let Some(pid) = ler(&format!("{RAIZ}\\Motor"), "Pid").and_then(|p| p.parse::<u32>().ok()) else { return false };
+    let Some(pid) = ultimo_pid() else { return false };
     let ev = OpenEventW(SYNCHRONIZATION_SYNCHRONIZE, 0, w(&nome_evento(pid)).as_ptr());
     if ev.is_null() { return false; }
     CloseHandle(ev);
-    let comeco = format!("{pid}-");
-    let Ok(d) = std::fs::read_dir(pasta_dados().join("sessoes")) else { return false };
-    let mut diarios = d.flatten().filter(|f| f.file_name().to_string_lossy().starts_with(&comeco)).peekable();
-    diarios.peek().is_some() && diarios.all(|f| std::fs::read(f.path()).is_ok_and(|b| !String::from_utf8_lossy(&b).lines().any(|l| l.starts_with("caiu\t"))))
+    let d = diarios(pid);
+    !d.is_empty() && d.iter().all(|t| t.as_ref().is_some_and(|t| !diz_queda(t)))
+}
+/// O último Premiere em que o motor entrou deixou a queda anotada. O agente costuma ler e apagar o diário antes; isto é para quando o motor
+/// entra primeiro (carregar.exe).
+fn ultimo_caiu() -> bool { ultimo_pid().is_some_and(|p| diarios(p).iter().flatten().any(|t| diz_queda(t))) }
+fn ultimo_pid() -> Option<u32> { ler(&format!("{RAIZ}\\Motor"), "Pid")?.parse().ok() }
+fn diz_queda(t: &str) -> bool { t.lines().any(|l| l.starts_with("caiu\t")) }
+/// None: o diário existe, mas não deu para ler.
+fn diarios(pid: u32) -> Vec<Option<String>> {
+    let (comeco, d) = (format!("{pid}-"), std::fs::read_dir(pasta_dados().join("sessoes")));
+    d.into_iter().flatten().flatten().filter(|f| f.file_name().to_string_lossy().starts_with(&comeco))
+        .map(|f| std::fs::read(f.path()).ok().map(|b| String::from_utf8_lossy(&b).into_owned())).collect()
 }
 fn nome_evento(pid: u32) -> String { format!("Local\\ThresholdMods-motor-{pid}") }
 

@@ -5,14 +5,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const raiz = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 function sistema(codigos, host, prazo = 8000) {
   const feito = [], w = { process: { env: { LOCALAPPDATA: 'C:\\dados', SystemRoot: 'C:\\Windows' }, pid: 1 }, console: { log: (t) => feito.push('disse ' + t) }, clearTimeout,
-    setTimeout: (f, ms) => { if (ms === 1500) feito.push('esperou'); else assert.equal(ms, prazo); return setTimeout(f, 30); }, Mods: { MAC: false }, Base: { host: async (n, d) => { feito.push(n + ' ' + d.dll); return host(); } },
+    setTimeout: (f, ms) => { if (ms === 1500) feito.push('esperou'); else assert.equal(ms, prazo); return setTimeout(f, 30); }, Mods: { MAC: false, CATALOGO: [] }, Conferencia: createRequire(import.meta.url)('../js/conferencia.js'), Base: { host: async (n, d) => { feito.push(n + ' ' + d.dll); return host(); } },
     require: (n) => (n === 'child_process' ? { execFile: (exe, a, o, f) => { feito.push(['carregar', ...a].join(' ')); const c = codigos.shift(); f(c ? Object.assign(new Error('x'), { code: c }) : null, '4321\n'); } } : n === 'path' ? path.win32 : n === 'fs' ? fs : { tmpdir: () => '' }) };
-  w.window = w; w.__adobe_cep__ = { getSystemPath: () => 'file:///C:/painel' };
+  w.window = w; w.__adobe_cep__ = { getSystemPath: () => 'file:///C:/painel', getHostEnvironment: () => '{"appVersion":"27.0.1"}' };
   vm.runInContext(fs.readFileSync(path.join(raiz, 'js/sistema.js'), 'utf8'), vm.createContext(w));
   return { carregar: w.Sistema.carregar, pid: w.Sistema.pid, feito };
 }

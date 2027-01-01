@@ -16,7 +16,7 @@ const espera = (ms) => new Promise((f) => setTimeout(f, ms));
 async function agente(reg, instalado) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mods-agente-')), pedidos = path.join(tmp, 'ThresholdMods', 'pedidos'), scripts = [], ditos = [], ordem = [], relogios = [], canos = [];
   let aviso = null;
-  const w = { console: { log: (t) => ditos.push(t) }, process: { env: { LOCALAPPDATA: tmp } }, setTimeout: (f, ms) => setTimeout(f, ms === 6000 || ms === 5000 ? 60 : ms), clearTimeout, setInterval: (f) => { relogios.push(f); return 0; }, URL,
+  const w = { console: { log: (t) => ditos.push(t) }, process: { env: { LOCALAPPDATA: tmp } }, setTimeout: (f, ms) => { const t = setTimeout(f, ms === 6000 || ms === 5000 || (reg.rapido && ms === 60000) ? 60 : ms); return ms === 60000 ? t.unref() : t; }, clearTimeout, setInterval: (f) => { relogios.push(f); return 0; }, URL,
     require: (n) => (n === 'fs' ? { ...fs, watch: (p, f) => { aviso = f; return { close: () => ordem.push('vigia fechada') }; } } : n === 'net' ? { connect: () => { const c = { ouve: {}, escrito: [], setEncoding() {}, on(e, g) { c.ouve[e] = g; }, write(t) { c.escrito.push(t); }, destroy() { ordem.push('cano fechado'); if (c.ouve.close) c.ouve.close(); } }; canos.push(c); return c; } } : require(n)) };
   w.window = w; w.location = { reload: () => ordem.push('recarregou') };
   const ctx = vm.createContext(w), roda = (f) => vm.runInContext(fs.readFileSync(path.join(raiz, f), 'utf8'), ctx, { filename: f });
@@ -32,8 +32,8 @@ async function agente(reg, instalado) {
   w.Base = { cep, host: async (n) => { scripts.push('host ' + n); return { seq: 's', clipes: [{ id: 'a' }], filhos: [{ id: 'a' }] }; } };
   w.Vivo = { ligados: () => [], soltar: async (s, ids) => { scripts.push('soltar ' + ids); }, grafico() {}, pedido() {}, olha() {}, ritmo(p) { this.pulso = p; } };
   w.Gravador = { dormir: espera };
-  w.Sistema = { ler: async () => reg, gravar: async (m) => { for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); return reg.quedas || []; }, quedas: () => reg.quedas || [], relatos: { vistos: () => reg.vistos || {} }, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
-  for (const f of ['js/idioma.js', ...fs.readdirSync(path.join(raiz, 'js/textos')).map((f) => 'js/textos/' + f), 'js/mods.js', 'js/quedas.js', 'js/relato.js', 'js/pulso.js', 'js/agente-mods.js', 'js/agente.js']) roda(f);
+  w.Sistema = { ler: async () => reg, gravar: async (m) => { for (const k in m) reg[k] = Object.assign(reg[k] || {}, m[k]); return true; }, primeiraVez: async () => false, verQuedas: async () => { ordem.push('quedas'); return reg.quedas || []; }, quedas: () => reg.quedas || [], relatos: { vistos: () => reg.vistos || {} }, avisos: { buscar: async () => { ordem.push('avisos'); } }, atualizacao: { procurar: () => { ordem.push('procurar'); } }, carregar: async () => { ordem.push('carregar'); return 0; }, pid: () => '7' };
+  for (const f of ['js/idioma.js', ...fs.readdirSync(path.join(raiz, 'js/textos')).map((f) => 'js/textos/' + f), 'js/mods.js', 'js/quedas.js', 'js/relato.js', 'js/avisos.js', 'js/pulso.js', 'js/agente-mods.js', 'js/agente.js']) roda(f);
   for (let i = 0; i < 100 && !aviso; i++) await espera(10);
   assert.ok(aviso, 'o agente não terminou de abrir: ' + ditos);
   let n = 0;
@@ -73,7 +73,7 @@ test('aninhar e tirar só o Parent: respondem à janela nativa', async () => {
 
 test('caiu duas vezes seguidas ao abrir: os mods não entram nesta vez, e a pessoa fica sabendo', async () => {
   const q = (min) => ({ quando: new Date(Date.now() - min * 60000).toISOString(), mods: [{ id: DUP }], culpado: '', vida: 30 }), a = await agente({ ...on(DUP), quedas: [q(1), q(3)] });
-  assert.deepEqual(a.ordem, ['quedas']); assert.match(a.scripts.join(), /setSDKEventMessage\("O Premiere caiu duas vezes seguidas/); a.fim();
+  assert.deepEqual(a.ordem, ['quedas', 'avisos'], 'o conserto que vem de longe também vale para quem não consegue abrir'); assert.match(a.scripts.join(), /setSDKEventMessage\("O Premiere caiu duas vezes seguidas/); a.fim();
 });
 test('caiu dentro de um mod: abre a janela que avisa, uma vez; sem saber de quem foi, ou já respondida, não abre', async () => {
   const q = (culpado) => ({ quando: new Date(Date.now() - 60000).toISOString(), mods: [{ id: DUP }], culpado, vida: 900 }), JANELA = 'abre com.threshold.modspremiere.queda';
@@ -108,6 +108,18 @@ test('mod desligado não roda nada; ligado depois, entra sem reabrir', async () 
   await a.pede('acordar');
   assert.equal(a.scripts.length, 1, 'e o pedido que esperava é atendido');
   a.fim();
+});
+
+test('desligado à distância: o script do mod nem entra, até a pessoa insistir ou o aviso cair', async () => {
+  const { versao } = ler().find((m) => m.id === DUP);
+  for (const libera of [(r) => { r['Config\\' + DUP].MesmoBarrado = versao; }, (r) => { r[DUP].Barrado = ''; }, (r) => { r[DUP].Barrado = `,${versao},28.0,`; }]) {
+    const reg = { ...on(DUP), [DUP]: { Barrado: `,${versao},,` } }, a = await agente(reg);
+    assert.ok(a.ordem.includes('avisos') && !a.ordem.includes('procurar'), 'o aviso é logo ao abrir; versão nova espera o projeto');
+    await a.pede('duplicar'); assert.deepEqual(a.scripts, []);
+    libera(reg); await a.pede('acordar'); assert.equal(a.scripts.length, 1);
+    a.fim();
+  }
+  const b = await agente({ rapido: true }); await espera(150); assert.ok(b.ordem.includes('procurar')); b.fim();
 });
 
 test('mod instalado: os scripts vêm da pasta dele, e um trocado não roda', async () => {

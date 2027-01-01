@@ -20,6 +20,7 @@
     ferramentas: ['M4 4h16v16H4z', 'M12 8.500v7', 'M8.500 12h7', 'M4 4h.01', 'M20 4h.01', 'M4 20h.01', 'M20 20h.01'],
     alinhar: ['M4 3.500v17', 'M7.500 6.500H20v4H7.500z', 'M7.500 13.500H15v4H7.500z'],
     colar: ['M8.500 5H5.500v15.500h13V5h-3', 'M8.500 3.500h7v3.500h-7z', 'M12 10.500v6', 'M9.500 14l2.500 2.500 2.500-2.500'],
+    inserir: ['M6.500 7H3v10h3.500', 'M17.500 7H21v10h-3.500', 'M12 8.500v7', 'M8.500 12h7'],
     menu: ['M5 3.500h14v17H5z', 'M8.500 8h.01', 'M12 8h4', 'M8.500 12h.01', 'M12 12h4', 'M8.500 16h.01', 'M12 16h4'],
     lapis: ['M4 20l1-4.500L16 4.500 19.500 8 8.500 19z', 'M13.500 7l3.500 3.500'],
     medidor: ['M4.500 18a9 9 0 1 1 15 0', 'M12 14l4-5'],
@@ -33,6 +34,10 @@
     ideia: ['M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z'],
     bandeira: ['M6 21V4', 'M6 4.500h12.500l-3 4 3 4H6z'],
     coracao: ['M12 20C5.500 15.500 3.500 12.200 3.500 9A4.500 4.500 0 0 1 12 7.200 4.500 4.500 0 0 1 20.500 9c0 3.200-2 6.500-8.500 11z'],
+    enviar: ['M20.5 3.5 10 14', 'M20.5 3.5 14 20.500l-4-6.500-6.500-4z'],
+    mais: ['M12 5v14', 'M5 12h14'],
+    lixo: ['M4.500 7h15', 'M9 7V4h6v3', 'M6.500 7l1 13h9l1-13', 'M10 11v5', 'M14 11v5'],
+    pessoa: ['M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'M4.500 20c.800-4 3.700-6 7.500-6s6.700 2 7.500 6'],
     limpar: ['M7 7l10 10', 'M17 7 7 17'],
     etiqueta: ['M4 4h7.500L20 12.500 12.500 20 4 11.500z', 'M8.200 8.200h.01'],
     linhas: ['M4 5h5v5H4z', 'M12.500 7.500H20', 'M4 14h5v5H4z', 'M12.500 16.500H20'],
@@ -51,6 +56,13 @@
   function icone(nome, classe) {
     const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg');
     s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'svg' + (classe ? ' ' + classe : ''));
+    // O quadradinho do Premiere, que entra no lugar da palavra. Ele tem cor própria: não segue a do texto.
+    if (nome === 'premiere') {
+      const r = document.createElementNS(ns, 'rect'), l = document.createElementNS(ns, 'text');
+      for (const [k, v] of [['x', 1], ['y', 1], ['width', 22], ['height', 22], ['rx', 5]]) r.setAttribute(k, v);
+      l.setAttribute('x', 12); l.setAttribute('y', 16.3); l.setAttribute('text-anchor', 'middle'); l.textContent = 'Pr';
+      s.setAttribute('class', s.getAttribute('class') + ' pr'); s.removeAttribute('aria-hidden'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Premiere'); s.append(r, l); return s;
+    }
     for (const d of TRACOS[nome] || TRACOS.peca) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); }
     return s;
   }

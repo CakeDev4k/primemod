@@ -1,7 +1,7 @@
 # Fala com o Effect Controls do Premiere de teste pelas mensagens da janela, sem o mouse da pessoa.
 # -acao ver | mostrar | digitar | delete | clicar | faixa | grafico (abre ou fecha)   (x, y: na janela do painel; em "faixa", na faixa da trava)
 param([string]$acao, [int]$x, [int]$y, [string]$botao = 'e', [string]$texto)
-$p = @(Get-Process 'Adobe Premiere Pro' -EA SilentlyContinue)
+$p = @(Get-Process 'Adobe Premiere Pro' -EA SilentlyContinue | Where-Object { !$env:TH_PREMIERE -or $_.FileVersion -like "$env:TH_PREMIERE.*" })
 Add-Type @'
 using System;using System.Text;using System.Runtime.InteropServices;
 public static class Pn{public delegate bool D(IntPtr h,IntPtr l);

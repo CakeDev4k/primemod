@@ -9,6 +9,7 @@ static SIZE_T perguntar(const void* p, MEMORY_BASIC_INFORMATION* m, SIZE_T n) { 
 #include <stdio.h>
 #include <vector>
 static int g_ruim = 0, g_salto = 0, g_acesa = 0, g_n = 11;
+static bool g_antigo = false;
 static bool g_deitada = false;
 static int g_colunas = 1;
 static void certo(bool ok, const char* n) { printf("%s %s\n", ok ? "ok    " : "FALHOU", n); g_ruim += !ok; }
@@ -21,7 +22,7 @@ static LRESULT CALLBACK procPainel(HWND h, UINT m, WPARAM w, LPARAM l) {
     PAINTSTRUCT p; RECT r;
     HDC d = BeginPaint(h, &p);
     GetClientRect(h, &r);
-    HBRUSH f = CreateSolidBrush(RGB(28, 8, 12)), k = CreateSolidBrush(RGB(200, 190, 190)), a = CreateSolidBrush(RGB(224, 68, 68));
+    HBRUSH f = CreateSolidBrush(RGB(28, 8, 12)), cinza = CreateSolidBrush(RGB(200, 190, 190)), a = CreateSolidBrush(RGB(224, 68, 68));
     FillRect(d, &r, f);
     auto ret = [&](int y0, int y1, int x0, int x1, HBRUSH b) { RECT q = g_deitada ? RECT{y0, x0, y1 + 1, x1 + 1} : RECT{x0, y0, x1 + 1, y1 + 1}; FillRect(d, &q, b); };
     for (int i = 0; i < g_n; i++) {
@@ -29,12 +30,13 @@ static LRESULT CALLBACK procPainel(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (i == 6) { q[0] += g_salto; q[1] += g_salto; }
         // Em duas colunas, uma fileira de cada vez.
         const int sobe = 32 * (i / g_colunas - i), lado = 32 * (i % g_colunas); q[0] += sobe; q[1] += sobe; q[2] += lado; q[3] += lado;
-        if (i == g_acesa) ret(5 + 32 * i + sobe, 28 + 32 * i + sobe, 11 + lado, 34 + lado, a);
+        HBRUSH k = i == g_acesa && g_antigo ? a : cinza;
+        if (i == g_acesa && !g_antigo) ret(5 + 32 * i + sobe, 28 + 32 * i + sobe, 11 + lado, 34 + lado, a);
         ret(q[0] + (i ? 0 : 4), q[0] + 3, q[2] + 3, q[3] - 3, k);
         ret(q[1] - 1, q[1], q[2] + 3, q[3] - 3, k);
         ret(q[0] + 4, q[1] - 3, (q[2] + q[3]) / 2, (q[2] + q[3]) / 2 + 1, k);
     }
-    for (HBRUSH b : {f, k, a}) DeleteObject(b);
+    for (HBRUSH b : {f, cinza, a}) DeleteObject(b);
     EndPaint(h, &p);
     return 0;
 }
@@ -66,6 +68,12 @@ int wmain(int argc, wchar_t** argv) {
     printf("lugar: ok %d centro %d meio %d passo %d quantas %d escolhida %d\n", l.ok, l.centro, l.meio, l.passo, l.quantas, l.escolhida);
     certo(l.ok && l.quantas == 11 && l.passo == 32 && std::abs(l.centro - 369) <= 1 && std::abs(l.meio - 23) <= 1, "acha as 11 ferramentas e o lugar da proxima");
     certo(l.escolhida == 0 && l.aceso == RGB(224, 68, 68) && l.fundo == RGB(28, 8, 12) && l.tinta == RGB(200, 190, 190), "le as cores do tema");
+    // No visual antigo a acesa é só o desenho colorido; a tinta dos outros continua a deles, seja qual for a acesa
+    g_antigo = true;
+    for (int qual : {0, 1, 4}) { g_acesa = qual; InvalidateRect(p, nullptr, TRUE); rodar(60); barra::fotografar(p, 46, 560, f); l = barra::achar(f, 1); certo(l.ok && l.quantas == 11 && l.escolhida == qual && l.aceso == RGB(224, 68, 68) && l.tinta == RGB(200, 190, 190), "no visual antigo, o destaque e o do desenho aceso"); }
+    g_acesa = -1; InvalidateRect(p, nullptr, TRUE); rodar(60); barra::fotografar(p, 46, 560, f); l = barra::achar(f, 1);
+    certo(l.ok && l.escolhida == -1 && std::abs(GetRValue(l.aceso) - GetBValue(l.aceso)) < 20 && l.aceso != l.tinta, "sem cor nenhuma, o botao aceso e cinza");
+    g_antigo = false; g_acesa = 0; InvalidateRect(p, nullptr, TRUE); rodar(60);
     g_salto = 9; InvalidateRect(p, nullptr, TRUE); rodar(60); barra::fotografar(p, 46, 560, f);
     certo(!barra::achar(f, 1).ok, "coluna torta nao e a das ferramentas");
     g_salto = 0; InvalidateRect(p, nullptr, TRUE); rodar(60);

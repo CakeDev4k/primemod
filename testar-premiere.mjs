@@ -16,6 +16,8 @@ const RAIZ = path.dirname(fileURLToPath(import.meta.url)), B = path.join(RAIZ, '
 export const DO_PARENTING = ['corte', 'estabilidade', 'camera', 'perda', 'selos'];
 export const PROVAS = (sai) => ({
   versao: ['versao.mjs'],
+  curvas: ['passar.mjs'],
+  preset: ['preset.mjs'],
   corte: ['corte.mjs'],
   estabilidade: ['estabilidade.mjs'],
   camera: ['camera.mjs', path.join(sai, 'camera')],
@@ -69,7 +71,7 @@ export async function religar(ids, reg, espera = 50) {
 
 // Que mods e efeitos cada prova usa. As de Parenting usam só o que é de todas.
 export const USA = {
-  versao: ['mods/premiere-curvas'], corte: [], estabilidade: [], camera: [], perda: [], ferramentas: ['mods/premiere-null-ajuste'],
+  versao: ['mods/premiere-curvas'], curvas: ['mods/premiere-curvas'], preset: ['mods/premiere-curvas'], corte: [], estabilidade: [], camera: [], perda: [], ferramentas: ['mods/premiere-null-ajuste'],
   ajuste: ['mods/premiere-null-ajuste'], alinhar: ['mods/premiere-alinhar'], 'raio-x': ['mods/premiere-raio-x'], menus: ['mods/premiere-menus'], selos: ['mods/premiere-selos-parent'], solo: ['mods/premiere-arrastar-faixas'], tocar: ['mods/premiere-tocar-sempre'], aninhar: ['mods/premiere-aninhar'],
   gestos: ['mods/premiere-gestos-mouse'], ima: ['mods/premiere-gestos-mouse', 'mods/premiere-timeline-suave'], 'jl-cut': ['mods/premiere-jl-cut', 'mods/premiere-curvas'],
   novos: ['mods/premiere-cor-automatica', 'mods/premiere-minimapa', 'mods/premiere-miniatura'], icones: ['mods/premiere-icones-faixas'],

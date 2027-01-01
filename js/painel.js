@@ -20,12 +20,26 @@
     b.append(Icones.icone(icone), el('span', '', texto));
     return b;
   }
+  // Só ícone: o nome aparece ao parar o mouse, e quem usa leitor de tela ouve.
+  function icone(nome, texto, faz, classe) {
+    const b = el('button', 'icone' + (classe ? ' ' + classe : ''));
+    b.append(Icones.icone(nome)); b.title = tr(texto); b.setAttribute('aria-label', b.title); b.onclick = faz;
+    return b;
+  }
+  // A linha de cima: na lista, a versão do Premiere e o que vale para o painel todo; numa tela de dentro, voltar e o que vale para ela.
+  function barra(titulo, acoes, inicio) {
+    const a = $('#acoes');
+    $('#titulo').textContent = titulo ? tr(titulo) : ''; $('#voltar').hidden = !!inicio; $('#premiere').hidden = !inicio;
+    a.textContent = ''; a.append(...(acoes || []));
+  }
+  // "Premiere 27.0.1" com o ícone no lugar do nome.
+  function comPr(tag, v, resto) { const e = el(tag, 'diz-pr'); e.append(Icones.icone('premiere'), el('span', '', v + (resto ? ' ·\u00a0' : '')), el('span', 'cresce', resto || '')); return e; }
   const quadro = (m, ligado, classe) => { const q = el('span', 'quadro' + (ligado ? ' ligado' : '') + (classe ? ' ' + classe : '')); q.append(Icones.icone(Icones.doMod(m).icone)); return q; };
 
   function aviso(m) {
     const v = el('div', 'aviso');
     v.append(Icones.icone('aviso'), el('span', 'cresce', m.aviso));
-    if (m.acao) { const [t, faz] = { windhawk: ['Passar para cá', windhawk], religar: ['Religar', () => religar(m)], mesmo: ['Usar assim mesmo', () => insistir(m)] }[m.acao], b = el('button', 'menor', t); b.disabled = ocupado; b.onclick = faz; v.append(b); }
+    if (m.acao) { const [t, faz] = { windhawk: ['Passar para cá', windhawk], religar: ['Religar', () => religar(m)], mesmo: ['Usar assim mesmo', () => insistir(m)], barrado: ['Usar assim mesmo', () => insistir(m, 'MesmoBarrado')] }[m.acao], b = el('button', 'menor', t); b.disabled = ocupado; b.onclick = faz; v.append(b); }
     const f = Sistema.relatos && falhou(m.id);
     if (f) { const b = el('button', 'menor', 'Relatar'); b.onclick = () => relatar(f, Relato.chaveMod(f)); v.append(b); }
     return v;
@@ -67,7 +81,7 @@
   function parceiro(p) {
     const c = $('#corpo'), capa = el('section', 'capa'), t = el('div', 'topo'), x = el('div', 'cresce'), tem = Sistema.temExtensao(p.id), serve = Parceiros.serve(p, versao);
     c.textContent = '';
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    barra();
     x.append(el('b', '', p.nome), el('small', '', 'Criado por ' + p.autor));
     t.append(quadro(p, false, 'grande'), x);
     capa.append(t, el('p', '', p.resumo), el('p', 'nota', !serve ? 'Precisa do Premiere ' + p.desde + ' ou mais novo' : tem ? p.usar : p.instala));
@@ -90,7 +104,7 @@
   function creditos() {
     const c = $('#corpo');
     c.textContent = '';
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    barra('Créditos');
     for (const [nome, icone, quais] of [['Pioneiro dos mods em apps da Adobe', 'bandeira', Parceiros.PIONEIROS], ['Ideias de mods inspiradas em', 'coracao', Parceiros.INSPIRA], ['Mods de outros autores', 'peca', parceiros]]) {
       if (!quais.length) continue;
       const s = el('section', 'secao'), h = el('h2'), q = el('div', 'quadra');
@@ -112,9 +126,10 @@
   function relato() {
     const c = $('#corpo'), b = sobre.base, r = rascunho, meu = b.kind === 'manual', capa = el('section', 'capa'), q = el('div', 'quadra');
     c.textContent = '';
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
-    capa.append(el('b', '', 'Relatar um problema'), el('small', '', b.kind === 'crash' ? 'O Premiere caiu' : b.kind === 'hang' ? 'O Premiere travou' : b.mod ? nome(b.mod) : 'Vai direto para o criador'));
-    const t = el('textarea', 'escreve'), ct = el('input', 'escreve'), ver = el('details', 'previa'), pre = el('pre'), manda = botao('menor forte', 'janela', 'Enviar relatório');
+    barra();
+    if (meu) c.append(abas(false, b.mod));
+    capa.append(rosto('aviso', 'Relatar um problema', b.kind === 'crash' ? 'O Premiere caiu' : b.kind === 'hang' ? 'O Premiere travou' : b.mod ? nome(b.mod) : 'Vai direto para o criador'));
+    const t = el('textarea', 'escreve'), ct = el('input', 'escreve'), ver = el('details', 'previa'), pre = el('pre'), manda = botao('menor forte largo', 'enviar', 'Enviar relatório');
     t.maxLength = 2000; t.rows = 5; t.value = r.mensagem; t.placeholder = tr(meu ? 'O que aconteceu?' : 'O que você estava fazendo? (se quiser contar)'); t.setAttribute('aria-label', t.placeholder);
     ct.maxLength = 120; ct.value = r.contato; ct.placeholder = tr('Discord ou e-mail, se quiser resposta'); ct.setAttribute('aria-label', ct.placeholder);
     const pacote = () => Relato.montar(b, { id: r.id, mensagem: r.mensagem, contato: r.contato, pc: r.comPc ? r.pc : null });
@@ -125,7 +140,7 @@
     const l = el('div', 'linha'), n = el('span', 'cresce', 'Incluir dados do PC');
     n.append(dica('Processador, memória, placa de vídeo, tela e versão do Windows. Nenhum nome, arquivo ou projeto'));
     l.append(n, interruptor('Incluir dados do PC', r.comPc, (v) => { r.comPc = v; lerPc(); Sistema.gravar({ Config: { RelatosPc: v ? '1' : '0' } }); }));
-    q.append(l);
+    q.append(l, sozinho());
     ver.append(el('summary', '', 'Ver o que vai ser enviado'), pre);
     manda.onclick = async () => {
       if (meu && !r.mensagem.trim()) return recado('Conte o que aconteceu', 'ruim');
@@ -144,9 +159,9 @@
   let ideia = null;
   function sugerir(id) { ideia = { id: Sistema.relatos.novoId(), mod: id || '', nova: !id, mensagem: '', contato: '' }; ir('#ideia'); }
   function ideias() {
-    const c = $('#corpo'), r = ideia, capa = el('section', 'capa'), s = el('select', 'escreve'), t = el('textarea', 'escreve'), ct = el('input', 'escreve'), manda = botao('menor forte', 'janela', 'Enviar ideia');
+    const c = $('#corpo'), r = ideia, capa = el('section', 'capa'), s = el('select', 'escreve'), t = el('textarea', 'escreve'), ct = el('input', 'escreve'), manda = botao('menor forte largo', 'enviar', 'Enviar ideia');
     c.textContent = '';
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    barra();
     for (const [v, n] of [['+', 'Um mod novo'], ['', 'O PrimeMod em geral']].concat(Mods.CATALOGO.map((m) => [m.id, m.nome]))) { const o = el('option', '', n); o.value = v; s.append(o); }
     s.value = r.nova ? '+' : r.mod; s.setAttribute('aria-label', tr('Sobre o que é a ideia'));
     const pede = () => { t.placeholder = tr(r.nova ? 'O que o mod faria?' : 'O que você melhoraria?'); t.setAttribute('aria-label', t.placeholder); };
@@ -163,36 +178,123 @@
       recado('Ideia enviada. Obrigado', 'bom');
       if (tela === '#ideia' && ideia === r) ir('');
     };
-    capa.append(el('b', '', 'Sugerir uma ideia'), el('small', '', 'Vai direto para o criador'), s, t, ct); c.append(capa, manda);
+    capa.append(rosto('ideia', 'Sugerir uma ideia', 'Vai direto para o criador'), s, t, ct); c.append(abas(true, r.mod), capa, manda);
+  }
+  // ---- O teste desta versão do Premiere: o que cada mod achou nela (conferencia.js). Quem manda ajuda a consertar as que ninguém testou.
+  let doTeste = null;
+  const acharam = (p) => p.results.filter((r) => r.state !== 'missing').length + ' de ' + p.results.length + ' mods acharam o que precisam';
+  const mandarTeste = async (t, b) => {
+    b.disabled = true; recado('Enviando…');
+    const deu = await t.mandar();
+    if (deu !== 'ok') { b.disabled = false; return recado(deu === 'muitos' ? 'Muitos relatórios seguidos. Tente mais tarde' : 'Não consegui enviar. Confira a internet e tente de novo', 'ruim'); }
+    t.foi = true; t.novo = false; doTeste = t; recado('Resultado enviado. Obrigado', 'bom'); if (!tela || tela === '#teste') desenhar();
+  };
+  function teste() {
+    // O painel relê tudo de tempos em tempos: o que vai é o que está nesta página, e não o mais novo.
+    const c = $('#corpo'), t = doTeste, p = t.pacote, capa = el('section', 'capa'), q = el('div', 'quadra'), l = el('div', 'linha'), n = el('span', 'cresce', 'Enviar os testes sozinho'), ver = el('details', 'previa'), manda = botao('menor forte', 'janela', t.foi ? 'Já enviado' : 'Enviar resultado');
+    c.textContent = '';
+    barra();
+    capa.append(comPr('b', p.premiere, 'Teste desta versão'), el('small', '', acharam(p)));
+    const ruins = p.results.filter((r) => ['missing', 'refused', 'error', 'safe'].includes(r.state));
+    if (ruins.length) { const v = el('div', 'aviso'); v.append(Icones.icone('aviso'), el('span', 'cresce', 'Com problema: ' + ruins.map((r) => tr(nome(r.mod))).join(', '))); capa.append(v); }
+    n.append(dica('Na primeira vez em cada versão do Premiere, cada mod confere se achou o que precisa. O resultado ajuda a consertar as versões que o criador não tem. Vai sem nome, projeto nem dados do PC'));
+    l.append(n, interruptor('Enviar os testes sozinho', (registro.Config || {}).Testes === '1', async (v) => { if (!(await Sistema.gravar({ Config: { Testes: v ? '1' : '0' } }))) recado('Não consegui salvar', 'ruim'); (registro.Config = registro.Config || {}).Testes = v ? '1' : '0'; }));
+    q.append(l);
+    if (Sistema.atualizacao) {
+      const s = el('div', 'linha'), d = el('span', 'cresce', 'Atualizar os mods sozinho');
+      d.append(dica('Uma vez por dia, o PrimeMod procura versões novas. Se houver, elas entram quando você fechar o Premiere'));
+      s.append(d, interruptor('Atualizar os mods sozinho', (registro.Config || {}).Atualizar !== '0', async (v) => { if (!(await Sistema.gravar({ Config: { Atualizar: v ? '1' : '0' } }))) recado('Não consegui salvar', 'ruim'); (registro.Config = registro.Config || {}).Atualizar = v ? '1' : '0'; }));
+      q.append(s);
+    }
+    ver.append(el('summary', '', 'Ver o que vai ser enviado'), el('pre', '', Relato.emTexto(p)));
+    manda.disabled = t.foi; manda.onclick = () => mandarTeste(t, manda);
+    c.append(capa, q, ver, manda);
+  }
+  // O que a atualização sozinha fez desde a última vez, ou o que ela deixou para a pessoa. Uma linha apagada, e some com um clique.
+  function contar(c) {
+    const s = Sistema.atualizacao, n = s && s.nota();
+    if (!n) return false;
+    const feito = n.mods.length > 0 || !!n.painel, falta = Avisos.falta(n);
+    if (!feito && (!falta || falta === n.dispensado)) return false;
+    const a = el('div', 'caiu'), ok = el('button', 'some'), nomes = n.mods.map((m) => tr(nome(m.id)));
+    a.append(el('span', 'cresce', !feito ? 'Há uma atualização para instalar pelo app PrimeMod' : !nomes.length ? 'O painel foi atualizado' : nomes.length > 3 ? nomes.length + ' mods atualizados' : 'Atualizado: ' + nomes.join(', ')));
+    if (!feito) { const b = el('button', '', 'Abrir'); b.onclick = () => { if (!s.abrir()) recado('Não achei o app PrimeMod neste computador', 'ruim'); }; a.append(b); }
+    ok.append(Icones.icone('limpar')); ok.setAttribute('aria-label', tr('Fechar')); ok.title = tr('Fechar');
+    ok.onclick = () => { s.viu(feito ? { mods: [], painel: '' } : { dispensado: falta }); desenhar(); };
+    a.append(ok); c.append(a);
+    return true;
+  }
+  // Na primeira abertura de cada versão, uma linha apagada pergunta uma vez, e aceita um não.
+  function convidar(c) {
+    if (!doTeste || !doTeste.novo || (registro.Config || {}).Testes === '1') return;
+    const a = el('div', 'caiu'), sim = el('button', '', 'Enviar resultado'), nao = el('button', 'some'), diz = el('button', 'cresce', acharam(doTeste.pacote));
+    nao.append(Icones.icone('limpar')); nao.setAttribute('aria-label', tr('Agora não')); nao.title = tr('Agora não');
+    diz.onclick = () => ir('#teste'); sim.onclick = () => mandarTeste(doTeste, sim);
+    nao.onclick = () => { doTeste.dispensar(); doTeste.novo = false; desenhar(); };
+    a.append(diz, sim, nao); c.append(a);
   }
   // Depois de uma queda: pergunta uma vez, e aceita um não.
   function perguntar(c) {
-    if (!Sistema.relatos || (registro.Config || {}).Relatos === '1') return;
-    const q = Relato.pendente(Sistema.quedas(), Sistema.relatos.vistos(), Date.now());
-    if (!q) return;
+    const q = Sistema.relatos && (registro.Config || {}).Relatos !== '1' && Relato.pendente(Sistema.quedas(), Sistema.relatos.vistos(), Date.now());
+    if (!q) return contar(c) || convidar(c);
     // Uma linha apagada, e não um cartão: é um convite, e quase sempre a queda foi do próprio Premiere.
     const a = el('div', 'caiu'), sim = el('button', '', 'Relatar'), nao = el('button', 'some'), diz = el('span', 'cresce', q.codigo === 'travou' ? 'O Premiere travou' : 'O Premiere caiu');
+    a.append(Icones.icone('premiere'));
     if (q.culpado) diz.append(' · ' + tr(nome(q.culpado)));
     nao.append(Icones.icone('limpar')); nao.setAttribute('aria-label', tr('Agora não')); nao.title = tr('Agora não');
     sim.onclick = () => relatar(Relato.daQueda(q), Relato.chaveQueda(q));
     nao.onclick = () => { Sistema.relatos.marcar(Relato.chaveQueda(q), 'dispensado'); desenhar(); };
     a.append(diz, sim, nao); c.append(a);
   }
-  function rodapeRelatos(c) {
-    if (!Sistema.relatos) return;
-    const q = el('div', 'quadra solta'), l = el('div', 'linha'), n = el('span', 'cresce', 'Relatar falhas sozinho');
+  function sozinho() {
+    const l = el('div', 'linha'), n = el('span', 'cresce', 'Relatar falhas sozinho');
     n.append(dica('Quando um mod falhar ou o Premiere cair, o relatório vai sem perguntar. Os dados do PC só vão se você os incluiu'));
     l.append(n, interruptor('Relatar falhas sozinho', (registro.Config || {}).Relatos === '1', async (v) => { if (!(await Sistema.gravar({ Config: { Relatos: v ? '1' : '0' } }))) recado('Não consegui salvar', 'ruim'); (registro.Config = registro.Config || {}).Relatos = v ? '1' : '0'; }));
-    q.append(l); c.append(q);
-    const b = botao('texto', 'aviso', 'Relatar um problema'); b.onclick = () => relatar(); c.append(b);
-    const i = botao('texto', 'ideia', 'Sugerir uma ideia'); i.onclick = () => sugerir(); c.append(i);
+    return l;
+  }
+  // Problema e ideia são a mesma conversa com o criador: uma porta só, e aqui se escolhe.
+  function abas(qual, id) {
+    const g = el('div', 'grupo abas'), p = botao(qual ? '' : 'ativo', 'aviso', 'Problema'), i = botao(qual ? 'ativo' : '', 'ideia', 'Ideia');
+    p.setAttribute('aria-pressed', String(!qual)); i.setAttribute('aria-pressed', String(!!qual));
+    p.onclick = () => { if (qual) relatar(null, null, id); }; i.onclick = () => { if (!qual) sugerir(id); };
+    g.append(p, i); return g;
+  }
+  function rosto(icone, titulo, sub) {
+    const t = el('div', 'topo'), q = el('span', 'quadro ligado'), x = el('div', 'cresce');
+    q.append(Icones.icone(icone)); x.append(el('b', '', titulo), el('small', '', sub)); t.append(q, x); return t;
+  }
+
+  // ---- Apoiar: os mesmos endereços e as mesmas marcas do app (primemod-app/src-tauri/src/lib.rs).
+  const APOIOS = [['livepix', 'LivePix', 'Pix, para quem está no Brasil', 'https://livepix.gg/editorthreshold'], ['kofi', 'Ko-fi', 'Cartão ou PayPal, de qualquer país', 'https://ko-fi.com/thresholdeditor']];
+  let pato = null;
+  function apoiar() {
+    const c = $('#corpo'), capa = el('section', 'capa apoio'), g = el('div', 'marcas'), co = el('button', 'coelho'), olho = el('i'); let abre = 0, pulo = null;
+    c.textContent = ''; barra();
+    for (const [id, nome, diz, url] of Idioma.qual() === 'pt' ? APOIOS : APOIOS.slice().reverse()) {
+      const b = el('div', id), m = el('span', 'marca'), d = el('span', 'diz');
+      b.setAttribute('aria-label', nome + ': ' + tr(diz)); d.append(el('span', 'cresce', diz), Icones.icone('janela'));
+      b.append(m, d); b.onclick = () => Sistema.site(url); g.append(b);
+      // Não é <button>: no navegador do Premiere 2020 ele não estica o que tem dentro, e a faixa da marca saía torta.
+      b.tabIndex = 0; b.setAttribute('role', 'button'); b.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); b.onclick(); } };
+    }
+    co.setAttribute('aria-label', 'PrimeMod'); co.append(olho);
+    // Clicar no coelho, como no app: fecha os olhos, amassa, estica e apita. Cada clique recomeça, sem empilhar som.
+    co.onclick = () => {
+      if (!pato) { pato = new Audio(document.querySelector('link[rel=stylesheet]').href.replace(/[^/]*$/, 'apoio/rubber_duck.mp3')); pato.volume = .1; }
+      pato.currentTime = 0; const toca = pato.play(); if (toca) toca.catch(() => {});
+      co.classList.add('pisca'); clearTimeout(abre); abre = setTimeout(() => co.classList.remove('pisca'), 320);
+      if (pulo) pulo.cancel();
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      pulo = olho.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12, .84)', offset: .18 }, { transform: 'translateY(-9px) scale(.93, 1.1) rotate(-3deg)', offset: .45 }, { transform: 'scale(1.05, .95) rotate(1deg)', offset: .72 }, { transform: 'scale(.99, 1.02)', offset: .87 }, { transform: 'scale(1)' }], { duration: 430, easing: 'ease-out' });
+    };
+    capa.append(co, el('b', '', 'Apoiar o projeto'), el('p', '', 'O PrimeMod é de graça. Se ele te ajuda, você pode mandar um valor e uma mensagem'), g); c.append(capa);
   }
 
   function lista() {
     const c = $('#corpo'), onde = c.scrollTop;
     c.textContent = '';
     perguntar(c);
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = true; $('#premiere').hidden = false;
+    barra('', [icone('coracao', 'Apoiar o projeto', () => ir('#apoiar'), 'apoia')].concat(Sistema.relatos ? [icone('aviso', 'Relatar um problema', () => relatar())] : [], [icone('pessoa', 'Créditos', () => ir('#creditos'))]), true);
     for (const [g, nome, icone] of Icones.GRUPOS) {
       const daqui = mods.map((m) => Object.assign({}, daLista(m.id), m)).filter((m) => Icones.doMod(m).grupo === g), paineis = Mods.PAINEIS.filter((p) => Icones.doMod(p).grupo === g), outros = parceiros.filter((p) => Icones.doMod(p).grupo === g);
       if (!daqui.length && !paineis.length && !outros.length) continue;
@@ -205,29 +307,27 @@
     const qs = Sistema.quedas();
     if (qs.length) {
       const s = el('section', 'secao'), h = el('h2'), q = el('div', 'quadra'), a = el('article', 'item'), t = el('div', 'topo'), abre = el('button', 'cresce abre'), x = el('span', 'cresce'), i = el('span', 'quadro');
-      h.append(Icones.icone('aviso'), el('span', 'cresce', 'Quedas do Premiere'));
+      h.append(Icones.icone('premiere'), el('span', 'cresce', 'Quedas do Premiere'));
       i.append(Icones.icone('aviso'));
       x.append(el('b', '', 'Última: ' + dia(qs[0].quando)), el('small', '', 'Veja o que estava ligado'));
       abre.append(i, x, Icones.icone('abre', 'seta')); abre.onclick = () => ir('#quedas');
       t.append(abre); a.append(t); q.append(a); s.append(h, q); c.append(s);
     }
-    rodapeRelatos(c);
-    const cr = botao('texto', 'coracao', 'Créditos'); cr.onclick = () => ir('#creditos'); c.append(cr);
     c.scrollTop = onde;
   }
   const dia = (iso) => { const d = new Date(iso); if (Idioma.qual() === 'en') return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); const n = (v) => String(v).padStart(2, '0'); return `${n(d.getDate())}/${n(d.getMonth() + 1)}, ${n(d.getHours())}:${n(d.getMinutes())}`; };
   const nome = (id) => (daLista(id) || { nome: id === 'motor' ? 'motor dos mods' : id }).nome;
 
   function quedas() {
-    const c = $('#corpo'), qs = Sistema.quedas(), h = el('h3', '', 'Quedas do Premiere');
+    const c = $('#corpo'), qs = Sistema.quedas(), h = el('p', 'nota', 'Veja o que estava ligado');
     c.textContent = '';
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    barra('Quedas do Premiere');
     h.append(dica('Estar ligado não quer dizer que causou. Se os mesmos mods aparecem sempre, desligue um de cada vez'));
     c.append(h);
     if (!qs.length) c.append(el('p', 'vazio', 'Nenhuma queda anotada'));
     for (const q of qs) {
       const a = el('section', 'capa'), b = botao('menor', 'copiar', 'Copiar para pedir ajuda');
-      a.append(el('b', '', dia(q.quando)), el('small', '', q.codigo === 'travou' ? `Premiere ${q.premiere}, parou de responder` : `Premiere ${q.premiere}, parou em ${q.onde}`));
+      a.append(el('b', '', dia(q.quando)), comPr('small', q.premiere, q.codigo === 'travou' ? 'Parou de responder' : 'Parou dentro de: ' + q.onde));
       if (q.culpado) { const v = el('div', 'aviso'); v.append(Icones.icone('aviso'), el('span', 'cresce', 'Parou dentro de: ' + nome(q.culpado))); a.append(v); }
       a.append(el('p', '', q.mods.length ? 'Ligados: ' + q.mods.map((m) => nome(m.id)).join(', ') : 'Nenhum mod ligado'));
       b.onclick = () => { copiar(tr(Quedas.emTexto(q))); recado('Copiado', 'bom'); };
@@ -238,14 +338,16 @@
     if (qs.length) { const r = botao('texto', 'limpar', 'Limpar lista'); r.onclick = () => { if (!Sistema.esquecerQuedas()) recado('Não consegui limpar', 'ruim'); desenhar(); }; c.append(r); }
   }
 
-  let rolagem = 0, explica = {};
+  let rolagem = 0, explica = {}, verMenu = null;
   // Ao voltar, a lista reaparece onde estava.
-  function ir(id) { const c = $('#corpo'); if (id && !tela) rolagem = c.scrollTop; tela = id; explica = {}; Cor.fechar(); desenhar(); c.scrollTop = id ? 0 : rolagem; }
+  function ir(id) { const c = $('#corpo'); if (id && !tela) rolagem = c.scrollTop; tela = id; explica = {}; abertos = {}; Cor.fechar(); desenhar(); c.scrollTop = id ? 0 : rolagem; }
 
   // Grava depois de um instante parado: arrastar um controle muda muitas vezes por segundo.
   const pendentes = {};
   function mudar(id, valores, ja) {
     Object.assign(mod(id).valores, valores);
+    if (verMenu) verMenu();
+    if (meus && Object.keys(valores).some((k) => k.indexOf('customTheme.') === 0)) acompanharTema(id);
     pendentes[id] = Object.assign(pendentes[id] || {}, valores);
     clearTimeout(espera);
     espera = setTimeout(salvar, ja ? 0 : 90);
@@ -259,33 +361,50 @@
   function opcoes(id) {
     const m = mod(id), cat = daLista(id), c = $('#corpo'), onde = c.scrollTop;
     c.textContent = '';
-    $('#titulo').textContent = 'PrimeMod'; $('#voltar').hidden = false; $('#premiere').hidden = true;
+    const zera = icone('desfazer', 'Voltar ao padrão', () => { const p = {}; for (const o of cat.opcoes) if (o.chave) p[o.chave] = o.padrao; mudar(id, p, true); desenhar(); });
+    barra('', (cat.opcoes.some((o) => o.chave) ? [zera] : []).concat(Sistema.relatos ? [icone('aviso', 'Relatar um problema', () => relatar(falhou(id), falhou(id) && Relato.chaveMod(falhou(id)), id))] : []));
     const capa = el('section', 'capa'), t = el('div', 'topo'), x = el('div', 'cresce');
-    x.append(el('b', '', m.nome), el('small', '', m.ligado ? 'Ligado' : 'Desligado'));
+    x.append(el('b', '', m.nome), el('small', '', m.resumo));
     t.append(quadro(Object.assign({}, cat, m), m.ligado, 'grande'), x, interruptor(m.nome, m.ligado, (v) => alternar(m, v)));
-    capa.append(t, el('p', '', m.resumo));
+    capa.append(t);
     if (m.nota) capa.append(el('p', 'nota', m.nota));
     if (m.aviso) capa.append(aviso(m));
     c.append(capa);
     // Fica a mesma ao redesenhar a tela: mudar uma opção não corta a animação.
-    if (explica.id !== id) explica = { id, e: Explica.MODS[id] && Explica.palco(Explica.MODS[id], m.nome), parent: id === 'premiere-curvas' && Explica.palco(Explica.MODS.parenting, 'Parenting') };
-    if (explica.e) capa.append(explica.e);
+    if (explica.id !== id) explica = { id, e: Explica.MODS[id] && !(window.PreviaMenu && id === PreviaMenu.ID) && Explica.palco(Explica.MODS[id], m.nome), parent: id === 'premiere-curvas' && Explica.palco(Explica.MODS.parenting, 'Parenting') };
+    // Nos Menus, no lugar da animação vai o próprio menu, com as escolhas de agora.
+    const vivo = window.PreviaMenu && id === PreviaMenu.ID;
+    verMenu = null;
+    if (vivo) {
+      let p = PreviaMenu.criar(m.valores);
+      const d = el('details', 'menu-passos'), ol = el('ol'); ol.append(...Explica.MODS[id].passos.map((x) => el('li', '', x))); d.append(el('summary', '', 'Como usar'), ol);
+      d.open = !!abertos[id + '/passos']; d.ontoggle = () => { abertos[id + '/passos'] = d.open; };
+      capa.append(p, d);
+      verMenu = () => { const n = PreviaMenu.criar(mod(id).valores); p.replaceWith(n); p = n; };
+    } else if (explica.e) capa.append(explica.e);
     // As linhas seguidas ficam no mesmo quadro; um título ou a paleta começa outro.
-    let q = null;
-    const linha = (l) => { if (!q) c.append(q = el('div', 'quadra')); q.append(l); };
+    let q = null, onde2 = c;
+    const linha = (l) => { if (!q) onde2.append(q = el('div', 'quadra')); q.append(l); };
     if (cat.opcoes.length && !['titulo', 'paleta'].includes(cat.opcoes[0].tipo)) c.append(el('h3', '', 'Ajustes'));
     for (const o of cat.opcoes) {
       if (o.so && m.valores[o.so[0]] !== o.so[1]) continue;
-      if (o.tipo === 'titulo') { q = null; c.append(el('h3', '', o.nome)); continue; }
-      if (o.tipo === 'paleta') { q = null; c.append(el('h3', '', o.nome)); paleta(c, id, o); continue; }
+      if (o.tipo === 'titulo') {
+        q = null; onde2 = c;
+        if (!o.fechado) { c.append(el('h3', '', o.nome)); continue; }
+        // O que quase ninguém mexe: fechado, e continua aberto se a tela se redesenhar.
+        const d = el('details', 'avancado'), k = id + o.nome; d.append(el('summary', '', o.nome)); d.open = !!abertos[k]; d.ontoggle = () => { abertos[k] = d.open; };
+        c.append(onde2 = d); continue;
+      }
+      if (o.tipo === 'paleta') { q = null; paleta(c, id, o); continue; }
       const l = el('div', 'linha'), v = m.valores[o.chave], nome = el('span', 'cresce', o.nome);
       l.append(nome);
       if (o.dica) nome.append(dica(o.dica, Explica.CENAS[id + '/' + o.chave]));
       if (o.tipo === 'liga') l.append(interruptor(o.nome, v === 'true', (x) => mudar(id, { [o.chave]: String(x) }, true)));
+      if (o.tipo === 'escolha' && o.etiquetas) { etiqueta(l, id, o); linha(l); continue; }
       if (o.tipo === 'escolha') {
-        const g = el('div', 'grupo');
+        const com = vivo && PreviaMenu.desenho(o.chave, o.valores[0][0]), g = el('div', 'grupo' + (o.valores.length === 3 ? ' tres' : '') + (com ? ' desenhos' + (o.valores.length === 4 ? ' quatro' : '') : ''));
         if (o.valores.length > 2) l.classList.add('embaixo');  // muitos nomes não cabem ao lado
-        for (const [val, n] of o.valores) { const b = el('button', val === v ? 'ativo' : '', n); b.onclick = () => { mudar(id, { [o.chave]: val }, true); desenhar(); }; g.append(b); }
+        for (const [val, n] of o.valores) { const b = el('button', val === v ? 'ativo' : '', com ? '' : n); if (com) b.append(PreviaMenu.desenho(o.chave, val), el('span', '', n)); b.setAttribute('aria-pressed', String(val === v)); b.onclick = () => { mudar(id, { [o.chave]: val }, true); desenhar(); }; g.append(b); }
         l.append(g);
       }
       if (o.tipo === 'faixa') {
@@ -298,11 +417,8 @@
       }
       if (o.tipo === 'cor') cor(l, id, o);
       linha(l);
+      if (o.tipo === 'cor') q.classList.add('duas');
     }
-    const r = botao('texto', 'desfazer', 'Voltar ao padrão');
-    r.onclick = () => { const p = {}; for (const o of cat.opcoes) if (o.chave) p[o.chave] = o.padrao; mudar(id, p, true); desenhar(); };
-    if (cat.opcoes.length) c.append(r);
-    if (Sistema.relatos) { const b = botao('texto', 'aviso', 'Relatar um problema'); b.onclick = () => relatar(falhou(id), falhou(id) && Relato.chaveMod(falhou(id)), id); const i = botao('texto', 'ideia', 'Sugerir uma ideia'); i.onclick = () => sugerir(id); c.append(b, i); }
     // O Parent mora no gráfico das Curvas e não tem tela própria.
     if (explica.parent) { const s = el('section', 'capa'); s.append(el('b', '', 'Parent'), el('small', '', 'Dentro do gráfico de Curvas'), explica.parent); c.append(s); }
     c.scrollTop = onde;
@@ -319,42 +435,83 @@
     pintar();
   }
 
-  function paleta(c, id, o) {
-    const atual = mod(id).valores[o.chave], g = el('div', 'paletas');
-    const cartao = (idp, nome, cores) => {
-      const b = el('button', idp === atual ? 'ativo' : ''), s = el('span', 'cores');
-      for (const x of cores) { const i = el('i'); i.style.background = x; s.append(i); }
-      b.append(s, el('small', '', nome)); b.setAttribute('aria-pressed', String(idp === atual));
-      return b;
-    };
-    const lista = window.PALETAS || [], v = mod(id).valores;
-    for (const p of lista) {
-      const b = cartao(p.id, p.id[0].toUpperCase() + p.id.slice(1), [p.base, p.raised, p.border, p.highlight || p.accent]);
-      b.onclick = () => { mudar(id, { [o.chave]: p.id }, true); desenhar(); };
+  // As cores que as etiquetas do Premiere têm de fábrica, na ordem delas.
+  const ETIQUETAS = ['#a690e0', '#729acc', '#29d698', '#e384e3', '#2fbfde', '#51b858', '#f76fa4', '#eda63b', '#970097', '#3c3cff', '#2c8080', '#e732e7', '#cec195', '#1d7a21', '#8b4513', '#e2e264'];
+  let abertos = {};
+  function etiqueta(l, id, o) {
+    const k = id + '/' + o.chave, v = mod(id).valores[o.chave], abre = el('button', 'etiqueta'), nomeDe = (o.valores.find((x) => x[0] === v) || ['', ''])[1];
+    const bola = (val) => { const i = el('i', 'bola' + (ETIQUETAS[val] ? '' : ' nada')); if (ETIQUETAS[val]) i.style.background = ETIQUETAS[val]; return i; };
+    abre.append(bola(v), el('span', '', nomeDe), Icones.icone('abre', 'seta'));
+    abre.setAttribute('aria-expanded', String(!!abertos[k])); abre.setAttribute('aria-label', tr('Cor: ' + o.nome) + ', ' + tr(nomeDe));
+    // Uma cartela por vez: abrir outra fecha a que estava.
+    abre.onclick = () => { const ja = abertos[k]; for (const x of o.valores.length ? Object.keys(abertos) : []) if (x.indexOf(id + '/') === 0) delete abertos[x]; if (!ja) abertos[k] = true; desenhar(); };
+    l.append(abre);
+    if (!abertos[k]) return;
+    const g = el('div', 'cartela'); l.classList.add('aberta');
+    for (const [val, n] of o.valores) {
+      const b = el('button', val === v ? 'ativo' : ''); b.append(bola(val)); b.title = tr(n); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(val === v));
+      b.onclick = () => { delete abertos[k]; mudar(id, { [o.chave]: val }, true); desenhar(); };
       g.append(b);
     }
-    const meu = cartao('custom', 'Meu tema', ['base', 'raised', 'border', 'highlight'].map((k) => v['customTheme.' + k] || v['customTheme.accent'] || '#333333'));
-    meu.onclick = () => { mudar(id, { [o.chave]: 'custom' }, true); desenhar(); };
-    g.append(meu);
-    c.append(g);
-    if (atual !== 'custom') {
-      const p = lista.find((x) => x.id === atual), b = botao('menor largo', 'lapis', 'Editar as cores desta paleta');
-      b.disabled = !p;
-      b.onclick = () => { const n = { [o.chave]: 'custom' }; for (const k of Mods.CORES) n['customTheme.' + k] = p[k] || ''; mudar(id, n, true); desenhar(); };
-      c.append(b);
-      return;
+    l.append(g);
+  }
+
+  // ---- Temas: os prontos e os da pessoa, que ficam guardados com nome (Sistema.temas). O que está em uso é sempre o "custom" do motor.
+  let meus = null, salvaTemas = null;
+  function temas(id) {
+    if (meus) return meus;
+    meus = (Sistema.temas && Sistema.temas.ler()) || null;
+    if (!meus) {
+      // Quem já tinha feito um tema, no tempo em que só cabia um, encontra ele aqui.
+      const v = mod(id).valores, cs = daLista(id).opcoes.filter((o) => /^customTheme\./.test(o.chave || ''));
+      meus = { atual: 0, lista: v.palette === 'custom' || cs.some((o) => v[o.chave] !== o.padrao) ? [{ nome: tr('Meu tema'), tema: Mods.temaTexto(v) }] : [] };
     }
-    const l = el('div', 'dupla'), copia = botao('menor', 'copiar', 'Copiar tema'), cola = botao('menor', 'colar', 'Colar tema');
-    copia.onclick = () => { copiar(Mods.temaTexto(mod(id).valores)); recado('Tema copiado', 'bom'); };
-    cola.onclick = () => { const t = area(); document.execCommand('paste'); const n = Mods.lerTema(t.value); t.remove(); if (!n) return recado('Copie um tema antes de colar', 'ruim'); mudar(id, n, true); desenhar(); recado('Tema colado', 'bom'); };
-    l.append(copia, cola);
-    c.append(l);
+    return meus;
+  }
+  function guardarTemas() { clearTimeout(salvaTemas); salvaTemas = setTimeout(() => { if (Sistema.temas && !Sistema.temas.gravar(meus)) recado('Não consegui salvar', 'ruim'); }, 200); }
+  // Mexeu numa cor com um tema seu em uso: é nele que ela fica.
+  function acompanharTema(id) {
+    const v = mod(id).valores, m = meus && v.palette === 'custom' && meus.lista[meus.atual];
+    if (m) { m.tema = Mods.temaTexto(v); guardarTemas(); }
+  }
+  function paleta(c, id, o) {
+    const v = mod(id).valores, atual = v[o.chave], T = temas(id), prontos = window.PALETAS || [], g = el('div', 'paletas'), p = el('div', 'paletas');
+    // Uma janelinha com as cores do tema: fundo, painel, borda e destaque.
+    const cartao = (nome, x, ativo, faz) => {
+      const b = el('button', ativo ? 'ativo' : ''), s = el('span', 'mini'), a = el('i'), d = el('i', 'traco'), n = el('small'); n.textContent = nome;
+      s.style.background = x.base; s.style.borderColor = x.border || x.raised; a.style.background = x.raised; d.style.background = x.highlight || x.accent || x.text || '#888';
+      s.append(a, d); b.append(s, n); b.title = nome; b.setAttribute('aria-pressed', String(ativo)); b.onclick = faz; return b;
+    };
+    const novo = (icone, texto, faz) => { const b = botao('novo', icone, texto); b.onclick = faz; return b; };
+    const usar = (i) => { T.atual = i; guardarTemas(); mudar(id, Object.assign({ [o.chave]: 'custom' }, Mods.lerTema(T.lista[i].tema)), true); desenhar(); };
+    const criar = (tema) => { let n = T.lista.length + 1; const nome = () => (n === 1 ? tr('Meu tema') : tr('Meu tema ' + n)); while (T.lista.some((x) => x.nome === nome())) n++; T.lista.push({ nome: nome(), tema }); usar(T.lista.length - 1); };
+    const cores = (texto) => { const r = {}, l = Mods.lerTema(texto) || {}; for (const k of Mods.CORES) r[k] = l['customTheme.' + k]; return r; };
+    T.lista.forEach((x, i) => g.append(cartao(x.nome, cores(x.tema), atual === 'custom' && i === T.atual, () => usar(i))));
+    g.append(novo('mais', 'Novo tema', () => {
+      const q = prontos.find((x) => x.id === atual), w = {};
+      for (const k of Mods.CORES) w['customTheme.' + k] = q ? q[k] || '' : v['customTheme.' + k];
+      criar(Mods.temaTexto(w));
+    }), novo('colar', 'Colar tema', () => {
+      const t = area(); document.execCommand('paste'); const n = Mods.lerTema(t.value); t.remove();
+      if (!n) return recado('Copie um tema antes de colar', 'ruim');
+      criar(Mods.temaTexto(n)); recado('Tema colado', 'bom');
+    }));
+    for (const x of prontos) p.append(cartao(x.id[0].toUpperCase() + x.id.slice(1), x, x.id === atual, () => { mudar(id, { [o.chave]: x.id }, true); desenhar(); }));
+    c.append(el('h3', '', 'Temas prontos'), p, el('h3', '', 'Meus temas'), g);
+    const eu = atual === 'custom' && T.lista[T.atual];
+    if (!eu) return;
+    const e = el('div', 'nome-tema'), n = el('input', 'escreve');
+    n.maxLength = 40; n.value = eu.nome; n.setAttribute('aria-label', tr('Nome do tema'));
+    n.onchange = () => { eu.nome = n.value.trim() || eu.nome; guardarTemas(); desenhar(); };
+    e.append(n, icone('copiar', 'Copiar tema', () => { copiar(Mods.temaTexto(mod(id).valores)); recado('Tema copiado', 'bom'); }),
+      icone('lixo', 'Apagar tema', () => { T.lista.splice(T.atual, 1); T.atual = 0; guardarTemas(); if (T.lista.length) usar(0); else { mudar(id, { [o.chave]: o.padrao }, true); desenhar(); } recado('Tema apagado', 'bom'); }));
+    c.append(e);
   }
 
   const area = (texto) => { const t = el('textarea', 'fora'); t.value = texto || ''; document.body.append(t); t.focus(); t.select(); return t; };
   const copiar = (texto) => { const t = area(texto); document.execCommand('copy'); t.remove(); };
 
-  function desenhar() { const p = parceiros.find((x) => x.id === tela); if (p) parceiro(p); else if (tela === '#quedas') quedas(); else if (tela === '#relato') relato(); else if (tela === '#ideia') ideias(); else if (tela === '#creditos') creditos(); else if (tela && mod(tela)) opcoes(tela); else lista(); }
+  function desenhar() { const p = parceiros.find((x) => x.id === tela); if (p) parceiro(p); else if (tela === '#quedas') quedas(); else if (tela === '#relato') relato(); else if (tela === '#teste') teste(); else if (tela === '#ideia') ideias(); else if (tela === '#creditos') creditos(); else if (tela === '#apoiar') apoiar(); else if (tela && mod(tela)) opcoes(tela); else lista(); }
 
   // O idioma é o escolhido no app; sem escolha, o do Premiere.
   let idioma = '';
@@ -370,6 +527,8 @@
     const reg = registro = await Sistema.ler(), trocou = falar(reg);
     const antes = mods;
     mods = Mods.montar(reg, versao, Sistema.pid());
+    if (Sistema.teste) { doTeste = await Sistema.teste(reg); $('#premiere').disabled = !doTeste; $('#premiere').title = doTeste ? tr('Teste desta versão') : ''; }
+    for (const m of mods) if (m.acao === 'barrado' && Sistema.avisos) { const p = Sistema.avisos.motivo(m.id, m.mesmo, premiereAqui(), Idioma.qual()); if (p) m.aviso = 'Desligado pelo criador: ' + p; }
     // O que ainda não foi gravado vale mais do que o que está no disco.
     for (const m of mods) if (pendentes[m.id]) Object.assign(m.valores, pendentes[m.id]);
     if (!tela || !antes.length || (trocou && tela !== '#relato' && tela !== '#ideia')) desenhar();
@@ -399,8 +558,9 @@
     await acompanhar();
   }
   // Vale só para esta versão do Premiere. Se ele cair logo depois, o modo seguro segura o mod.
-  async function insistir(m) {
-    if (!(await Sistema.gravar({ ['Config\\' + m.id]: { Mesmo: m.mesmo } }))) return recado('Não consegui salvar', 'ruim');
+  // Desligado pelo criador: vale só para esta versão do mod.
+  async function insistir(m, onde) {
+    if (!(await Sistema.gravar({ ['Config\\' + m.id]: { [onde || 'Mesmo']: m.mesmo } }))) return recado('Não consegui salvar', 'ruim');
     await acompanhar();
   }
   async function windhawk() {
@@ -435,7 +595,8 @@
   $('#voltar').append(Icones.icone('voltar'));
   $('#voltar').onclick = () => { ir(''); ler(); };
   addEventListener('focus', () => { if (parceiros.some((p) => p.id === tela)) desenhar(); if (!ocupado) ler(); });
-  $('#premiere').textContent = versao ? 'Premiere ' + versao : '';
+  $('#premiere').onclick = () => { if (doTeste) ir('#teste'); };
+  if (versao) $('#premiere').append(Icones.icone('premiere'), versao);
   for (const m of Mods.CATALOGO) Idioma.por(m.idiomas);
   falar({});
   (async () => {

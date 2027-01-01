@@ -59,7 +59,9 @@
       const e = aberto && String(st.Pid) === String(aberto) ? st.Motor : '';
       if (e === 'windhawk') { m.aviso = 'Ainda ligado pelo Windhawk'; m.acao = 'windhawk'; }
       else if (e === 'seguro') { m.aviso = st.Motivo === 'queda' ? 'Desligado por segurança: o Premiere caiu dentro dele' : 'Desligado por segurança: o Premiere fechou logo depois de carregá-lo'; m.acao = 'religar'; }
+      else if (e === 'barrado') { m.aviso = 'Desligado pelo criador: esta versão tem um problema'; m.acao = 'barrado'; m.mesmo = c.versao || ''; }
       else if (e === 'versao') m.aviso = 'Não funciona no Premiere ' + (aqui || 'aberto') + testado(c.premiere);
+      else if (e === 'falta') { m.aviso = 'Falta no Premiere ' + aqui + ' uma parte de que este mod precisa'; m.acao = 'mesmo'; m.mesmo = aqui; }
       else if (e === 'testar') { m.aviso = 'Ainda não testado no Premiere ' + aqui + testado(c.premiere); m.acao = 'mesmo'; m.mesmo = aqui; }
       else if (e === 'arquivo') m.aviso = 'O arquivo deste mod está incompleto ou foi trocado. Instale os mods de novo';
       else if (e === 'recusado' || e === 'erro') m.aviso = 'Não conseguiu carregar neste Premiere';

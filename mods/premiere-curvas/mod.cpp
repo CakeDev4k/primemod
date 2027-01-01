@@ -50,12 +50,17 @@ constexpr int kRegua = 26;               // a régua do Premiere, que o gráfico
 #endif
 constexpr wchar_t kChave[] = TH_CHAVE;
 
+// As mesmas palavras do script. vira: a virada que uma curva pronta criou; dobra: a ponta dela, reta só enquanto ela existir; mao: a
+// pessoa puxou o caminho, e ninguém mexe nele.
+enum { kVira = 2, kDobra, kMao };
+constexpr const char* kReto[] = {"", "reto", "vira", "dobra", "mao"};
 struct Chave {
     long long tk = 0, origem = 0;    // tempo do Premiere; origem: qual keyframe copiar
     double t = 0, v = 0;             // segundos desde o começo do clipe; número que o gráfico mostra
     int modo = kReta, bruto = -1;    // bruto: o tipo como o Premiere escreveu
     double a[4] = {0, 1.0 / 6, 0, 1.0 / 6};  // entrada (velocidade, influência), saída
     std::string txt;                 // o valor como o script escreveu
+    int reto = 0;                    // o caminho de uma Posição ali, pelo número em kReto
     bool sel = false;
 };
 struct Prop {
@@ -330,6 +335,7 @@ RECT g_rGraf{}, g_rTempo{}, g_rNota{}, g_rArea{}, g_rFaixa{};  // curva, régua,
 // Janela da vista: tempo em segundos, valor em fração da faixa de cada propriedade.
 double g_t0 = 0, g_t1 = 1, g_n0 = 0, g_n1 = 1;
 bool g_baixinho = false;          // o rodapé do Effect Controls até o 24: mais baixo, com os botões rentes à borda
+constexpr int kBaixo = 18;        // o que cabe nele: são 19 pixels entre a linha de cima, que é do Premiere, e a borda do painel
 bool g_cima = false;              // botão de abrir e fechar no alto, em vez do rodapé
 ULONGLONG g_moveu = 0, g_perguntou = 0;  // a agulha andou; pergunta sem resposta ainda
 bool g_perguntando = false;
@@ -915,7 +921,7 @@ void pintarBotao() {
     std::vector<D2D1_POINT_2F> p;
     double bx[] = {0, .7, .3, 1}, by[] = {0, 0, 1, 1};
     float a = (float)c.right;
-    for (int i = 0; i <= 20; i++) p.push_back({(float)(5 + (a - 10) * cub(bx, i / 20.)), (float)(c.bottom - (c.bottom < a ? 5 : 6) - (a - 12) * cub(by, i / 20.))});
+    for (int i = 0; i <= 20; i++) p.push_back({(float)(5 + (a - 10) * cub(bx, i / 20.)), (float)(c.bottom - (c.bottom < a ? 4 : 6) - (a - 12) * cub(by, i / 20.))});
     t.trilha(p, cor(g_aberto ? g_destaque : RGB(125, 125, 125)), 1.6f);
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
 }
@@ -1476,6 +1482,7 @@ bool nativoAndando() {
 bool nativo(const Dados& d, double hist);
 void aplicarNativo();
 void seguirMovidos(Dados& d, bool nossa);
+void nossas(const std::vector<Prop>& ps);
 
 void pedir() {
     if (nativoAndando()) return;  // no fim ele mesmo relê
@@ -1563,6 +1570,7 @@ void receber(const std::string& s) {
             if (k.modo != kReta && k.modo != kParada) k.modo = kBezier;
             for (int i = 0; i < 4; i++) k.a[i] = numero(c[5 + i]);
             k.txt = c[9];
+            if (c.size() >= 11) for (int i = 1; i < (int)std::size(kReto); i++) if (c[10] == kReto[i]) k.reto = i;
             k.origem = k.tk;
             auto& ks = d.ps.back().ks;
             if (ks.empty() || k.t > ks.back().t) ks.push_back(k);
@@ -1592,14 +1600,14 @@ void receber(const std::string& s) {
     if (g_deNovo) SetTimer(g_ctl, kRelogioLer, 120, nullptr);
 }
 
-bool igual(const Chave& a, const Chave& b) { return a.tk == b.tk && a.modo == b.modo && a.v == b.v && a.txt == b.txt && !memcmp(a.a, b.a, sizeof a.a); }
+bool igual(const Chave& a, const Chave& b) { return a.tk == b.tk && a.modo == b.modo && a.v == b.v && a.txt == b.txt && a.reto == b.reto && !memcmp(a.a, b.a, sizeof a.a); }
 bool igual(const Prop& a, const Prop& b) { return a.ks.size() == b.ks.size() && std::equal(a.ks.begin(), a.ks.end(), b.ks.begin(), [](const Chave& x, const Chave& y) { return igual(x, y); }); }
 std::string lista(const Prop& p) {
     std::string s;
     for (auto& k : p.ks) {
         s += (s.empty() ? "" : "|") + std::to_string(k.tk) + ":" + std::to_string(k.modo);
         for (double a : k.a) s += ":" + escrito(a);
-        s += ":" + std::to_string(k.origem) + ":" + k.txt;
+        s += ":" + std::to_string(k.origem) + ":" + k.txt + (k.reto && k.reto != kMao ? std::string(":") + kReto[k.reto] : "");
     }
     return s;
 }
@@ -1610,6 +1618,7 @@ void gravar(char tipo) {
     for (auto& p : g_d.ps) for (auto& v : g_antes) if (p.id == v.id && (g_mandadas.count(p.id) || !igual(p, v))) { s += "\t" + p.id + "\t" + lista(p) + "\t" + lista(v); if (tipo == 'V') g_mandadas.insert(p.id); }
     if (tipo == 'G') g_mandadas.clear();
     if (s.empty()) return;
+    nossas(g_d.ps);
     if (tipo == 'G' && g_ligado) g_gravando++;
     mandar(tipo + s);
 }
@@ -1636,32 +1645,118 @@ template <class F> void cadaTrecho(F f) {
     }
 }
 
+// As viradas que uma curva pronta criou saem antes de outra entrar: só as que ficam entre os dois keyframes que vão recebê-la.
+void tirarViradas() {
+    const int n = selecionados();
+    for (auto& p : g_d.ps) {
+        if (!ativa(p) || p.tipo != 1) continue;
+        std::vector<Chave> fica;
+        for (size_t i = 0; i < p.ks.size();) {
+            size_t j = i + 1;
+            while (j < p.ks.size() && p.ks[j].reto == kVira) j++;
+            const bool a = p.ks[i].sel, b = j < p.ks.size() && p.ks[j].sel, sai = j < p.ks.size() && (!n || (n == 1 ? a || b : a && b));
+            fica.insert(fica.end(), p.ks.begin() + i, sai ? p.ks.begin() + i + 1 : p.ks.begin() + j);
+            i = j;
+        }
+        if (fica.size() == p.ks.size()) continue;
+        p.ks = std::move(fica);
+        // A ponta que não tem mais virada do lado volta ao caminho de antes.
+        for (size_t i = 0; i < p.ks.size(); i++) if (p.ks[i].reto == kDobra && !(i && p.ks[i - 1].reto == kVira) && !(i + 1 < p.ks.size() && p.ks[i + 1].reto == kVira)) p.ks[i].reto = 0;
+        caminho(p, p);
+    }
+}
+// O caminho de uma Posição não anda para trás, então a curva que passa do ponto é partida em cada virada, com um keyframe ali. A bézier
+// continua a mesma: cada pedaço só anda para a frente, e na virada a velocidade é zero. O caminho passa reto pelo keyframe da virada,
+// porque o automático do Premiere daria uma volta a mais depois dele.
+// 1: partiu; 0: a curva não volta; -1: volta, mas o trecho é curto demais para um quadro só da virada.
+int passar(Prop& p, int i, const Curva& c) {
+    const Chave a = p.ks[i], b = p.ks[i + 1];
+    auto lugar = [](const Chave& k) { auto v = partir(k.txt, ','); return v.size() == 2 ? std::pair{numero(v[0]), numero(v[1])} : std::pair{0., 0.}; };
+    auto dist = [&](const Chave& x, const Chave& y) { auto [q, r] = lugar(x); auto [s, t] = lugar(y); return std::hypot(s - q, t - r); };
+    const double X[] = {0, std::max(c.x1, .001), std::min(c.x2, .999), 1}, Y[] = {0, c.y1, c.y2, 1}, T = b.t - a.t, D = dist(a, b);
+    // Onde o valor para de subir: as raízes da derivada.
+    const double q0 = Y[1], q1 = Y[2] - Y[1], q2 = 1 - Y[2], A = q0 - 2 * q1 + q2, B = 2 * (q1 - q0), d = B * B - 4 * A * q0;
+    if (D <= 0 || d <= 1e-9) return 0;
+    std::vector<double> us;
+    if (std::fabs(A) < 1e-9) us = {-q0 / B}; else us = {(-B - std::sqrt(d)) / (2 * A), (-B + std::sqrt(d)) / (2 * A)};
+    std::sort(us.begin(), us.end());
+    std::erase_if(us, [&](double u) { return !(u > 1e-3 && u < 1 - 1e-3) || std::min(std::fabs(cub(Y, u)), std::fabs(cub(Y, u) - 1)) < .003; });
+    if (us.empty()) return 0;
+    us.insert(us.begin(), 0.);
+    us.push_back(1);
+    const size_t n = us.size() - 1;
+    std::vector<double> ts(n + 1), vs(n + 1);
+    for (size_t k = 0; k <= n; k++) { vs[k] = cub(Y, us[k]); ts[k] = k == 0 ? a.t : k == n ? b.t : noQuadro(a.t + cub(X, us[k]) * T); }
+    for (size_t k = 0; k < n; k++) if (ts[k + 1] - ts[k] < std::max(g_d.quadro, .001) * .5) return -1;
+    std::vector<Chave> novos(n + 1, a);
+    novos[0] = a; novos[n] = b;
+    auto [ax, ay] = lugar(a);
+    auto [bx, by] = lugar(b);
+    for (size_t k = 1; k < n; k++) {
+        Chave& v = novos[k];
+        v.t = ts[k];
+        v.tk = a.tk + std::llround((ts[k] - a.t) * kTicks);
+        v.origem = a.origem;
+        v.modo = kBezier;
+        v.bruto = -1;
+        v.txt = escrito(ax + (bx - ax) * vs[k]) + "," + escrito(ay + (by - ay) * vs[k]);
+        v.reto = kVira;
+        v.sel = a.sel && b.sel;
+    }
+    for (size_t k = 0; k < n; k++) {
+        const double u0 = us[k], u1 = us[k + 1], h = (u1 - u0) / 3, W = cub(X, u1) - cub(X, u0), H = vs[k + 1] - vs[k], t = ts[k + 1] - ts[k];
+        auto poe = [&](double* o, double u, bool vira) { double i = std::clamp(h * dcub(X, u) / W, .001, 1.); o[0] = vira ? 0 : std::max(0., h * dcub(Y, u) / H) * std::fabs(H) * D / (i * t); o[1] = i; };
+        poe(novos[k].a + 2, u0, k > 0);
+        poe(novos[k + 1].a, u1, k + 1 < n);
+    }
+    // Saindo ou chegando de costas, um vizinho em outro lugar entortaria o caminho: aí ele também passa reto, a não ser que a pessoa o
+    // tenha puxado: o caminho dela vale mais.
+    if (vs[1] < 0 && i > 0 && dist(p.ks[i - 1], a) > 1e-9) if (!a.reto) novos[0].reto = kDobra;
+    if (vs[n - 1] > 1 && i + 2 < (int)p.ks.size() && dist(p.ks[i + 2], b) > 1e-9) if (!b.reto) novos[n].reto = kDobra;
+    p.ks.erase(p.ks.begin() + i, p.ks.begin() + i + 2);
+    p.ks.insert(p.ks.begin() + i, novos.begin(), novos.end());
+    return 1;
+}
 void aplicar(const Curva& c) {
     if (g_d.ps.empty()) return;
     comecar_mudanca();
-    int feitos = 0, sem = 0;
-    cadaTrecho([&](Prop& p, int i) {
-        if (!suaviza(p)) { sem++; return; }
+    tirarViradas();
+    int feitos = 0, sem = 0, curtos = 0;
+    std::vector<std::pair<Prop*, int>> trechos;
+    cadaTrecho([&](Prop& p, int i) { trechos.push_back({&p, i}); });
+    std::set<Prop*> partidas;
+    // De trás para a frente: uma virada nova não muda o número dos trechos que faltam.
+    for (size_t q = trechos.size(); q-- > 0;) {
+        Prop& p = *trechos[q].first;
+        const int i = trechos[q].second;
+        if (!suaviza(p)) { sem++; continue; }
         firmar(p, i);
         firmar(p, i + 1);
         Chave &a = p.ks[i], &b = p.ks[i + 1];
         double T = b.t - a.t, D = b.v - a.v, y1 = c.y1, y2 = c.y2;
-        // O caminho de uma Posição não anda para trás.
-        if (p.tipo == 1) { y1 = std::clamp(y1, 0., 1.); y2 = std::clamp(y2, 0., 1.); }
+        if (p.tipo == 1) {
+            const int r = passar(p, i, c);
+            if (r > 0) { partidas.insert(&p); feitos++; continue; }
+            curtos += r < 0;
+            y1 = std::clamp(y1, 0., 1.); y2 = std::clamp(y2, 0., 1.);
+        }
         double x1 = std::max(c.x1, .001), x2 = std::max(1 - c.x2, .001);
         a.a[2] = D * y1 / x1 / T;
         a.a[3] = x1;
         b.a[0] = D * (1 - y2) / x2 / T;
         b.a[1] = x2;
         feitos++;
-    });
+    }
+    for (Prop* p : partidas) caminho(*p, *p);
     if (!feitos) g_erro = sem ? "O Premiere não suaviza este tipo" : "Selecione keyframes vizinhos";
+    else if (curtos) g_erro = "Trecho curto demais para passar do ponto";
     terminar();
 }
 
 void tipoDe(int id) {
     if (g_d.ps.empty()) return;
     comecar_mudanca();
+    tirarViradas();
     bool todos = !selecionados();
     int sem = 0, feitos = 0;
     for (auto& p : g_d.ps) {
@@ -1820,7 +1915,13 @@ void seguirMovidos(Dados& d, bool nossa) {
     g_ult = d.ps;
     if (g_valeram.size() > 20000) g_valeram.clear();
     if (g_inteiras.size() > 20000) g_inteiras.clear();
-    for (auto& p : d.ps) if (suaviza(p)) { g_inteiras.insert(retrato(p)); if (g_retas) for (auto& k : p.ks) g_valeram.insert(estado(p, k)); }
+    nossas(d.ps);
+}
+// O que sai daqui já fica anotado como nosso, sem esperar a resposta: se a pessoa aplica uma curva e em seguida arrasta a agulha para
+// ver, a resposta chega no meio do arrasto e é deixada de lado. A leitura seguinte não saberia de quem é a mudança, e a curva que ela
+// acabou de escolher voltava para a suave.
+void nossas(const std::vector<Prop>& ps) {
+    for (auto& p : ps) if (suaviza(p)) { g_inteiras.insert(retrato(p)); if (g_retas) for (auto& k : p.ks) g_valeram.insert(estado(p, k)); }
 }
 // Refaz as propriedades a partir de g_antes, passando cada keyframe selecionado por f(prop, tempo, valor).
 template <class F> void refazer(bool vira, F f) {
@@ -1920,6 +2021,7 @@ void criar(int ip, double t) {
         if (t <= p.ks[i].t || t >= p.ks[i + 1].t) continue;
         comecar_mudanca();
         Chave n = p.ks[i];
+        n.reto = 0;
         n.tk = p.ks[i].tk + std::llround((t - p.ks[i].t) * kTicks);
         n.t = t;
         if (p.ks[i].modo != kParada && suaviza(p)) {
@@ -2930,9 +3032,9 @@ void posicionar() {
     SetWindowPos(g_graf.h, HWND_TOP, g.left, g.top, g.right - g.left, g.bottom - g.top, f | (g_aberto && g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     // No rodapé do Premiere, à esquerda dos botões dele, ou no canto de cima da barra. O
     // lugar é o mesmo com o gráfico aberto ou fechado.
-    POINT b = g_cima ? POINT{std::max(0L, g.right - 30), g.top + 4} : POINT{std::max(cli.right - (g_baixinho ? 120 : 138), std::min(110L, cli.right - lado)), std::max(0L, cli.bottom - (g_baixinho ? 20 : 31))};
+    POINT b = g_cima ? POINT{std::max(0L, g.right - 30), g.top + 4} : POINT{std::max(cli.right - (g_baixinho ? 120 : 138), std::min(110L, cli.right - lado)), std::max(0L, cli.bottom - (g_baixinho ? kBaixo + 1 : 31))};
     if (g_aberto && g_vale) SetTimer(g_ctl, kRelogioAgulha, 33, nullptr); else KillTimer(g_ctl, kRelogioAgulha);
-    SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, g_baixinho && !g_cima ? 20 : lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+    SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, g_baixinho && !g_cima ? kBaixo : lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     porFaixa();
     olharMarcados();
     repintar();
@@ -3433,9 +3535,24 @@ LRESULT WINAPI EntregaA_Hook(const MSG* m) { return m && !g_fim && !g_soMeus && 
 
 using BeginPaint_t = decltype(&BeginPaint);
 BeginPaint_t BeginPaint_Original;
+// A janela do painel pinta por cima das que estão dentro dela: a cada mudança, a lista do Premiere aparecia no lugar do gráfico por um ou
+// dois quadros. Aqui o lugar das nossas sai do desenho dela. Não pelo estilo da janela: com ele, uma mudança que só mexesse embaixo do
+// gráfico não geraria desenho nenhum, e é o desenho que avisa que é hora de reler.
+void poupar(HWND pai, HDC d) {
+    bool algum = false;
+    for (HWND f : {g_graf.h, g_bot.h, g_rod.h, g_faixa.h, g_anc.h}) {
+        RECT r;
+        if (!f || GetParent(f) != pai || !IsWindowVisible(f) || !GetWindowRect(f, &r)) continue;
+        MapWindowPoints(nullptr, pai, (POINT*)&r, 2);
+        algum |= ExcludeClipRect(d, r.left, r.top, r.right, r.bottom) != ERROR;
+    }
+    // Na região de fora: a de dentro é do Premiere, que pode trocá-la no meio do desenho.
+    if (algum) SetMetaRgn(d);
+}
 HDC WINAPI BeginPaint_Hook(HWND h, PAINTSTRUCT* p) {
     HDC d = BeginPaint_Original(h, p);
     t_pintando = h;
+    if (d && h && h == g_pai && g_ctl && !g_fim) poupar(h, d);
     // O F1 vale antes de o Effect Controls aparecer: começa com a janela principal.
     if (!g_ctl && !g_fim) if (HWND r = GetAncestor(h, GA_ROOT); r && GetWindowThreadProcessId(r, nullptr) == GetCurrentThreadId() && itemDoPainel(GetMenu(r))) comecar();
     // O painel mudou (outro clipe, outro keyframe, agulha): relê quando sossegar.

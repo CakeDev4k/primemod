@@ -92,3 +92,69 @@ test('entre pedir as alças ao motor e gravar, nada lê um keyframe', () => {
   assert.equal(trechos.length, 3);
   for (const x of trechos) assert.doesNotMatch(x, /porTipo|semTipo|getValueAt|lerChave|getKeys/);
 });
+
+// Um Premiere com um clipe e a Posição animada. O motor de mentira faz o que o de verdade faz: lê o keyframe na leitura, e no "mudar"
+// troca tempo, tipo, alças e caminho da cópia que o setValueAtKey está gravando. Entre o "juntar" e o "pronto" nada muda no projeto.
+function comPosicao(chaves) {
+  const ks = new Map(chaves.map((k) => [k.tk, { a: [0, 1 / 6, 0, 1 / 6], modo: 5, caminho: 'auto', ...k }]));
+  let pedido = null, resposta = null, guardadas = null;
+  const faz = (f) => { if (guardadas) guardadas.push(f); else f(); };
+  const nomes = { auto: 0, reto: 1, vira: 2, dobra: 3, mao: 4 };
+  class ExternalObject {
+    thAlcas(p) {
+      const [c, ...n] = p.split(' ');
+      if (c === 'fim') { const r = resposta; pedido = resposta = null; return r || 'null'; }
+      if (c === 'juntar') guardadas = [];
+      if (c === 'levar') return String(guardadas.length);
+      if (c === 'pronto') { const g = guardadas; guardadas = null; g.forEach((f) => f()); return String(g.length); }
+      if (['ler', 'gravar', 'mudar'].includes(c)) { pedido = { c, n }; resposta = null; }
+      return '{}';
+    }
+  }
+  const lista = () => [...ks.keys()].sort((a, b) => a - b).map((ticks) => ({ ticks }));
+  const pr = {
+    displayName: 'Position', isTimeVarying: () => true, areKeyframesSupported: () => true, getKeys: lista, setTimeVarying() {}, removeKey: (t) => { const tk = String(t.ticks); faz(() => ks.delete(tk)); },
+    getValueAtKey(t) { const k = ks.get(String(t.ticks)); assert.equal(pedido?.c, 'ler'); resposta = JSON.stringify({ modo: k.modo, extra: 0, alcas: k.a, cru: '', reto: nomes[k.caminho], classe: 'x' }); return k.v; },
+    setInterpolationTypeAtKey(t, i) { const k = ks.get(String(t.ticks)), a = pedido?.n.map(Number) || k.a; if (pedido) { resposta = '{}'; pedido = null; } faz(() => { k.a = a; k.modo = i; }); },
+    setValueAtKey(t, v) {
+      const de = ks.get(String(t.ticks)), [tk, modo, a, b, c, d, extra] = pedido.n;
+      let caminho = de.caminho;
+      if (extra === 'auto') caminho = de.caminho === 'auto' || de.caminho === 'mao' ? de.caminho : 'auto'; else if (extra) caminho = extra;
+      const novo = { tk, v: [...v], modo: Number(modo), a: [a, b, c, d].map(Number), caminho }; faz(() => ks.set(tk, novo)); resposta = '{}'; pedido = null;
+    },
+  };
+  const t = (ticks) => ({ ticks: String(ticks) });
+  const clipe = { nodeId: 'n1', name: 'Clipe', inPoint: t(0), start: t(0), end: t(1e15), isSelected: () => true, components: Object.assign([{ matchName: 'AE.ADBE Motion', displayName: 'Motion', properties: Object.assign([pr], { numItems: 1 }) }], { numItems: 1 }) };
+  const faixas = (...c) => Object.assign([{ clips: Object.assign(c, { numItems: c.length }), isLocked: () => false }], { numTracks: 1 });
+  const seq = { timebase: '10160640000', getPlayerPosition: () => t(0), zeroPoint: '0', videoDisplayFormat: 100, videoTracks: faixas(clipe), audioTracks: faixas(), getSelection: () => [clipe] };
+  const dolar = { thresholdMotor: 'C:/motor.dll' };
+  vm.runInNewContext(codigo, { $: dolar, app: { version: '26.5.0', project: { activeSequence: seq }, enableQE() {} }, qe: { project: {} }, ExternalObject, File: class { exists = true; }, Time: class {}, isFinite, parseInt, Number, String, Math, Array, Error });
+  return { ks, pede: (linha) => { const r = JSON.parse(dolar.thresholdMods.grafico({ linha, dll: 'C:/motor.dll' })); assert.ok(r.ok, r.erro); return r; } };
+}
+const ida = '0:5:0:0.166666667:3:0.34:0:0,0', chega = '1016064000000:5:0:0.3:0:0.166666667:1016064000000:0.3,0.4';
+test('a virada de uma curva pronta é gravada reta, lida de volta como nossa, e sai inteira', () => {
+  const p = comPosicao([{ tk: '0', v: [0, 0], caminho: 'auto' }, { tk: '1016064000000', v: [0.3, 0.4], caminho: 'auto' }, { tk: '2032128000000', v: [0.9, 0.1], caminho: 'auto' }]);
+  const ler = () => p.pede('L').texto.split('\n').filter((l) => l[0] === 'K').map((l) => l.split('\t'));
+  const antes = ler();
+  assert.deepEqual(antes.map((k) => [k.length, k[10]]), [[11, ''], [11, ''], [11, '']]);
+  const era = antes.map((k) => [k[1], k[4], ...k.slice(5, 9), k[1], k[9]].join(':')), resto = era[2];
+  const id = p.pede('L').texto.split('\n').find((l) => l[0] === 'P').split('\t')[1];
+  const vai = [ida, '508032000000:5:0:0.3:0:0.3:0:0.33,0.44:vira', chega + ':dobra', resto];
+  p.pede(['G', id, vai.join('|'), era.join('|')].join('\t'));
+  assert.deepEqual([...p.ks.values()].map((k) => [k.tk, k.caminho]).sort((a, b) => a[0] - b[0]), [['0', 'auto'], ['508032000000', 'vira'], ['1016064000000', 'dobra'], ['2032128000000', 'auto']]);
+  const depois = ler();
+  assert.deepEqual(depois.map((k) => k[10]), ['', 'vira', 'dobra', '']);
+  assert.deepEqual(p.ks.get('508032000000').v, [0.33, 0.44]);
+  const como = depois.map((k) => [k[1], k[4], ...k.slice(5, 9), k[1], k[9], ...(k[10] ? [k[10]] : [])].join(':'));
+  p.pede(['G', id, [ida, chega, resto].join('|'), como.join('|')].join('\t'));
+  assert.deepEqual([...p.ks.values()].map((k) => [k.tk, k.caminho]).sort((a, b) => a[0] - b[0]), [['0', 'auto'], ['1016064000000', 'auto'], ['2032128000000', 'auto']]);
+});
+test('um caminho puxado à mão é avisado ao gráfico e nunca é trocado', () => {
+  const p = comPosicao([{ tk: '0', v: [0, 0], caminho: 'mao' }, { tk: '1016064000000', v: [0.3, 0.4], caminho: 'reto' }]);
+  const t = p.pede('L').texto.split('\n'), id = t.find((l) => l[0] === 'P').split('\t')[1], ks = t.filter((l) => l[0] === 'K').map((l) => l.split('\t'));
+  assert.deepEqual(ks.map((k) => k[10]), ['mao', 'reto']);
+  const era = ks.map((k) => [k[1], k[4], ...k.slice(5, 9), k[1], k[9], ...(k[10] === 'reto' ? ['reto'] : [])].join(':'));
+  p.pede(['G', id, [ida.replace(':0,0', ':0.1,0'), chega + ':reto'].join('|'), era.join('|')].join('\t'));
+  assert.deepEqual([p.ks.get('0').caminho, p.ks.get('1016064000000').caminho], ['mao', 'reto']);
+  assert.deepEqual(p.ks.get('0').v, [0.1, 0]);
+});

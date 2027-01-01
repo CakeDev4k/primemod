@@ -219,6 +219,16 @@ globalThis.Cenas = (() => {
     s += aperta('Ctrl + C', 510, 80, .9, 2.1) + aperta('Ctrl + V', 510, 300, 2.7, 4.2);
     return s + mouse(...passeio(t, [[0, 600, 200], [.7, 350, 120], [1.6, 350, 120], [2.3, 470, 270], [9, 470, 270]]), t, [.75, 2.4]) + balao('Entrou na agulha, sem apagar nada', 320, 334, true, vai(t, 3.4, 3.6));
   }
+  function inserir(t, com) {
+    const z = 42, foi = com && t > 4.3, nasce = [['V1', 4, 3, 'Camada de ajuste', COR.titulo, '', true]], bx = X0 + 5.4 * z, by = 262;
+    const seq = [['V1', 0, 4, 'neon.mp4', COR.video, foto('')], ['V1', 7, 5, 'raios.mp4', COR.video, foto('', 'raios')], ...(foi ? nasce : [])];
+    let s = tela + tempo(z, 0, 2, { ...BAIXO, faixas: [['V2', 34, { alvo: false }], ['V1', 34]], alt: { V2: 34, V1: 34 }, som: false, seq });
+    if (!com) return s + balao(t < 1.4 ? 'Um buraco para preencher' : 'Criar no Projeto, achar, arrastar', 320, 150, false, vai(t, .2, .4));
+    const sub = t > 2 ? 0 : -1, m = some(t, 1, 4.3);
+    s += g(menu(bx, 60, 170, ['Ripple Delete', 'Criar aqui', 'Importar aqui'], 1, t > 1.7 ? 1 : -1), m);
+    s += g(menu(bx - 178, 82, 176, ['Camada de ajuste', 'Null', 'Cor sólida', 'Texto', 'Nova sequência'], 0, t > 3.1 ? 0 : sub - 1), some(t, 2, 4.3));
+    return s + mouse(...passeio(t, [[0, 560, 330], [.8, bx, by], [1.1, bx, by], [1.8, bx + 60, 96], [2.3, bx + 60, 96], [3, bx - 80, 96], [9, bx - 80, 96]]), t, [.9, 4]) + balao('Do tamanho do buraco', 200, 190, true, vai(t, 4.5, 4.7));
+  }
   const PESO = [['V3', 'estabilizado.mp4', 'Warp Stabilizer', 210, 1], ['V2', 'abertura', 'nest e Lumetri', 96, .46], ['V2', 'coroa.png', 'imagem 8K', 41, .2], ['V1', 'b-roll.mp4', 'vídeo', 12, .06]], calor = (k) => (k > .8 ? '#e8423e' : k > .3 ? '#f0ba46' : k > .1 ? '#a8c25c' : '#5cc882');
   function raiox(t, com) {
     const seq = [['V3', 7, 4.4, 'estabilizado.mp4', COR.video, foto('', 'raios')], ['V2', 1, 3, 'abertura', '#3c8f43', TITULO], ['V2', 4.6, 2.2, 'coroa.png', COR.imagem, FCOROA], ['V1', 0, 12, 'b-roll.mp4', COR.video, foto('')]], z = 42, foi = com && t > 6.1, ag = com ? (foi ? 9 : 2) : t < 1.2 ? 6 + t * 1.2 : 7.44 + Math.floor((t - 1.2) * 2.5) * .16;
@@ -306,6 +316,6 @@ globalThis.Cenas = (() => {
     'timeline-suave': { f: suave, dura: [4.4, 4.8] }, 'zoom-na-roda': { f: zoom, dura: [3, 5.2] }, 'arrastar-no-meio': { f: meioBotao, dura: [2.8, 3.2] }, 'agulha-no-clique': { f: clique, dura: [2.8, 3.2] },
     'quadro-a-quadro': { f: porQuadro, dura: [2.9, 3.4] }, 'tocar-sem-parar': { f: tocar, dura: [3, 4.2] }, 'solo-de-video': { f: solo, dura: [5, 4.6] }, 'expressoes': { f: expressoes, dura: [2.2, 8.2] },
     'null-e-ajuste': { f: (t, com) => (!com ? nulo(t, false) : t < 6.4 ? nulo(t, true) : pausa(t - 6.4)), dura: [2.6, 12] }, 'cor-automatica': { f: cores, dura: [1.8, 5] }, 'minimapa': { f: mapa, dura: [2.2, 5.2] }, 'miniatura': { f: miniatura, dura: [4.4, 5.2] },
-    'selos-do-parent': { f: selos, dura: [2.2, 5.2] }, 'alinhar': { f: alinhar, dura: [2.4, 7] }, 'colar-arquivos': { f: colarArq, dura: [2.8, 5.4] }, 'raio-x': { f: raiox, dura: [3, 8] }, 'menus': { f: menusBonitos, dura: [3.2, 7.6] },
+    'selos-do-parent': { f: selos, dura: [2.2, 5.2] }, 'alinhar': { f: alinhar, dura: [2.4, 7] }, 'colar-arquivos': { f: colarArq, dura: [2.8, 5.4] }, 'inserir': { f: inserir, dura: [2.8, 6] }, 'raio-x': { f: raiox, dura: [3, 8] }, 'menus': { f: menusBonitos, dura: [3.2, 7.6] },
   };
 })();
