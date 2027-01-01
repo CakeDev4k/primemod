@@ -43,7 +43,7 @@ export function criar({ pasta = PASTA, env = process.env, pid = process.pid, est
     const vez = randomUUID(), eu = { vez, pid, quem, desde };
     const senha = `espera-${String(eu.desde).padStart(15, '0')}-${vez}.json`, ficha = path.join(pasta, senha), novo = path.join(pasta, `novo-${vez}`);
     // Escrito à parte e posto no lugar já inteiro: ninguém lê pela metade.
-    fs.writeFileSync(novo, JSON.stringify(eu)); fs.renameSync(novo, ficha);
+    const por = () => { fs.writeFileSync(novo, JSON.stringify(eu)); fs.renameSync(novo, ficha); }; por();
     let dito = '', ultimo = Date.now();
     try {
       for (;;) {
@@ -53,6 +53,8 @@ export function criar({ pasta = PASTA, env = process.env, pid = process.pid, est
           if (fs.existsSync(dono) && morto(dono, d)) some(dono);
           try { fs.linkSync(ficha, dono); break; } catch (e) { if (e.code !== 'EEXIST' && e.code !== 'EPERM' && e.code !== 'EBUSY') throw e; }
         }
+        // Uma cópia com a fila antiga apaga a ficha que não conseguiu ler, e quem a perdeu esperaria para sempre. Volta com a mesma hora, ao mesmo lugar.
+        if (!fs.existsSync(ficha)) try { por(); } catch { some(novo); }
         const d = le(dono), t = d ? `${d.quem} (processo ${d.pid})` : 'outra prova', n = f.findIndex((x) => x.arquivo === senha), texto = `Premiere em uso por ${t}. Esperando a vez${n > 0 ? `, ${n} na frente` : ''}`;
         if (texto !== dito) diz(dito = texto);
         if (Date.now() - eu.desde > prazo) throw new Error(`O Premiere não ficou livre em ${Math.round(prazo / 60000)} min: ${t}`);

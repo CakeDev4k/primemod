@@ -205,6 +205,9 @@ test('fila: quem não pôde usar a vez volta ao lugar dele, e ficha que não se 
   const b = await novo().entrar('na vez'), le = fs.readFileSync, lista = fs.readdirSync, ruim = () => { throw Object.assign(new Error('UNKNOWN: unknown error'), { code: 'UNKNOWN' }); };
   const c = novo().entrar('espera', { prazo: 5000 }); fs.readFileSync = ruim; fs.readdirSync = ruim; try { await new Promise((f) => setTimeout(f, 80)); } finally { fs.readFileSync = le; fs.readdirSync = lista; }
   assert.equal(novo().estado().dono.quem, 'na vez'); b(); (await c)();
+  // Outra conversa apagou a ficha de quem espera: ela volta, e a vez chega.
+  const e = await novo().entrar('na vez'), g = novo().entrar('sem ficha', { prazo: 3000 }); await new Promise((f) => setTimeout(f, 40)); for (const n of fs.readdirSync(d)) if (n.startsWith('espera-')) fs.unlinkSync(path.join(d, n));
+  await new Promise((f) => setTimeout(f, 60)); assert.deepEqual(novo().estado().espera.map((x) => x.quem), ['sem ficha']); e(); (await g)(); assert.ok(!fs.readdirSync(d).some((n) => n.startsWith('novo-')));
   // Apagada e presa pelo Windows: aparece na pasta e não abre. Quem vem atrás passa.
   fs.writeFileSync(path.join(d, 'espera-000000000000001-presa.json'), '{}'); fs.readFileSync = (f, ...o) => (String(f).includes('presa') ? ruim() : le(f, ...o));
   try { (await novo().entrar('atrás da presa', { prazo: 2000 }))(); assert.deepEqual(novo().estado().espera, []); } finally { fs.readFileSync = le; }
