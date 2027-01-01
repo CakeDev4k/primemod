@@ -217,10 +217,31 @@ summary:hover { color: var(--text); }
 .caiu button:hover { color: var(--text); }
 .caiu .cresce { padding-left: 0; text-align: left; }
 .caiu .some { margin-right: -6px; }
-.mudou { margin: 8px 0 0 16px; color: var(--soft); }
-.mudou li { padding: 2px 0; }
-.nota + .capa { margin-top: 8px; }
-.mudou li::marker { color: var(--muted); }
+.caiu.novo { padding: 5px 8px 5px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--soft); }
+.caiu.novo > .svg { width: 15px; height: 15px; margin-right: 8px; color: #ff8a8a; }
+.caiu.novo .cresce { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.caiu.novo button:not(.some) { flex: none; margin-left: 8px; padding: 3px 9px; border-radius: 6px; background: var(--raised); color: var(--text); }
+.caiu.novo button:not(.some):hover { background: #232327; }
+/* O que mudou: um cartão por mod, com o mesmo quadro de ícone da lista. */
+.capa.novo { padding: 0; overflow: hidden; }
+.novo .topo { padding: 12px; }
+.novo .quadro { margin-right: 4px; }
+.novo strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.versoes { display: flex; align-items: center; margin-top: 3px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.versoes .svg { width: 10px; height: 10px; margin: 0 4px; opacity: .7; }
+.versoes b { padding: 1px 7px; border-radius: 20px; background: #2b1113; color: #ff8a8a; font-size: 11px; font-weight: 600; }
+.mudou { padding: 5px 14px 9px; border-top: 1px solid var(--line); list-style: none; }
+.mudou li { position: relative; padding: 6px 0 6px 21px; color: var(--soft); line-height: 1.45; animation: chega .22s ease-out backwards; }
+.mudou li::before { content: ""; position: absolute; left: 3px; top: 9px; width: 9px; height: 5px; border: solid #ff8a8a; border-width: 0 0 1.8px 1.8px; transform: rotate(-45deg); }
+.mudou li:nth-child(2) { animation-delay: .05s; }
+.mudou li:nth-child(3) { animation-delay: .1s; }
+.mudou li:nth-child(n + 4) { animation-delay: .15s; }
+@keyframes chega { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .mudou li { animation: none; } }
+.quando { display: flex; align-items: center; margin: 12px 4px 0; color: var(--muted); }
+.quando::before { content: ""; flex: none; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--warn); }
+.quando.foi::before { background: var(--ok); }
+.quando .cresce { padding-left: 0; text-align: left; }
 .caiu .svg { display: block; width: 12px; height: 12px; }
 .solta { margin-top: 14px; }
 .capa > .menor + .menor { margin-left: 8px; }

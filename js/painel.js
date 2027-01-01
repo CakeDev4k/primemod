@@ -225,7 +225,7 @@
     const a = el('div', 'caiu'), ok = el('button', 'some'), nomes = n.mods.map((m) => tr(nome(m.id)));
     a.append(el('span', 'cresce', !feito ? 'Há uma atualização para instalar pelo app PrimeMod' : !nomes.length ? 'O painel foi atualizado' : nomes.length > 3 ? nomes.length + ' mods atualizados' : 'Atualizado: ' + nomes.join(', ')));
     if (!feito) { const b = el('button', '', 'Abrir'); b.onclick = () => { if (!s.abrir()) recado('Não achei o app PrimeMod neste computador', 'ruim'); }; a.append(b); }
-    else if (temMudanca(n.mods)) a.append(oQueMudou(n.mods, 'Já instalado', () => s.viu({ mods: [], painel: '' })));
+    else if (temMudanca(n.mods)) { doTopo(a, n.mods); a.append(oQueMudou(n.mods, 'Já instalado', () => s.viu({ mods: [], painel: '' }))); }
     ok.append(Icones.icone('limpar')); ok.setAttribute('aria-label', tr('Fechar')); ok.title = tr('Fechar');
     ok.onclick = () => { s.viu(feito ? { mods: [], painel: '' } : { dispensado: falta }); desenhar(); };
     a.append(ok); c.append(a);
@@ -243,22 +243,28 @@
     if (!chave || N.estado().dispensado === chave) return false;
     const sozinho = (registro.Config || {}).Atualizar !== '0', quando = sozinho ? 'Entra quando você fechar o Premiere' : 'Abra o app PrimeMod para atualizar', viu = () => N.anotar({ dispensado: chave });
     const a = el('div', 'caiu'), ok = el('button', 'some'), diz = el('span', 'cresce', l.length > 1 ? l.length + ' mods com versão nova' : 'Versão nova: ' + tr(nome(l[0].id)));
-    diz.title = tr(quando); a.append(diz);
+    diz.title = tr(quando); a.append(diz); doTopo(a, l);
     if (temMudanca(l)) a.append(oQueMudou(l, quando, viu));
     ok.append(Icones.icone('limpar')); ok.setAttribute('aria-label', tr('Fechar')); ok.title = tr('Fechar'); ok.onclick = () => { viu(); desenhar(); };
     a.append(ok); c.append(a);
     return true;
   }
+  // A linha do topo ganha o ícone do mod e vira um botão só: há uma coisa a ler, e não um aviso a dispensar.
+  const doTopo = (a, l) => { a.className = 'caiu novo'; a.prepend(Icones.icone(l.length === 1 ? Icones.doMod(Mods.CATALOGO.find((m) => m.id === l[0].id) || {}).icone : 'etiqueta')); };
   let mudou = { mods: [], quando: '' };
   function mudancas() {
     const c = $('#corpo'); c.textContent = '';
-    barra('O que mudou'); c.append(el('p', 'nota', mudou.quando));
+    barra('O que mudou');
     for (const m of mudou.mods) {
-      const a = el('section', 'capa'), u = el('ul', 'mudou'), v = el('small'); v.textContent = m.de ? m.de + ' → ' + m.para : m.para;
+      const a = el('section', 'capa novo'), u = el('ul', 'mudou'), v = el('span', 'versoes'), t = el('div', 'topo'), x = el('div', 'cresce'), q = quadro(Mods.CATALOGO.find((k) => k.id === m.id) || {}, true, 'grande'), nova = document.createElement('b');
+      nova.textContent = m.para; if (m.de) v.append(m.de, Icones.icone('abre')); v.append(nova); x.append(el('strong', '', nome(m.id)), v); t.append(q, x);
       // Já vêm no idioma da pessoa: não passam pelo tradutor.
       for (const t of m.textos) { const i = document.createElement('li'); i.textContent = t; u.append(i); }
-      a.append(el('b', '', nome(m.id)), v); if (m.textos.length) a.append(u); c.append(a);
+      a.append(t); if (m.textos.length) a.append(u); c.append(a);
     }
+    const q = el('div', 'quando' + (mudou.quando === 'Já instalado' ? ' foi' : '')); q.append(el('span', 'cresce', mudou.quando));
+    if (mudou.quando === 'Abra o app PrimeMod para atualizar') { const b = el('button', 'menor', 'Abrir'); b.onclick = () => { if (!Sistema.atualizacao.abrir()) recado('Não achei o app PrimeMod neste computador', 'ruim'); }; q.append(b); }
+    c.append(q);
   }
   // Na primeira abertura de cada versão, uma linha apagada pergunta uma vez, e aceita um não.
   function convidar(c) {
