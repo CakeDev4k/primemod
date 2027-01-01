@@ -239,6 +239,23 @@ fn keyframe_da_acao(e: &mut Exe) -> Option<usize> {
     (le(onde) && le(onde + 16) && (dados + onde) % 8 == 0 && (8..0x80).contains(&(dados + onde))).then_some((dados + onde) / 8)
 }
 
+/// O mesmo do 24 em diante. Lá a função que a faz também passa o endereço dos dados a outra, mas o keyframe, o contador dele e o tempo
+/// são os três últimos campos deles, e nem sempre no mesmo lugar: palavra 6 no 24.0, no 26.5 e no 27.0.1, e 7 no 25.5.0.
+fn keyframe_ao_lado(e: &mut Exe) -> Option<usize> {
+    let f = e.virtual_de("?$Action@VComponentAddKeyframeAction@BE@@@BE@@", Some(0), 0, 0)?;
+    let ins = e.codigo(f, 0xc0)?;
+    let i = ins.iter().position(|x| x.mnemonic() == Mnemonic::Lea && x.op0_register() == Register::RCX && !matches!(x.memory_base(), Register::RSP | Register::RBP | Register::RIP))?;
+    let dados = ins[i].memory_displacement64() as usize;
+    let g = ins[i..].iter().take(4).find(|x| x.is_call_near())?.near_branch64() as usize;
+    let ins = e.codigo(g, 0xc0)?;
+    let este = ins.iter().take(16).find(|x| x.mnemonic() == Mnemonic::Mov && x.op1_register() == Register::RCX && x.op0_register().is_gpr64())?.op0_register();
+    // Cada campo é lido, ou tem o endereço passado adiante.
+    let usa: Vec<usize> = ins.iter().filter(|x| matches!(x.mnemonic(), Mnemonic::Mov | Mnemonic::Lea) && x.op0_register().is_gpr64() && x.op1_kind() == OpKind::Memory && x.memory_base() == este)
+        .map(|x| x.memory_displacement64() as usize).collect();
+    let onde = usa.iter().max()?.checked_sub(16)?;
+    (usa.contains(&onde) && (dados + onde) % 8 == 0 && (8..0x80).contains(&(dados + onde))).then_some((dados + onde) / 8)
+}
+
 /// O arquivo do Premiere em que uma parte mora: a DLL dela ou, nas versões de um arquivo só, o próprio programa.
 pub fn parte(exe: &std::path::Path, dll: &str) -> std::path::PathBuf { let d = exe.with_file_name(dll); if d.is_file() { d } else { exe.to_path_buf() } }
 
@@ -262,8 +279,9 @@ pub fn achar(exe: &std::path::Path) -> Option<Pontos> {
     // Um sinal de cada geração é uma versão que não conhecemos.
     if curta != (conta == Conta::NoObjeto) { return None; }
     let mut f = Exe::abrir(&fundo)?;
+    // Sem achar o lugar do keyframe do 24 em diante, fica o mais comum: quem grava confere tudo antes, e no lugar errado só recusa.
     let (raiz, lista, keyframe) = match conta {
-        Conta::AoLado => (f.virtual_de("Executor@BE@@", None, 14, 1)?, lista_da_composta(&mut f)?, 6),
+        Conta::AoLado => (f.virtual_de("Executor@BE@@", None, 14, 1)?, lista_da_composta(&mut f)?, keyframe_ao_lado(&mut f).unwrap_or(6)),
         Conta::NoObjeto => (f.virtual_de("Executor@BE@@", None, 19, 6)?, lista_de_ponteiros(&mut f)?, keyframe_da_acao(&mut f)?),
     };
     Some(Pontos { pega: Ponto::novo(&script, pega)?, aplica, raiz: Ponto::novo(&fundo, raiz)?, lista, conta, keyframe })
@@ -284,15 +302,16 @@ impl Ponto {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pontos { pub pega: Ponto, pub aplica: Ponto, pub raiz: Ponto, pub lista: usize, pub conta: Conta, pub keyframe: usize }
 impl Pontos {
-    // Do 24 em diante o que se guarda é o mesmo de sempre, e vale o que uma versão anterior do motor já guardou.
     fn escrito(&self) -> String {
         let t = [&self.pega, &self.aplica, &self.raiz].map(|p| format!("{:x}@{}", p.rva, p.arquivo)).join("|") + &format!("|{:x}", self.lista);
-        if self.conta == Conta::NoObjeto { t + &format!("|objeto|{:x}", self.keyframe) } else { t }
+        t + &format!("|{}|{:x}", if self.conta == Conta::NoObjeto { "objeto" } else { "lado" }, self.keyframe)
     }
     fn lido(t: &str) -> Option<Pontos> {
         let (a, b, c, l, conta, keyframe) = match t.split('|').collect::<Vec<_>>()[..] {
-            [a, b, c, l] => (a, b, c, l, Conta::AoLado, 6),
-            [a, b, c, l, "objeto", k] => (a, b, c, l, Conta::NoObjeto, usize::from_str_radix(k, 16).ok().filter(|k| (1..16).contains(k))?),
+            // O motor 0.3.0 não guardava o lugar do keyframe. Num arquivo só é sempre 6, e procurar de novo levaria segundos; em DLLs é
+            // 6 no 24.0 e 7 no 25.5.0, e leva um décimo.
+            [a, b, c, l] if !c.ends_with("@Backend.dll") => (a, b, c, l, Conta::AoLado, 6),
+            [a, b, c, l, conta @ ("objeto" | "lado"), k] => (a, b, c, l, if conta == "lado" { Conta::AoLado } else { Conta::NoObjeto }, usize::from_str_radix(k, 16).ok().filter(|k| (1..16).contains(k))?),
             _ => return None,
         };
         let um = |p: &str| { let (r, a) = p.split_once('@')?; Some(Ponto { arquivo: a.to_string(), rva: usize::from_str_radix(r, 16).ok()? }) };
@@ -322,7 +341,7 @@ static APLICA: AtomicUsize = AtomicUsize::new(0);
 static RAIZ_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 /// Onde a ação composta guarda a lista: +0x10 no 2020, no 2026 e no 2027, +0x18 no 2024.
 static LISTA: AtomicUsize = AtomicUsize::new(0);
-/// Em que palavra da ação "adicionar keyframe" ele fica: 3 no 2020, 6 depois. O contador dele e o tempo vêm em seguida.
+/// Em que palavra da ação "adicionar keyframe" ele fica: 3 no 2020, 7 no 2025, 6 nos outros. O contador dele e o tempo vêm em seguida.
 static KEYFRAME: AtomicUsize = AtomicUsize::new(6);
 static NO_OBJETO: AtomicBool = AtomicBool::new(false);
 fn no_objeto() -> bool { NO_OBJETO.load(Ordering::Acquire) }
@@ -995,10 +1014,13 @@ mod testes {
     #[test]
     fn o_que_ficou_guardado_continua_valendo() {
         let p = |a: &str, r| Ponto { arquivo: a.into(), rva: r };
-        let antigo = "7bff0@ScriptLayerPPro.dll|4f6ca0@Backend.dll|516fd0@Backend.dll|18";
+        let antigo = "18417ca0@Adobe Premiere Pro.exe|19544e30@Adobe Premiere Pro.exe|19d1abf0@Adobe Premiere Pro.exe|10";
         let x = Pontos::lido(antigo).unwrap();
-        assert_eq!((x.lista, x.conta, x.keyframe), (0x18, Conta::AoLado, 6));
-        assert_eq!(x.escrito(), antigo);
+        assert_eq!((x.lista, x.conta, x.keyframe), (0x10, Conta::AoLado, 6));
+        assert_eq!(x.escrito(), format!("{antigo}|lado|6"));
+        assert_eq!(Pontos::lido(&x.escrito()), Some(x));
+        // O que o motor 0.3.0 guardou no 25.5.0. Ele não media o lugar do keyframe, e lá é outro: tem de procurar de novo.
+        assert_eq!(Pontos::lido("a9df0@ScriptLayerPPro.dll|4f8090@Backend.dll|5155a0@Backend.dll|18"), None);
         let y = Pontos { pega: p("a.dll", 1), aplica: p("b.dll", 2), raiz: p("b.dll", 3), lista: 0x10, conta: Conta::NoObjeto, keyframe: 3 };
         assert_eq!(Pontos::lido(&y.escrito()), Some(y));
         for ruim in ["", "1@a|2@b|3@b", "1@a|2@b|3@b|10|outro|3", "1@a|2@b|3@b|10|objeto|0", "1@a|2@b|3@b|10|objeto|ff"] { assert_eq!(Pontos::lido(ruim), None, "{ruim}"); }
