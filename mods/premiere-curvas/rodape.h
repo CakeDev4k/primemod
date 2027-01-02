@@ -118,7 +118,7 @@ void porRodape() {
     static int eram = 0;
     if (!IsWindowVisible(g_rod.h) || (int)g_rodOrdem.size() != n || eram != g_quantas) { eram = g_quantas; g_rodRola = 0; ordenarRodape(); }
     int alto = naTela(g_baixinho ? kBaixo : 22), larg = cabem * cel + seta;
-    if (!g_erro.empty()) larg = std::max(larg, std::min(360, livre + seta));  // o aviso precisa caber
+    if (!g_erro.empty()) larg = std::max(larg, std::min((int)(360 * lupa()), livre + seta));  // o aviso precisa caber
     g_rodAlvos.clear();
     g_rodMax = n - cabem;
     g_rodRola = std::clamp(g_rodRola, 0, g_rodMax);
@@ -137,19 +137,20 @@ void pintarRodape() {
     if (!recursos() || !t.abrir()) return;
     RECT c;
     GetClientRect(t.h, &c);
+    t.dentro(1);  // as curvas já vêm em pontos da tela; só o recado usa a lupa
     t.rt->BeginDraw();
     t.rt->Clear(cor(g_fundo));
     bool escuro = brilho(g_fundo) < .2;
     auto claro = [&](int d) { return cor(clareia(g_fundo, escuro ? d : -d)); };
     // No rodapé baixo o desenho encolhe e desce um pixel, para ficar na altura do tempo ao lado.
     const float e = (g_baixinho ? .6f : .75f) * g_e, desce = g_baixinho ? 1.f : 0.f;
-    if (!g_erro.empty() && c.right > 150) t.texto(largo(g_erro), c, cor(RGB(255, 120, 110)), g_txt);
+    if (!g_erro.empty() && c.right > 150) t.texto(largo(g_erro), t.dentro(lupa()), cor(RGB(255, 120, 110)), g_txt);
     else for (auto& a : g_rodAlvos) {
         bool sob = g_rodSobre == a.id, usa = g_rodUsa == a.id && nativoAndando();
         if (sob || usa) t.caixa(a.r, claro(28));
         D2D1_COLOR_F k = usa ? cor(g_destaque) : sob ? claro(210) : claro(125);
         float x = (a.r.left + a.r.right) / 2.f, y = c.bottom / 2.f + desce;
-        if (a.id == kMais) { t.linha(x - 3.5f, y - 2, x, y + 1.5f, k, 1.4f); t.linha(x, y + 1.5f, x + 3.5f, y - 2, k, 1.4f); continue; }
+        if (a.id == kMais) { const float q = lupa(); t.linha(x - 3.5f * q, y - 2 * q, x, y + 1.5f * q, k, 1.4f * q); t.linha(x, y + 1.5f * q, x + 3.5f * q, y - 2 * q, k, 1.4f * q); continue; }
         miniatura(t, x - 20 * e, y - 11 * e, curvaDe(a.id), k, e);
     }
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }

@@ -642,6 +642,29 @@ int main(int, char** v) {
       clicar(kInteiro); GetWindowRect(g_graf.h, &rg); CONFERE(g_inteiro && lerReg(L"inteiro") == L"true" && rg.left == t.left + 2 && rg.top == t.top && rg.right == t.right && !g_sobre.t);
       g_op[L"inteiro"] = L"1"; Wh_ModSettingsChanged(); bombear(100); CONFERE(g_inteiro); repintar(); foto(g_graf.h, std::string(v[1]) + "/inteiro-botao.bmp"); g_sobre = {kBotao, kInteiro, 0, 0}; CONFERE(dica() == L"Voltar ao tamanho normal");
       clicar(kInteiro); GetWindowRect(g_graf.h, &rg); CONFERE(!g_inteiro && lerReg(L"inteiro") == L"false" && EqualRect(&n, &rg)); g_op[L"inteiro"] = L"0"; Wh_ModSettingsChanged(); bombear(100); CONFERE(!g_inteiro); }
+    // Relato de 01/01/2027: Windows a 150%. O Premiere diz o lugar na medida de 100%, e o gráfico saía com 2/3 do tamanho, por cima dos valores.
+    // O painel de mentira responde como o de verdade; o resto é o caminho inteiro, do desenho do Premiere ao clique da pessoa.
+    { static lugar::Falso q; q.x = 323 / 1.5f; q.y = 40 / 1.5f; q.w = 605 / 1.5f; q.h = 811 / 1.5f; q.e = 1.5f; objeto[8] = &q; g_forma.lugar = lugar::falsa(q);
+      falar(p, dados); comando(kFicha + 1); RECT cli, a{}, t; GetClientRect(pai, &cli); GetWindowRect(pai, &t); CONFERE(lugarDe(objeto, cli, a)); PostMessageW(g_ctl, kDesenhou, 0, (LPARAM) new Lugar{pai, a, objeto, objeto[0]}); bombear(120);
+      GetWindowRect(g_graf.h, &rg); OffsetRect(&rg, -t.left, -t.top); printf("  a 150%%: %ld,%ld a %ld,%ld\n", rg.left, rg.top, rg.right, rg.bottom);
+      CONFERE(std::abs(rg.left - 323) <= 2 && std::abs(rg.right - 928) <= 2 && std::abs(rg.bottom - 851) <= 2);
+      GetWindowRect(g_bot.h, &rb); CONFERE(rb.right - rb.left == 33);
+      foto(g_graf.h, std::string(v[1]) + "/150.bmp");
+      // As letras crescem junto, tudo cabe na largura, e o clique cai onde se vê.
+      float dx = 0, dy = 0; if (g_graf.rt) g_graf.rt->GetDpi(&dx, &dy); CONFERE(dx == 144);
+      for (auto& x : g_alvos) CONFERE(x.r.right * 1.5 <= rg.right - rg.left + 2);
+      auto em = [&](float x, float y) { mouse(WM_MOUSEMOVE, (int)std::lround(x * 1.5), (int)std::lround(y * 1.5)); };
+      { const RECT r = alvo(kPreset + 2); em((r.left + r.right) / 2.f, (r.top + r.bottom) / 2.f); CONFERE((g_sobre == Acerto{kBotao, kPreset + 2, 0, 0})); }
+      { const Prop& e = g_d.ps[1]; em(px(e.ks[1].t), py(e, e.ks[1].v)); CONFERE((g_sobre == Acerto{kKf, 1, 1, 0})); }
+      // A roda aproxima em volta do ponto que está embaixo do mouse.
+      { POINT fx = {450, 450}; const double era = tx(300), larg = g_t1 - g_t0; ClientToScreen(g_graf.h, &fx); SendMessageW(g_graf.h, WM_MOUSEWHEEL, MAKEWPARAM(0, 120), MAKELPARAM(fx.x, fx.y)); CONFERE(g_t1 - g_t0 < larg * .9 && std::fabs(tx(300) - era) < 1e-6);
+        // Dois cliques num vazio devolvem o zoom, e o botão da moldura abre no painel inteiro: os dois chegam em pontos da tela.
+        POINT vz{-1, -1}; for (int y = g_rArea.top + 22; y < g_rArea.bottom - 2 && vz.x < 0; y += 3) for (int x = g_rArea.right - 4; x > g_rArea.right / 2; x -= 3) if (oQueTem({x, y}).t == kNada) { vz = {x, y}; break; }
+        CONFERE(vz.x > 0 && g_livre); mouse(WM_LBUTTONDBLCLK, (int)std::lround(vz.x * 1.5), (int)std::lround(vz.y * 1.5)); mouse(WM_LBUTTONUP, (int)std::lround(vz.x * 1.5), (int)std::lround(vz.y * 1.5)); CONFERE(!g_livre && std::fabs(g_t1 - g_t0 - larg) < 1e-9);
+        const RECT bi = alvo(kInteiro); auto aperta = [&](const RECT& r) { const int x = (int)((r.left + r.right) * .75), y = (int)((r.top + r.bottom) * .75); mouse(WM_LBUTTONDOWN, x, y); mouse(WM_LBUTTONUP, x, y); };
+        aperta(bi); RECT tudo; GetWindowRect(g_graf.h, &tudo); printf("  inteiro a 150%%: %d, %ld a %ld de %ld\n", g_inteiro, tudo.left - t.left, tudo.right - t.left, t.right - t.left); CONFERE(g_inteiro && std::abs(tudo.left - t.left) <= 3 && std::abs(tudo.right - t.right) <= 2); repintar();
+        aperta(alvo(kInteiro)); GetWindowRect(g_graf.h, &tudo); CONFERE(!g_inteiro && std::abs(tudo.left - t.left - 323) <= 2); repintar(); g_livre = false; }
+      objeto[8] = dentro; g_forma = {}; CONFERE(lugarDe(objeto, cli, a) || true); lugar({323, 40, 928, 851}); mouse(WM_MOUSELEAVE, 0, 0); repintar(); bombear(40); if (g_graf.rt) g_graf.rt->GetDpi(&dx, &dy); CONFERE(dx == 96); }
     // agulha ao vivo, sem reler; tocando, a curva não some; parou, vale a leitura
     volta(); { double a = g_d.agulha; falar(p, "J\t3600.9"); CONFERE(std::fabs(g_d.agulha - .9) < 1e-6 && g_d.agulha != a);
       falar(p, "D\t\t\t0.05\t0.9\t3600\t0\nA\tSelecione um clipe"); CONFERE(g_d.ps.size() == 4);

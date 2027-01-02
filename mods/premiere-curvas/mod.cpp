@@ -233,6 +233,16 @@ COLORREF clareia(COLORREF c, int d) {
     return RGB(f(GetRValue(c)), f(GetGValue(c)), f(GetBValue(c)));
 }
 
+// Quanto o painel do Premiere está aumentado: a escala do Windows vezes o Tamanho da interface. O lugar dele, as linhas e as medidas daqui são
+// as de 100% (escala-do-painel.h); na tela, vezes isto.
+float g_e = 1;
+int naTela(int v) { return (int)std::lround(v * g_e); }
+// O desenho e as letras de dentro crescem junto: num monitor a 150%, a letra de 12 pontos ficava do tamanho de uma de 8. Abaixo de 100% não
+// encolhem, que não daria para ler. As contas e o mouse de dentro são todos na medida de 100%, e só a entrada e a saída convertem.
+float lupa() { return std::max(1.f, g_e); }
+POINT praDentro(POINT p) { return {(LONG)std::floor(p.x / lupa()), (LONG)std::floor(p.y / lupa())}; }
+POINT praFora(POINT p) { return {std::lround(p.x * lupa()), std::lround(p.y * lupa())}; }
+
 struct Tela {
     HWND h = nullptr;
     ID2D1HwndRenderTarget* rt = nullptr;
@@ -248,6 +258,13 @@ struct Tela {
         return true;
     }
     void fechar() { solta(br); solta(rt); }
+    // A área de dentro, na medida de 100%, com o desenho aumentado e vezes.
+    RECT dentro(float e) {
+        RECT r;
+        GetClientRect(h, &r);
+        rt->SetDpi(96 * e, 96 * e);
+        return {0, 0, (LONG)std::ceil(r.right / e), (LONG)std::ceil(r.bottom / e)};
+    }
     void tamanho(int w, int a) { if (rt && FAILED(rt->Resize(D2D1::SizeU(std::max(1, w), std::max(1, a))))) fechar(); }
     ID2D1SolidColorBrush* tinta(D2D1_COLOR_F c) { br->SetColor(c); return br; }
     void linha(float x1, float y1, float x2, float y2, D2D1_COLOR_F c, float e = 1) { rt->DrawLine({x1, y1}, {x2, y2}, tinta(c), e); }
@@ -338,10 +355,6 @@ struct { bool ha = false, ok = false; std::string filho, pai; std::wstring nome,
 RECT g_rGraf{}, g_rTempo{}, g_rNota{}, g_rArea{}, g_rFaixa{};  // curva, régua, área clicável e curvas prontas
 // Janela da vista: tempo em segundos, valor em fração da faixa de cada propriedade.
 double g_t0 = 0, g_t1 = 1, g_n0 = 0, g_n1 = 1;
-// Quanto o painel do Premiere está aumentado. O lugar dele, as linhas e as medidas abaixo são as de 100% (escala-do-painel.h); na tela, vezes isto.
-// O que mora por cima do painel acompanha. O desenho de dentro do gráfico, não.
-float g_e = 1;
-int naTela(int v) { return (int)std::lround(v * g_e); }
 bool g_baixinho = false;          // o rodapé do Effect Controls até o 24: mais baixo, com os botões rentes à borda
 constexpr int kBaixo = 18;        // o que cabe nele: são 19 pixels entre a linha de cima, que é do Premiere, e a borda do painel
 bool g_cima = false;              // botão de abrir e fechar no alto, em vez do rodapé
@@ -778,8 +791,7 @@ template <class F> void cadaQuadro(F f) {
 void pintarGrafico() {
     Tela& t = g_graf;
     if (!recursos() || !t.abrir()) return;
-    RECT c;
-    GetClientRect(t.h, &c);
+    const RECT c = t.dentro(lupa());
     arrumar(c.right, c.bottom);
     if (g_arr.g == kParado) { if (g_livre) faixas(); else enquadrar(false); }
     // Tons da coluna de keyframes do Premiere, contados a partir do fundo em uso.
@@ -1196,8 +1208,7 @@ std::wstring caber(std::wstring s, int w) {
 void pintarFaixa() {
     Tela& t = g_faixa;
     if (!recursos() || !t.abrir()) return;
-    RECT c;
-    GetClientRect(t.h, &c);
+    const RECT c = t.dentro(lupa());
     bool diz = GetTickCount64() - g_barrou < 4000;
     int d = brilho(g_fundo) < .2 ? 1 : -1;
     COLORREF tinta = d > 0 ? RGB(205, 205, 205) : RGB(50, 50, 50);
@@ -1270,7 +1281,7 @@ bool barraMouse(const MSG& m) {
 Tela g_aviso;
 enum { kSemBotao, kBotaoDesfazer, kBotaoReligar };
 enum { kInfo, kBom, kAtencao, kErro };
-struct { int n = 0, sobre = 0, volta = 0; std::wstring titulo, detalhe; RECT botao{}, fecha{}; int tipo = kInfo, x = 0, y = 0; ULONGLONG nasceu = 0; bool redondo = false; } g_diz;
+struct { int n = 0, sobre = 0, volta = 0; std::wstring titulo, detalhe; RECT botao{}, fecha{}; int tipo = kInfo, x = 0, y = 0; ULONGLONG nasceu = 0; bool redondo = false; float e = 1; } g_diz;  // e: a janela pode estar em outro monitor
 constexpr UINT_PTR kEntrar = 1;
 constexpr int kTextoAviso = 44;  // onde o texto começa, depois do ícone
 std::wstring botaoAviso() { return g_diz.volta == kBotaoReligar ? fala::em(L"Resume", L"Religar", L"Reactivar") : fala::em(L"Undo", L"Desfazer", L"Deshacer"); }
@@ -1331,16 +1342,18 @@ void abrirAviso(int n, int volta, const std::wstring& titulo, const std::wstring
     RECT r;
     if (!n || !dono || !recursos() || !GetWindowRect(dono, &r)) return;
     g_diz = {n, 0, volta, titulo, detalhe, {}, {}, tipo < 0 ? (volta ? kAtencao : kInfo) : tipo};
-    const int b = volta ? medir(botaoAviso()) + 28 : 0, lado = kTextoAviso + (b ? b + 14 : 6) + 44, teto = std::max(300, std::min(520, (int)(r.right - r.left) - 40));
+    const float e = g_diz.e = std::max(1.f, (float)(GetDpiForWindow(dono) / 96.));
+    const int b = volta ? medir(botaoAviso()) + 28 : 0, lado = kTextoAviso + (b ? b + 14 : 6) + 44, teto = std::max(300, std::min(520, (int)((r.right - r.left) / e) - 40));
     const int w = std::clamp((int)std::max(medirAviso(titulo, true, 0).cx, medirAviso(detalhe, false, 0).cx) + lado, 260, teto), cabe = w - lado;
     const int at = medirAviso(titulo, true, cabe).cy, ad = medirAviso(detalhe, false, cabe).cy, a = std::max(52, 28 + at + (ad ? ad + 2 : 0));
     g_diz.fecha = {w - 38, a / 2 - 14, w - 10, a / 2 + 14};
     g_diz.botao = {w - 44 - b, a / 2 - 14, w - 44, a / 2 + 14};
-    g_diz.x = (r.left + r.right - w) / 2; g_diz.y = r.bottom - a - 46;
+    const int naTelaL = (int)std::lround(w * e), naTelaA = (int)std::lround(a * e);  // na tela
+    g_diz.x = (r.left + r.right - naTelaL) / 2; g_diz.y = r.bottom - naTelaA - (int)std::lround(46 * e);
     BOOL anima = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &anima, 0);
     g_diz.nasceu = anima ? GetTickCount64() : 0;
-    g_aviso.h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED, classeDe(L"ThCurvasAviso").c_str(), L"", WS_POPUP, g_diz.x, g_diz.y, w, a, dono, nullptr, eu(), nullptr);
+    g_aviso.h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_LAYERED, classeDe(L"ThCurvasAviso").c_str(), L"", WS_POPUP, g_diz.x, g_diz.y, naTelaL, naTelaA, dono, nullptr, eu(), nullptr);
     if (!g_aviso.h) return;
     g_diz.redondo = arredondar(g_aviso.h, clareia(g_fundo, brilho(g_fundo) < .2 ? 44 : -44));
     entrarAviso();
@@ -1351,8 +1364,7 @@ void abrirAviso(int n, int volta, const std::wstring& titulo, const std::wstring
 void pintarAviso() {
     Tela& t = g_aviso;
     if (!recursos() || !t.abrir()) return;
-    RECT c;
-    GetClientRect(t.h, &c);
+    const RECT c = t.dentro(g_diz.e);
     int d = brilho(g_fundo) < .2 ? 1 : -1;
     auto vivo = cor(d > 0 ? RGB(240, 240, 240) : RGB(20, 20, 20)), txt = cor(d > 0 ? RGB(175, 175, 175) : RGB(80, 80, 80));
     t.rt->BeginDraw();
@@ -1383,7 +1395,7 @@ void pintarAviso() {
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
 }
 LRESULT CALLBACK procAviso(HWND h, UINT m, WPARAM w, LPARAM l) {
-    POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    const POINT p = {(LONG)(GET_X_LPARAM(l) / g_diz.e), (LONG)(GET_Y_LPARAM(l) / g_diz.e)};
     auto onde = [&] { return g_diz.volta && PtInRect(&g_diz.botao, p) ? 1 : PtInRect(&g_diz.fecha, p) ? 2 : 0; };
     auto pinta = [&](int s) { if (s != g_diz.sobre) { g_diz.sobre = s; InvalidateRect(h, nullptr, FALSE); } };
     switch (m) {
@@ -1465,7 +1477,7 @@ void abrirGrade() {
     GetWindowRect(g_anc.h, &r);
     MONITORINFO mi{sizeof mi};
     GetMonitorInfoW(MonitorFromWindow(g_anc.h, MONITOR_DEFAULTTONEAREST), &mi);
-    int l = 3 * kCasa + 2 * kBeira, x = std::clamp((int)(r.left + r.right - l) / 2, (int)mi.rcWork.left, std::max((int)mi.rcWork.left, (int)mi.rcWork.right - l)), y = r.bottom + 3 + l > mi.rcWork.bottom ? r.top - 3 - l : r.bottom + 3;
+    int l = (int)std::lround((3 * kCasa + 2 * kBeira) * lupa()), x = std::clamp((int)(r.left + r.right - l) / 2, (int)mi.rcWork.left, std::max((int)mi.rcWork.left, (int)mi.rcWork.right - l)), y = r.bottom + 3 + l > mi.rcWork.bottom ? r.top - 3 - l : r.bottom + 3;
     g_ponto = -1;
     g_grade.h = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, classeDe(L"ThCurvasAncora").c_str(), L"", WS_POPUP, x, y, l, l, GetAncestor(g_anc.h, GA_ROOT), nullptr, eu(), nullptr);
     if (!g_grade.h) return;
@@ -1474,8 +1486,7 @@ void abrirGrade() {
 }
 void pintarAncora(Tela& t) {
     if (!recursos() || !t.abrir()) return;
-    RECT c;
-    GetClientRect(t.h, &c);
+    const RECT c = t.dentro(lupa());
     int d = brilho(g_fundo) < .2 ? 1 : -1;
     auto txt = cor(d > 0 ? RGB(150, 150, 150) : RGB(100, 100, 100)), vivo = cor(d > 0 ? RGB(235, 235, 235) : RGB(20, 20, 20));
     bool grade = &t == &g_grade;
@@ -1496,7 +1507,7 @@ LRESULT CALLBACK procAncora(HWND h, UINT m, WPARAM w, LPARAM l) {
     // A primeira mensagem chega antes de g_grade.h: só a grade é solta.
     bool grade = GetWindowLongPtrW(h, GWL_STYLE) & WS_POPUP;
     Tela& t = grade ? g_grade : g_anc;
-    POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    const POINT p = praDentro({GET_X_LPARAM(l), GET_Y_LPARAM(l)});
     auto qual = [&] { int x = p.x - kBeira, y = p.y - kBeira; return x < 0 || y < 0 || x >= 3 * kCasa || y >= 3 * kCasa ? -1 : y / kCasa * 3 + x / kCasa; };
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); if (t.h == h) pintarAncora(t); EndPaint(h, &ps); return 0; }
@@ -2193,6 +2204,7 @@ void menuPropriedades() {
         AppendMenuW(m, MF_STRING | (ativa(p) ? MF_CHECKED : 0), kFicha + ids.size() - 1, largo(p.nome).c_str());
     }
     POINT q = {8, 28};
+    q = praFora(q);
     ClientToScreen(g_graf.h, &q);
     int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, q.x, q.y, 0, g_graf.h, nullptr);
     DestroyMenu(m);
@@ -2213,6 +2225,7 @@ void menuPais(const std::vector<std::vector<std::string>>& l) {
     }
     POINT q = {8, kBarra + 24};
     for (auto& a : g_alvos) if (a.id == kListaPai) q = {a.r.left, a.r.bottom + 1};
+    q = praFora(q);
     ClientToScreen(g_graf.h, &q);
     int id = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, q.x, q.y, 0, g_graf.h, nullptr);
     DestroyMenu(m);
@@ -2767,7 +2780,7 @@ void abrirLaco(POINT pt) {
     g_arr = {};
     g_arr.g = kPuxaPai;
     g_laco = {};
-    g_laco.de = pt;
+    g_laco.de = praFora(pt);
     ClientToScreen(g_graf.h, &g_laco.de);
     g_laco.ante = g_laco.de;
     g_laco.t0 = GetTickCount64();
@@ -2939,7 +2952,7 @@ void apertar(HWND h, POINT pt, WPARAM w) {
     g_antes = g_d.ps;
     g_mandadas.clear();
     SetCapture(h);
-    if (g_arr.g == kAgulha) PostMessageW(h, WM_MOUSEMOVE, w, MAKELPARAM(pt.x, pt.y));
+    if (g_arr.g == kAgulha) PostMessageW(h, WM_MOUSEMOVE, w, MAKELPARAM(praFora(pt).x, praFora(pt).y));
 }
 
 void arrastar(POINT pt) {
@@ -2977,6 +2990,8 @@ void rodar(POINT pt, int d, WPARAM w) {
 
 LRESULT CALLBACK procGrafico(HWND h, UINT m, WPARAM w, LPARAM l) {
     POINT pt = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    if (m == WM_MOUSEWHEEL) ScreenToClient(h, &pt);  // a roda vem em pontos da tela
+    pt = praDentro(pt);
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); pintarGrafico(); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
@@ -2996,7 +3011,6 @@ LRESULT CALLBACK procGrafico(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (g_arr.g == kParado && !g_d.ps.empty()) { g_arr = {}; g_arr.g = kPasseio; g_arr.em = pt; SetCapture(h); }
         return 0;
     case WM_MOUSEWHEEL:
-        ScreenToClient(h, &pt);
         if (pt.y >= g_rFaixa.top) { if (g_arr.g == kParado) { static int resto = 0; resto += GET_WHEEL_DELTA_WPARAM(w); g_rola = std::clamp(g_rola - resto / 120, 0, g_rolaMax); resto %= 120; g_sobre = {}; repintar(); } }
         else rodar(pt, GET_WHEEL_DELTA_WPARAM(w), w);
         return 0;
@@ -3047,7 +3061,7 @@ LRESULT CALLBACK procBotao(HWND h, UINT m, WPARAM w, LPARAM l) {
 }
 
 LRESULT CALLBACK procFaixa(HWND h, UINT m, WPARAM w, LPARAM l) {
-    POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
+    const POINT p = praDentro({GET_X_LPARAM(l), GET_Y_LPARAM(l)});
     switch (m) {
     case WM_PAINT: { PAINTSTRUCT ps; BeginPaint(h, &ps); pintarFaixa(); EndPaint(h, &ps); return 0; }
     case WM_ERASEBKGND: return 1;
