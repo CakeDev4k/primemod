@@ -33,6 +33,9 @@ function Restore-Atalhos {
 $marca = "$(if ($d.dados) { $d.dados } else { "$env:LOCALAPPDATA\ThresholdMods" })\puppet-registrar"
 function Remove-Marca { if ((Test-Path -LiteralPath $marca) -and (Get-Content -LiteralPath $marca -Raw) -eq 'bancada') { Remove-Item -LiteralPath $marca -Force } }
 function Get-Abertos { @(Get-Process $nomeDoPremiere -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $script:meu } | ForEach-Object Id) }
+# O Premiere da pessoa le o atalho uns segundos depois de abrir. Se esperasse o da bancada fechar, ele carregaria a copia de teste. Se algo
+# segurar o atalho agora, tenta de novo na proxima volta, e o finally devolve de qualquer jeito.
+function Restore-ParaEla { if (Get-Abertos) { try { [void](Restore-Atalhos); Remove-Marca } catch { } } }
 
 if ($Arrumar) {
   if (!(Test-Path -LiteralPath $guarda)) { 'Nada para arrumar'; exit 0 }
@@ -117,13 +120,22 @@ public static class Area {
     var g = new GI(); g.cb = Marshal.SizeOf(typeof(GI)); var q = GetGUIThreadInfo(th, ref g) && g.foco != IntPtr.Zero ? g.foco : h; PostMessageW(q, 0x100, new IntPtr(13), new IntPtr(1)); PostMessageW(q, 0x101, new IntPtr(13), new IntPtr(1)); return true; }, IntPtr.Zero)); }
   public static void SemVidro() { vidro = false; }
   public static void Fechar(int pid) { La(() => EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h) && T(h, true).StartsWith("Premiere Pro")) PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero)); }
+  // Fechar com o projeto mexido abre "salvar?", com Sim marcado: Enter responde, e o projeto e sempre o de teste. Um aviso por vez, o da frente, e o
+  // mesmo so de novo depois de 2 s. Devolve o aviso, ou nada se nao ha nenhum.
+  [DllImport("user32.dll")] static extern bool IsChild(IntPtr p, IntPtr h);
+  static IntPtr respondido; static int quando;
+  public static string Responder(int pid) { string o = ""; La(() => EnumWindows((h, l) => { int p, th = GetWindowThreadProcessId(h, out p); if (p != pid || !IsWindowVisible(h) || T(h, true) != "#32770" || !T(h, false).StartsWith("Adobe Premiere")) return true;
+    Re r; GetWindowRect(h, out r); o = "#32770 " + (r.R - r.L) + "x" + (r.B - r.T) + " " + T(h, false); if (h == respondido && Environment.TickCount - quando < 2000) return false;
+    respondido = h; quando = Environment.TickCount; var g = new GI(); g.cb = Marshal.SizeOf(typeof(GI)); var q = GetGUIThreadInfo(th, ref g) && IsChild(h, g.foco) ? g.foco : h; PostMessageW(q, 0x100, new IntPtr(13), new IntPtr(1)); PostMessageW(q, 0x101, new IntPtr(13), new IntPtr(1)); return false; }, IntPtr.Zero)); return o; }
 }
 '@
 
 $estado = [ordered]@{ fase = 'comecando'; pid = 0; motivo = ''; saiu = $null; segundos = 0 }
 function Write-Estado([string] $fase, [string] $motivo) {
   $estado.fase = $fase; if ($motivo) { $estado.motivo = $motivo }; $estado.segundos = [int] $relogio.Elapsed.TotalSeconds
-  $n = "$($d.pasta)\estado.novo"; [IO.File]::WriteAllText($n, ($estado | ConvertTo-Json -Compress)); [IO.File]::Move($n, "$($d.pasta)\estado.json", $true)
+  $n = "$($d.pasta)\estado.novo"; [IO.File]::WriteAllText($n, ($estado | ConvertTo-Json -Compress))
+  # Com alguem lendo o arquivo neste instante, o Windows recusa a troca, e uma prova inteira ja se perdeu por isso. Uma leitura acaba logo.
+  for ($ate = $relogio.Elapsed.TotalSeconds + 5; ; Start-Sleep -Milliseconds 50) { try { [IO.File]::Move($n, "$($d.pasta)\estado.json", $true); return } catch { if ($relogio.Elapsed.TotalSeconds -gt $ate) { throw } } }
 }
 function Test-Vivo([int] $id) { [bool] (Get-Process -Id $id -ErrorAction SilentlyContinue) }
 # So processos que esta sessao abriu, pelo numero, e os filhos deles.
@@ -176,7 +188,7 @@ try {
       elseif (!(Test-Vivo $d.dono)) { 'Quem pediu saiu' }
       elseif (Test-Path -LiteralPath "$($d.pasta)\parar") { 'Parado a pedido' }
       elseif ($relogio.Elapsed.TotalMinutes -gt $d.minutos) { "Passou de $($d.minutos) minutos" }
-    if ($motivo) { Stop-Arvore $filho; Write-Estado 'parou' $motivo; break }
+    if ($motivo) { Restore-ParaEla; Stop-Arvore $filho; Write-Estado 'parou' $motivo; break }
     # Um aviso do Premiere aberto para tudo ate alguem responder, e aqui ninguem ve. Fica escrito qual e.
     $j = @([Area]::Janelas($script:meu) | Where-Object { $_ -like '#32770*' }) -join ' | '
     if ($j -match ($redefinir -replace '^\^|\$$')) {
@@ -194,7 +206,14 @@ try {
   if ($script:meu) {
     if ($p) {
       # Encerrar durante a abertura esvazia a lista de plug-ins da pessoa; fechar direito leva segundos.
-      for ($i = 0; $i -lt 120 -and !$p.HasExited; $i++) { if ($i % 20 -eq 0) { try { [Area]::Fechar($script:meu) } catch { } }; Start-Sleep -Milliseconds 500 }
+      # Pedir de novo com um aviso aberto so empilha outro igual: eram seis, nenhum respondido, e ele so saia a forca.
+      $dito = ''; $falta = 0
+      for ($i = 0; $i -lt 120 -and !$p.HasExited; $i++) {
+        Restore-ParaEla; $aviso = ''
+        try { $aviso = [Area]::Responder($script:meu); if (!$aviso -and $falta-- -le 0) { [Area]::Fechar($script:meu); $falta = 20 } } catch { }
+        if ($aviso -and $aviso -ne $dito) { $dito = $aviso; Add-Content -LiteralPath "$($d.pasta)\janelas.txt" "$([int] $relogio.Elapsed.TotalSeconds) s  fechando: $aviso" }
+        Start-Sleep -Milliseconds 500
+      }
       if (!$p.HasExited) { $estado.saiu = 'encerrado'; $estado.janelas = @([Area]::Janelas($script:meu)); Stop-Arvore $script:meu; [void] $p.WaitForExit(15000) } else { $estado.saiu = '0x{0:x}' -f $p.ExitCode }
     }
     # O relatorio de erro da Adobe fica aberto na area escondida, e a prenderia ate a pessoa sair da conta.

@@ -15,13 +15,18 @@ test.after(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10 }
 const exe = path.join(tmp, FALSO + '.exe'), semClang = process.platform !== 'win32' || !fs.existsSync(CLANG);
 if (!semClang) {
   const c = path.join(tmp, 'falso.cpp');
-  // cai <ms>: morre sozinho. caifim: cai ao fechar. teima: não fecha quando pedem.
+  // cai <ms>: morre sozinho. caifim: cai ao fechar. teima: não fecha quando pedem. demora <ms>: leva esse tempo para fechar. salvar: pergunta se salva, um
+  // aviso novo a cada pedido, como o de verdade com o projeto mexido; sai com 0 só se o primeiro foi respondido antes de vir outro.
   fs.writeFileSync(c, `#include <windows.h>
 #include <string.h>
 #include <stdlib.h>
-static const char* a; static LRESULT CALLBACK f(HWND h, UINT m, WPARAM w, LPARAM l) {
+static const char* a; static int avisos; static LRESULT CALLBACK pergunta(HWND h, UINT m, WPARAM w, LPARAM l) { if (m == WM_KEYDOWN && w == VK_RETURN) { PostQuitMessage(avisos - 1); return 0; } return DefWindowProcA(h, m, w, l); }
+static LRESULT CALLBACK f(HWND h, UINT m, WPARAM w, LPARAM l) {
+  if (m == WM_TIMER && w == 2) { PostQuitMessage(0); return 0; }
   if (m == WM_TIMER) TerminateProcess(GetCurrentProcess(), 0xC0000005);
-  if (m == WM_CLOSE) { if (strstr(a, "teima")) return 0; if (strstr(a, "caifim")) TerminateProcess(GetCurrentProcess(), 0xC0000005); PostQuitMessage(0); return 0; }
+  if (m == WM_CLOSE) { if (strstr(a, "teima")) return 0; if (const char* q = strstr(a, "demora ")) { if (!avisos++) SetTimer(h, 2, atoi(q + 7), 0); return 0; }
+    if (strstr(a, "salvar")) { avisos++; HWND t = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, "#32770", "Adobe Premiere Pro", WS_POPUP, 0, 0, 350, 121, h, 0, 0, 0); SetWindowLongPtrA(t, GWLP_WNDPROC, (LONG_PTR)pergunta); ShowWindow(t, SW_SHOWNA); return 0; }
+    if (strstr(a, "caifim")) TerminateProcess(GetCurrentProcess(), 0xC0000005); PostQuitMessage(0); return 0; }
   return DefWindowProcA(h, m, w, l); }
 static WNDPROC era; static LRESULT CALLBACK tela(HWND h, UINT m, WPARAM w, LPARAM l) { if (m == WM_KEYDOWN && w == VK_RETURN) { DestroyWindow(h); return 0; } return CallWindowProcA(era, h, m, w, l); }
 int WINAPI WinMain(HINSTANCE i, HINSTANCE, LPSTR s, int) { a = s; WNDCLASSA c{}; c.lpfnWndProc = f; c.hInstance = i; c.lpszClassName = "Premiere Pro"; RegisterClassA(&c);
@@ -47,6 +52,7 @@ const fim=(codigo)=>fs.writeFileSync(path.join(d.pasta,'resultado.json'),JSON.st
   return { d, ext, casa, foto, roda, igual, atalho };
 }
 const abertos = () => spawnSync('tasklist', ['/FI', `IMAGENAME eq ${FALSO}.exe`, '/FO', 'CSV', '/NH'], { encoding: 'utf8', windowsHide: true }).stdout.split('\n').filter((l) => l.includes(FALSO)).length;
+const ha = async (f) => { for (let i = 0; i < 200 && !fs.existsSync(f); i++) await dormir(100); };
 const dela = (...a) => spawn(exe, ['pessoa', ...a], { stdio: 'ignore' });
 const op = { skip: semClang && 'precisa do compilador do Windhawk', timeout: 120000 };
 
@@ -92,6 +98,25 @@ test('bancada', { ...op, timeout: 400000 }, async (t) => {
       for (let i = 0; i < 200 && !fs.existsSync(path.join(b.casa, 'comecou')); i++) await dormir(100);
       p = dela(); const r = await q; assert.equal(r.certo, false); assert.equal(r.vale, false); assert.match(r.motivo, /Outro Premiere/); b.igual(); assert.equal(abertos(), 1); assert.equal(p.exitCode, null);
     } finally { if (p) p.kill(); }
+  });
+  // O Premiere da pessoa lê o atalho uns segundos depois de abrir. Ele tem de já estar de volta, e não esperar o da bancada sair.
+  const voltou = async (b) => { for (let i = 0; i < 600 && abertos() > 1; i++) { if (b.atalho('modspremiere').endsWith('da pessoa') && !b.atalho('bancada')) return abertos(); await dormir(50); } return 1; };
+  await t.test('a pessoa abre o Premiere durante a prova: os atalhos voltam antes de o da bancada fechar', async () => {
+    const b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(60000);fim(0);`, { argumentos: 'demora 6000' }), q = b.roda(); let p;
+    try { await ha(path.join(b.casa, 'comecou')); p = dela(); assert.equal(await voltou(b), 2); b.igual(); const r = await q; assert.equal(r.vale, false); assert.equal(r.saiu, '0x0'); b.igual(); assert.equal(abertos(), 1); } finally { if (p) p.kill(); }
+  });
+  await t.test('a pessoa abre o Premiere com o da bancada já fechando: os atalhos voltam na hora, e o que passou continua valendo', async () => {
+    const b = monta(`fim(0);fs.writeFileSync(path.join(d.casa,'acabou'),'');`, { argumentos: 'demora 8000' }), q = b.roda(); let p;
+    try { await ha(path.join(b.casa, 'acabou')); await dormir(1500); p = dela(); assert.equal(await voltou(b), 2); const r = await q; assert.equal(r.certo, true, JSON.stringify(r)); b.igual(); assert.equal(abertos(), 1); } finally { if (p) p.kill(); }
+  });
+  await t.test('o projeto de teste mexido: o aviso de salvar é respondido, sem empilhar outro e sem encerrar à força', async () => {
+    const b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(60000);fim(0);`, { argumentos: 'salvar' }), q = b.roda(); let p;
+    try { await ha(path.join(b.casa, 'comecou')); const t0 = Date.now(); p = dela(); const r = await q; assert.equal(r.saiu, '0x0', JSON.stringify(r)); assert.ok(Date.now() - t0 < 20000); assert.match(r.janelas, /fechando: #32770 350x121 Adobe Premiere Pro/); b.igual(); assert.equal(abertos(), 1); } finally { if (p) p.kill(); }
+  });
+  await t.test('alguém lendo o estado.json na hora da troca: insiste, e a prova vale', async () => {
+    const b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(1500);fim(0);`), q = b.roda(); await ha(path.join(b.casa, 'comecou')); await dormir(600);
+    const s = path.join(b.casa, 'sessoes'), f = fs.openSync(path.join(s, fs.readdirSync(s)[0], 'estado.json'), 'r'); try { await dormir(2200); } finally { fs.closeSync(f); }
+    const r = await q; assert.equal(r.certo, true, JSON.stringify(r)); b.igual();
   });
   await t.test('quem pediu morre: o Premiere fecha e o atalho volta mesmo assim', async () => {
     const dono = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' }), b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(60000);`, { dono: dono.pid }), q = b.roda();
