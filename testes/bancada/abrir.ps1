@@ -35,7 +35,15 @@ function Remove-Marca { if ((Test-Path -LiteralPath $marca) -and (Get-Content -L
 function Get-Abertos { @(Get-Process $nomeDoPremiere -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $script:meu } | ForEach-Object Id) }
 # O Premiere da pessoa le o atalho uns segundos depois de abrir. Se esperasse o da bancada fechar, ele carregaria a copia de teste. Se algo
 # segurar o atalho agora, tenta de novo na proxima volta, e o finally devolve de qualquer jeito.
-function Restore-ParaEla { if (Get-Abertos) { try { [void](Restore-Atalhos); Remove-Marca } catch { } } }
+# As opcoes dos mods ele le bem depois, e voltam quando o da bancada fecha: com ele aberto, o motor religaria na hora o que a prova desligou, e cair
+# nesse instante poria o mod dela no modo seguro. So que ele pode demorar a fechar: passados 5 s, voltam assim mesmo.
+$visto = $null; $voltaram = $false
+function Restore-ParaEla {
+  if (!(Get-Abertos)) { return }; try { [void](Restore-Atalhos); Remove-Marca } catch { }
+  if (!$script:visto) { $script:visto = [Diagnostics.Stopwatch]::StartNew() }
+  if ($guardei -and !$voltaram -and $visto.Elapsed.TotalSeconds -ge 5 -and !(Test-Vivo $filho)) { Restore-Opcoes "$reg.config"; $script:voltaram = $true }
+}
+function Restore-Opcoes([string] $de) { if (Test-Path -LiteralPath $de) { reg.exe import $de 2>&1 | Out-Null; reg.exe export "$chave\Config" "$reg.depois" /y 2>&1 | Out-Null } }  # o depois fica ao lado, para conferir
 # Fechar com o projeto mexido pergunta "salvar?", e no 2025 o aviso nao ouve a tecla mandada de fora. A ponte de testes larga o projeto sem
 # perguntar, como no fim de uma prova inteira. So a do Premiere desta sessao, e so projeto de teste. Com um script ainda rodando ela nao responde:
 # depois de 4 s segue sem ela, e o aviso fica para o Responder.
@@ -162,12 +170,13 @@ if (Get-Abertos) { Write-Estado 'ocupado' 'Ha um Premiere aberto fora da bancada
 $minimo = if ($null -ne $d.memoria) { $d.memoria } else { 8 }; $livre = (Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory / 1MB
 if ($livre -lt $minimo) { Write-Estado 'ocupado' "Falta memoria no PC: preciso de $minimo GB"; exit 3 }
 $reg = "$($d.pasta)\registro.reg"; $perfil = "$($d.pasta)\perfil"; $guardei = $false
+$chave = if ($d.registro) { $d.registro } elseif (!$d.ensaio) { 'HKCU\Software\ThresholdMods' }
 try {
   [void](Restore-Atalhos)  # de uma sessao que caiu antes de devolver
   # As opcoes dos mods, o modo seguro e o layout sao da pessoa. Uma queda aqui poria o mod dela no modo seguro.
-  if (!$d.ensaio) {
-    reg.exe export 'HKCU\Software\ThresholdMods' $reg /y 2>&1 | Out-Null
-    reg.exe export 'HKCU\Software\ThresholdMods\Config' "$reg.config" /y 2>&1 | Out-Null
+  if ($chave) {
+    reg.exe export $chave $reg /y 2>&1 | Out-Null
+    reg.exe export "$chave\Config" "$reg.config" /y 2>&1 | Out-Null
     foreach ($p in Get-ChildItem "$([Environment]::GetFolderPath('MyDocuments'))\Adobe\Premiere Pro\$($d.maior).0" -Directory -Filter 'Profile-*' -ErrorAction SilentlyContinue) {
       $o = "$perfil\$($p.Name)"; [void](New-Item -ItemType Directory -Force $o)
       foreach ($x in 'Layouts', 'Adobe Premiere Pro Prefs') { if (Test-Path -LiteralPath "$($p.FullName)\$x") { Copy-Item -LiteralPath "$($p.FullName)\$x" $o -Recurse -Force } }
@@ -237,9 +246,8 @@ try {
   # Com outro Premiere aberto, o atalho e o layout sao devolvidos assim mesmo: o certo e o da pessoa.
   try { [void](Restore-Atalhos); Remove-Marca } catch { Write-Estado 'erro' "Nao devolvi os atalhos: $($_.Exception.Message)"; $codigo = 1 }
   if ($guardei) {
-    # Com o da pessoa ja aberto, so as escolhas dela: o resto e o motor dele que acabou de escrever.
-    $volta = if (Get-Abertos) { "$reg.config" } else { $reg }
-    if (Test-Path -LiteralPath $volta) { reg.exe import $volta 2>&1 | Out-Null; reg.exe export 'HKCU\Software\ThresholdMods\Config' "$reg.depois" /y 2>&1 | Out-Null }  # o depois fica ao lado, para conferir
+    # Com o da pessoa ja aberto, so as escolhas dela: o resto e o motor dele que acabou de escrever. Se ja voltaram, ficam: ela pode ter mudado alguma.
+    if (!(Get-Abertos)) { Restore-Opcoes $reg } elseif (!$voltaram) { Restore-Opcoes "$reg.config" }
     foreach ($o in Get-ChildItem $perfil -Directory -ErrorAction SilentlyContinue) { $para = [IO.File]::ReadAllText("$($o.FullName)\de.txt"); foreach ($x in Get-ChildItem $o.FullName | Where-Object Name -ne 'de.txt') { Copy-Item -LiteralPath $x.FullName $para -Recurse -Force } }
   }
   Write-Estado $(if ($estado.motivo) { $estado.fase } else { 'pronto' })

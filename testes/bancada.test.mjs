@@ -130,6 +130,27 @@ test('bancada', { ...op, timeout: 400000 }, async (t) => {
   await t.test('o aviso que já estava aberto antes de fechar fica sem resposta: pode perguntar outra coisa', async () => {
     const b = monta('await espera(1500);fim(0);', { argumentos: 'outro aviso' }), r = await b.roda(); assert.equal(r.certo, true, JSON.stringify(r)); assert.equal(r.saiu, '0x0'); assert.doesNotMatch(r.janelas, /fechando/); b.igual();
   });
+  // As opções de verdade ficam em HKCU\\Software\\ThresholdMods. Aqui, numa chave só do teste.
+  const comOpcoes = async (argumentos, outro) => {
+    const R = `HKCU\\Software\\PrimeModTeste${process.pid}-${n + 1}`, ps = (c) => new Promise((f) => { const x = spawn('pwsh', ['-NoProfile', '-Command', c.replaceAll('$R', R)], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] }); let s = ''; x.stdout.on('data', (d) => { s += d; }); x.on('close', () => f(s.trim())); });
+    const tem = () => ps(`(Get-ItemPropertyValue 'registry::$R\\Config\\mod' Ligado),(Get-ItemPropertyValue 'registry::$R\\Config\\mod' Cor),(Get-ItemPropertyValue 'registry::$R\\mod' Estado) -join ' '`);
+    await ps(`reg add '$R\\Config\\mod' /v Ligado /d 1 /f; reg add '$R\\Config\\mod' /v Cor /d dela /f; reg add '$R\\mod' /v Estado /d ligado /f`); let p;
+    try {
+      const b = monta(`import {spawnSync} from 'node:child_process';for(const [k,v,x] of [['\\\\Config\\\\mod','Ligado','0'],['\\\\mod','Estado','seguro']])spawnSync('reg',['add',d.registro+k,'/v',v,'/d',x,'/f']);fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(${outro ? 60000 : 300});fim(0);`, { argumentos, registro: R }), q = b.roda(); let visto = '';
+      if (outro) {
+        // Assim que a opção volta, a pessoa muda outra no painel dela.
+        await ha(path.join(b.casa, 'comecou')); const olha = ps(`'pronto'; $t = [Diagnostics.Stopwatch]::StartNew(); while ($t.Elapsed.TotalSeconds -lt 30 -and (Get-ItemPropertyValue 'registry::$R\\Config\\mod' Ligado) -ne '1') { Start-Sleep -Milliseconds 100 }; "$(@(Get-Process '${FALSO}').Count) abertos"; [void](reg add '$R\\Config\\mod' /v Cor /d mudada /f)`); await dormir(900); p = dela(); visto = await olha;
+      }
+      const r = await q; b.igual(); return { r, visto, fim: await tem() };
+    } finally { if (p) p.kill(); await ps(`reg delete '$R' /f`); }
+  };
+  await t.test('as opções e o modo seguro da pessoa voltam no fim', async () => { const { r, fim } = await comOpcoes('', false); assert.equal(r.certo, true, JSON.stringify(r)); assert.equal(fim, '1 dela ligado'); });
+  await t.test('a pessoa abre o Premiere e o da bancada demora a fechar: as opções voltam sem esperar por ele, e o que ela mudar depois fica', async () => {
+    const { r, visto, fim } = await comOpcoes('demora 14000', true); assert.match(visto, /2 abertos/); assert.equal(r.saiu, '0x0', JSON.stringify(r)); assert.match(fim, /^1 mudada /);
+  });
+  await t.test('a pessoa abre o Premiere e o da bancada fecha logo: as opções voltam depois dele, para o motor não religar nada enquanto fecha', async () => {
+    const { visto, fim } = await comOpcoes('', true); assert.match(visto, /1 abertos/); assert.match(fim, /^1 mudada /);
+  });
   await t.test('alguém lendo o estado.json na hora da troca: insiste, e a prova vale', async () => {
     const b = monta(`fs.writeFileSync(path.join(d.casa,'comecou'),'');await espera(1500);fim(0);`), q = b.roda(); await ha(path.join(b.casa, 'comecou')); await dormir(600);
     const s = path.join(b.casa, 'sessoes'), f = fs.openSync(path.join(s, fs.readdirSync(s)[0], 'estado.json'), 'r'); try { await dormir(2200); } finally { fs.closeSync(f); }
