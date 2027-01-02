@@ -6,6 +6,7 @@
 
 #include "../../nativo/compat/fala.h"
 #include "../../nativo/compat/lugar.h"
+#include "escala-do-painel.h"
 #include <windows.h>
 #include <windowsx.h>
 #include <d2d1.h>
@@ -49,6 +50,9 @@ constexpr int kRegua = 26;               // a régua do Premiere, que o gráfico
 #define TH_CHAVE L"Software\\ThresholdMods\\premiere-curvas"
 #endif
 constexpr wchar_t kChave[] = TH_CHAVE;
+#ifndef TH_OPCOES  // o que o painel do PrimeMod mostra e grava
+#define TH_OPCOES L"Software\\ThresholdMods\\Config\\premiere-curvas\\Opcoes"
+#endif
 
 // As mesmas palavras do script. vira: a virada que uma curva pronta criou; dobra: a ponta dela, reta só enquanto ela existir; mao: a
 // pessoa puxou o caminho, e ninguém mexe nele.
@@ -326,7 +330,7 @@ struct Acerto {
 };
 Acerto g_sobre;
 enum { kFicha = 1000, kPreset = 2000, kSalva = 3000, kMais = 4000, kTransformar, kEnquadrar, kSuave, kEntrada, kSaida, kFerReta, kFerParada, kCopiar = 4100, kColar, kTudo, kEspelhar, kApagar,
-    kPropriedade = 4200, kValor, kVelocidade, kDesfazer, kRecolher, kAlcaPai, kListaPai, kAtualizaPai, kOpcaoPai = 5000, kOpcaoNull = 5999, kNome = 6000, kTira = 7000 };
+    kPropriedade = 4200, kValor, kVelocidade, kDesfazer, kRecolher, kAlcaPai, kListaPai, kAtualizaPai, kInteiro, kOpcaoPai = 5000, kOpcaoNull = 5999, kNome = 6000, kTira = 7000 };
 struct Alvo { int id; RECT r; };
 std::vector<Alvo> g_alvos;
 // A linha Parent. Quem sabe dos vínculos é o agente (js/seguidor.js), que avisa a cada mudança.
@@ -334,6 +338,10 @@ struct { bool ha = false, ok = false; std::string filho, pai; std::wstring nome,
 RECT g_rGraf{}, g_rTempo{}, g_rNota{}, g_rArea{}, g_rFaixa{};  // curva, régua, área clicável e curvas prontas
 // Janela da vista: tempo em segundos, valor em fração da faixa de cada propriedade.
 double g_t0 = 0, g_t1 = 1, g_n0 = 0, g_n1 = 1;
+// Quanto o painel do Premiere está aumentado. O lugar dele, as linhas e as medidas abaixo são as de 100% (escala-do-painel.h); na tela, vezes isto.
+// O que mora por cima do painel acompanha. O desenho de dentro do gráfico, não.
+float g_e = 1;
+int naTela(int v) { return (int)std::lround(v * g_e); }
 bool g_baixinho = false;          // o rodapé do Effect Controls até o 24: mais baixo, com os botões rentes à borda
 constexpr int kBaixo = 18;        // o que cabe nele: são 19 pixels entre a linha de cima, que é do Premiere, e a borda do painel
 bool g_cima = false;              // botão de abrir e fechar no alto, em vez do rodapé
@@ -568,9 +576,11 @@ void icone(Tela& t, RECT r, int id, D2D1_COLOR_F k) {
         t.trilha(p, k, 1.4f);
         break;
     }
-    case kEnquadrar:
-        for (float a : {-1.f, 1.f}) for (float b : {-1.f, 1.f}) { t.linha(x + a * 7, y + b * 6, x + a * 3, y + b * 6, k, 1.4f); t.linha(x + a * 7, y + b * 6, x + a * 7, y + b * 2, k, 1.4f); }
+    case kInteiro: {  // quatro cantos: para fora, crescer; para dentro, voltar
+        const float cx = g_inteiro ? 3.f : 7.f, cy = g_inteiro ? 2.f : 6.f;
+        for (float a : {-1.f, 1.f}) for (float b : {-1.f, 1.f}) { t.linha(x + a * 7, y + b * cy, x + a * 3, y + b * cy, k, 1.4f); t.linha(x + a * cx, y + b * 6, x + a * cx, y + b * 2, k, 1.4f); }
         break;
+    }
     }
 }
 
@@ -587,7 +597,7 @@ void arrumar(int w, int h) {
         x += l + 4;
     }
     int dir = w - (g_cima ? 38 : 8);  // o botão no alto fica por cima deste canto
-    if (w >= 150) for (int id : {kEnquadrar, kDesfazer}) { g_alvos.push_back({id, {dir - 24, 3, dir, 27}}); dir -= 24; }
+    if (w >= 150) for (int id : {kInteiro, kDesfazer}) { g_alvos.push_back({id, {dir - 24, 3, dir, 27}}); dir -= 24; }
     dir -= 10;
     int cabem = std::clamp((dir - x - 6) / 25, 0, 6);
     static const int ferramentas[] = {kSuave, kEntrada, kSaida, kFerReta, kFerParada, kTransformar};
@@ -707,7 +717,7 @@ std::wstring dica() {
     case kFerReta: return fala::em(L"Linear", L"Reta", L"Recta");
     case kFerParada: return fala::em(L"Hold", L"Parada", L"Mantener");
     case kTransformar: return fala::em(L"Transform box", L"Caixa de transformar", L"Caja de transformación");
-    case kEnquadrar: return fala::em(L"Fit  F", L"Enquadrar  F", L"Encuadrar  F");
+    case kInteiro: return g_inteiro ? fala::em(L"Back to normal size", L"Voltar ao tamanho normal", L"Volver al tamaño normal") : fala::em(L"Fill the whole panel", L"Ocupar o painel inteiro", L"Ocupar todo el panel");
     }
     return L"";
 }
@@ -922,8 +932,8 @@ void pintarBotao() {
     std::vector<D2D1_POINT_2F> p;
     double bx[] = {0, .7, .3, 1}, by[] = {0, 0, 1, 1};
     float a = (float)c.right;
-    for (int i = 0; i <= 20; i++) p.push_back({(float)(5 + (a - 10) * cub(bx, i / 20.)), (float)(c.bottom - (c.bottom < a ? 4 : 6) - (a - 12) * cub(by, i / 20.))});
-    t.trilha(p, cor(g_aberto ? g_destaque : RGB(125, 125, 125)), 1.6f);
+    for (int i = 0; i <= 20; i++) p.push_back({(float)(5 * g_e + (a - 10 * g_e) * cub(bx, i / 20.)), (float)(c.bottom - (c.bottom < a ? 4 : 6) * g_e - (a - 12 * g_e) * cub(by, i / 20.))});
+    t.trilha(p, cor(g_aberto ? g_destaque : RGB(125, 125, 125)), 1.6f * std::max(1.f, g_e));
     if (t.rt->EndDraw() == D2DERR_RECREATE_TARGET) { t.fechar(); InvalidateRect(t.h, nullptr, FALSE); }
 }
 
@@ -1056,7 +1066,8 @@ bool lerForma(Achar achar) {
     f.rolou = campo(lista, "?SetViewTopAndBottom@EffectItem@HSL@@UEAAXHH@Z", {0x89, 0x91}, 4);
     f.caixa = campo(lista, "?GetControlValue@CheckboxParameter@HSL@@QEBA_NXZ", {0x48, 0x8b, 0x89}, 4);
     f.lugar = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?GetBounds@SubView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
-    f.lugarCaixa = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?GetBounds@ControlView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
+    // A GetBounds de um controle só dá o tamanho, com o canto em 0. Quem diz onde ele está na linha é esta, apesar do nome.
+    f.lugarCaixa = (decltype(f.lugar))(void*)GetProcAddress(janelas, "?ClientRect@ControlView@UIF@@UEBA?AV?$RectT@H@geom@dvacore@@XZ");
     auto indice = [&](const char* classe, int base, std::initializer_list<int> onde, HMODULE m, const char* nome) {
         void* f = (void*)GetProcAddress(m, nome);
         for (int i : onde) if (f && achar(classe, base, i) == f) return i;
@@ -1067,7 +1078,8 @@ bool lerForma(Achar achar) {
     if (f.desenha < 0) if (const int i = naBase("?PaintSelf@SubView@UIF@@MEAAXAEAVDC@2@@Z"); propria(kLista, i) && propria(kArea, i)) f.desenha = i;
     if (f.desenha < 0 || !f.lugar) return false;
     // Sem um dos outros, a lista não é lida: o gráfico vale, e só a trava do Parent fica de fora.
-    if (f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || !f.caixa || f.altura < 0 || !f.lugarCaixa) f.altura = -1;
+    if (f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || !f.caixa || f.altura < 0) f.altura = -1;
+    else if (!f.lugarCaixa) f.caixa = 0;  // só a coluna dos valores se perde: a trava continua
     else { f.provaEm = f.altura; f.prova = achar("CheckboxParameter@HSL@@", 0, f.altura); }  // a altura da caixinha é só dela, do 14.9 ao 25.5
     g_forma = f;
     // A letra do nome: quem desfaz o item deixa o nome vazio, e nele cabem 7 só se for larga. Sem isto, num Premiere em português, em que
@@ -1122,8 +1134,8 @@ bool lerLista(void* este, Lista& l) {
         void** vt = *(void***)f;
         std::string nome;
         if (!doPremiere(vt) || !doPremiere(vt[fo.altura]) || !nomeDe(f, nome)) return false;
-        l.rolou = *(int*)(f + fo.rolou);
-        l.es.push_back({nome, *(int*)(f + fo.topo), ((int (*)(void*))vt[fo.altura])(f), {}, 0});
+        l.rolou = naTela(*(int*)(f + fo.rolou));
+        l.es.push_back({nome, naTela(*(int*)(f + fo.topo)), naTela(((int (*)(void*))vt[fo.altura])(f)), {}, 0});
         // Os parâmetros, na ordem do efeito. No Transform são 12: o 9 é a caixinha "Use
         // Composition's Shutter Angle" e o 10 é o Shutter Angle.
         char *pa = *(char**)(f + fo.filhos), *pb = *(char**)(f + fo.filhos + 8);
@@ -1133,12 +1145,12 @@ bool lerLista(void* este, Lista& l) {
         // A coluna dos valores é onde está a caixinha.
         const float col = colunaDe(fo, *(char**)(pa + 16 * (motion ? 3 : 9)));
         if (!(col >= 80 && col <= 2000)) continue;
-        l.es.back().coluna = (int)col;
+        l.es.back().coluna = naTela((int)col);
         auto linha = [&](int i) -> Faixinha {
             char* q = *(char**)(pa + 16 * i);
             if (!legivel(q, fo.rolou + 12) || q[fo.naoVale]) return {};
             void** qt = *(void***)q;
-            return doPremiere(qt) && doPremiere(qt[fo.altura]) ? Faixinha{*(int*)(q + fo.topo), ((int (*)(void*))qt[fo.altura])(q)} : Faixinha{};
+            return doPremiere(qt) && doPremiere(qt[fo.altura]) ? Faixinha{naTela(*(int*)(q + fo.topo)), naTela(((int (*)(void*))qt[fo.altura])(q))} : Faixinha{};
         };
         if (motion) l.es.back().ancora = linha(5);
         else for (int i = 0; i < 2; i++) l.es.back().livres[i] = linha(9 + i);
@@ -1170,8 +1182,8 @@ bool presoEm(POINT p) {
     for (int i = 0; i < 2; i++) {
         auto& l = g_livres[i];
         if (p.y < l.topo || p.y >= l.topo + l.alt) continue;
-        if (x < 52 || x >= larg - 112) return false;  // setinha e cronômetro; botões e keyframes
-        return !(x >= g_coluna - 4 && (p.y >= l.topo + kLinhaEfeito + 1 || x < g_coluna + (i ? 62 : 166)));
+        if (x < naTela(52) || x >= larg - naTela(112)) return false;  // setinha e cronômetro; botões e keyframes
+        return !(x >= g_coluna - naTela(4) && (p.y >= l.topo + naTela(kLinhaEfeito) + 1 || x < g_coluna + naTela(i ? 62 : 166)));
     }
     return true;
 }
@@ -1215,7 +1227,7 @@ void porFaixa() {
     if (!g_faixa.h) g_faixa.h = CreateWindowExW(WS_EX_NOACTIVATE, classeDe(L"ThCurvasPreso").c_str(), L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 10, 10, g_lista.pai, nullptr, eu(), nullptr);
     if (!g_faixa.h) return;
     // Rolou e o cabeçalho saiu de vista: a faixa fica no alto do que ainda aparece do efeito.
-    int y = std::max((LONG)g_yCabeca, g_lista.r.top), x = g_rPreso.left + kSeta, a = std::min<int>(kLinhaEfeito, g_rPreso.bottom - y);
+    int y = std::max((LONG)g_yCabeca, g_lista.r.top), x = g_rPreso.left + naTela(kSeta), a = std::min<int>(naTela(kLinhaEfeito), g_rPreso.bottom - y);
     int w = g_lista.r.right - x - 2;
     if (w < 60 || a < 8) { ShowWindow(g_faixa.h, SW_HIDE); return; }
     SetWindowPos(g_faixa.h, HWND_TOP, x, y, w, a, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
@@ -1245,7 +1257,7 @@ bool barraMouse(const MSG& m) {
     POINT p = {GET_X_LPARAM(m.lParam), GET_Y_LPARAM(m.lParam)};
     if (!presoEm(p)) return false;
     // A setinha que recolhe o efeito continua valendo.
-    if (p.x < g_rPreso.left + kSeta && p.y >= g_yCabeca && p.y < g_yCabeca + kLinhaEfeito) return false;
+    if (p.x < g_rPreso.left + naTela(kSeta) && p.y >= g_yCabeca && p.y < g_yCabeca + naTela(kLinhaEfeito)) return false;
     if (desce) { g_segura = desce; barrar(); return true; }
     // Parado por cima: sem a mãozinha de arrastar valor. Arraste que veio de fora segue normal.
     if (m.message == WM_MOUSEMOVE && !(m.wParam & (MK_LBUTTON | MK_RBUTTON | MK_MBUTTON))) { SetCursor(LoadCursorW(nullptr, IDC_NO)); return true; }
@@ -1437,13 +1449,13 @@ void porAncora() {
     const Efeito* e = nullptr;
     if (g_comAncora && g_ligado && g_lista.pai && !g_movimento.empty() && !(g_inteiro && g_aberto && g_vale)) for (auto& x : g_lista.es) if (x.nome == g_movimento && x.ancora.alt > 0) { e = &x; break; }
     RECT& r = g_lista.r;
-    int y = e ? r.top + e->ancora.topo - g_lista.rolou : 0, x = e ? r.left + e->coluna - 24 : 0;
+    int y = e ? r.top + e->ancora.topo - g_lista.rolou : 0, x = e ? r.left + e->coluna - naTela(24) : 0, l = naTela(20);
     // Só inteiro na tela: pela metade, na beira da rolagem, o clique pegaria a linha de baixo.
-    if (!e || y < r.top || y + 20 > r.bottom || x + 20 > r.right) { fecharGrade(); if (g_anc.h && IsWindowVisible(g_anc.h)) ShowWindow(g_anc.h, SW_HIDE); return; }
+    if (!e || y < r.top || y + l > r.bottom || x + l > r.right) { fecharGrade(); if (g_anc.h && IsWindowVisible(g_anc.h)) ShowWindow(g_anc.h, SW_HIDE); return; }
     if (g_anc.h && GetParent(g_anc.h) != g_lista.pai) DestroyWindow(g_anc.h);
     if (!g_anc.h) g_anc.h = CreateWindowExW(WS_EX_NOACTIVATE, classeDe(L"ThCurvasAncora").c_str(), L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 10, 10, g_lista.pai, nullptr, eu(), nullptr);
     if (!g_anc.h) return;
-    SetWindowPos(g_anc.h, HWND_TOP, x, y + 1, 20, 18, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    SetWindowPos(g_anc.h, HWND_TOP, x, y + 1, l, l - 2, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     InvalidateRect(g_anc.h, nullptr, FALSE);
 }
 void abrirGrade() {
@@ -2225,6 +2237,7 @@ void usou(const Curva& c) {
     for (auto& [k, n] : g_usos) s += (s.empty() ? "" : ";") + k + "=" + std::to_string(n);
     gravarReg(L"Usos", largo(s));
 }
+void ocuparTudo(bool tudo);
 void comando(int id) {
     // O clique pode chegar antes do redesenho, com o botão de algo que já não existe.
     if (id >= kNome ? id - kNome >= (int)g_d.ps.size() : id >= kFicha && id < kPreset ? id - kFicha >= (int)g_d.ps.size() : id >= kSalva && id < kMais && id - kSalva >= (int)g_salvas.size()) return;
@@ -2242,6 +2255,7 @@ void comando(int id) {
         case kAtualizaPai: if (g_lig.ok) mandar("PR"); break;
         case kTransformar: g_caixa = !g_caixa; gravarReg(L"Caixa", g_caixa ? L"1" : L"0"); break;
         case kEnquadrar: enquadrar(true); break;
+        case kInteiro: ocuparTudo(!g_inteiro); return;
         case kCopiar: copiar(); break;
         case kColar: colar(); break;
         case kEspelhar: espelhar(); break;
@@ -2393,7 +2407,7 @@ struct MenuCurvas {
     std::vector<HBITMAP> bs;
     MenuCurvas(UINT base, HWND dono, bool podeSalvar) {
         m = CreatePopupMenu(); tira = CreatePopupMenu();
-        int lado = MulDiv(16, std::max(96u, GetDpiForWindow(dono)), 96), n = (int)g_salvas.size();
+        int lado = MulDiv(16, std::max(96u, (GetDpiForWindow)(dono)), 96), n = (int)g_salvas.size();
         auto poe = [&](HMENU q, UINT id, const std::wstring& t, const Curva& c) {
             HBITMAP b = iconeDe(c, lado);
             if (b) bs.push_back(b);
@@ -2974,7 +2988,8 @@ LRESULT CALLBACK procGrafico(HWND h, UINT m, WPARAM w, LPARAM l) {
         return TRUE;
     }
     case WM_LBUTTONDBLCLK:
-        if (oQueTem(pt).t == kNada && PtInRect(&g_rArea, pt)) { enquadrar(false); repintar(); return 0; }
+        // O zoom volta ao normal, como no After. Em cima da curva e dentro da caixa também; num keyframe ou numa alça continua sendo clique.
+        if (const Tipo q = oQueTem(pt).t; (q == kNada || q == kCurva || q == kDentro) && PtInRect(&g_rArea, pt) && !(w & (MK_SHIFT | MK_CONTROL))) { enquadrar(false); repintar(); return 0; }
         [[fallthrough]];
     case WM_LBUTTONDOWN: if (g_arr.g == kParado) { apertar(h, pt, w); repintar(); } return 0;
     case WM_MBUTTONDOWN:
@@ -3066,11 +3081,11 @@ void lerFundo() {
     if (!g_pai) return;
     RECT cli;
     GetClientRect(g_pai, &cli);
-    if (cli.right < 230) return;
+    if (cli.right < naTela(230)) return;
     HDC d = GetDC(g_pai);
     // Um vão vazio do rodapé, que o gráfico nunca cobre: o tema em uso, seja qual for.
     // Lido sempre, porque o Tema entra depois deste mod e pode mudar com tudo aberto.
-    COLORREF c = GetPixel(d, cli.right - 152, cli.bottom - 16);
+    COLORREF c = GetPixel(d, cli.right - naTela(152), cli.bottom - naTela(16));
     ReleaseDC(g_pai, d);
     if (c == CLR_INVALID || c == g_fundo) return;
     g_fundo = c;
@@ -3084,25 +3099,35 @@ void posicionar() {
     if (!g_graf.h) g_graf.h = CreateWindowExW(WS_EX_NOACTIVATE, classeDe(L"ThCurvas").c_str(), L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 10, 10, g_pai, nullptr, i, nullptr);
     if (!g_bot.h) g_bot.h = CreateWindowExW(WS_EX_NOACTIVATE, classeDe(L"ThCurvasBotao").c_str(), L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 24, 24, g_pai, nullptr, i, nullptr);
     if (!g_graf.h || !g_bot.h) return;
-    int topo = std::max(0L, g_area.top - kRegua), lado = 22;
+    int topo = std::max(0L, g_area.top - naTela(kRegua)), lado = naTela(22);
     RECT cli;
     GetClientRect(g_pai, &cli);
     UINT f = SWP_NOACTIVATE | SWP_NOOWNERZORDER;
     RECT g = {g_area.left, topo, g_area.right, g_area.bottom};
     // Inteiro: tudo menos o rodapé, onde fica o botão que fecha. A beirada livre faz o
     // Premiere continuar se desenhando, e é o desenho dele que avisa quando algo mudou.
-    if (g_inteiro) g = {2, 0, cli.right, std::max(g_area.bottom, cli.bottom - (g_baixinho ? 20 : 36))};
+    if (g_inteiro) g = {2, 0, cli.right, std::max(g_area.bottom, cli.bottom - naTela(g_baixinho ? 20 : 36))};
     if (g_inteiro && g_aberto && g_vale) SetTimer(g_ctl, kRelogioSolto, 1500, nullptr); else KillTimer(g_ctl, kRelogioSolto);
     SetWindowPos(g_graf.h, HWND_TOP, g.left, g.top, g.right - g.left, g.bottom - g.top, f | (g_aberto && g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     // No rodapé do Premiere, à esquerda dos botões dele, ou no canto de cima da barra. O
     // lugar é o mesmo com o gráfico aberto ou fechado.
-    POINT b = g_cima ? POINT{std::max(0L, g.right - 30), g.top + 4} : POINT{std::max(cli.right - (g_baixinho ? 120 : 138), std::min(110L, cli.right - lado)), std::max(0L, cli.bottom - (g_baixinho ? kBaixo + 1 : 31))};
+    POINT b = g_cima ? POINT{std::max(0L, g.right - naTela(30)), g.top + 4} : POINT{std::max(cli.right - naTela(g_baixinho ? 120 : 138), std::min((long)naTela(110), cli.right - lado)), std::max(0L, cli.bottom - naTela(g_baixinho ? kBaixo + 1 : 31))};
     if (g_aberto && g_vale) SetTimer(g_ctl, kRelogioAgulha, 33, nullptr); else KillTimer(g_ctl, kRelogioAgulha);
-    SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, g_baixinho && !g_cima ? kBaixo : lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+    SetWindowPos(g_bot.h, HWND_TOP, b.x, b.y, lado, g_baixinho && !g_cima ? naTela(kBaixo) : lado, f | (g_vale ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
     porFaixa();
     olharMarcados();
     repintar();
     if (g_aberto) pedir();
+}
+
+// A mesma opção que o painel do PrimeMod mostra: gravada lá, os dois dizem igual, e o motor avisa os outros Premieres abertos.
+void ocuparTudo(bool tudo) {
+    const std::wstring v = tudo ? L"true" : L"false";
+    RegSetKeyValueW(HKEY_CURRENT_USER, TH_OPCOES, L"inteiro", REG_SZ, v.c_str(), (DWORD)((v.size() + 1) * 2));
+    g_inteiro = tudo;
+    g_sobre = {};  // o botão saiu de baixo do mouse
+    posicionar();
+    if (!tudo && g_pai) RedrawWindow(g_pai, nullptr, nullptr, RDW_INVALIDATE);  // a lista de efeitos, que estava coberta
 }
 
 bool legivel(const void* p, size_t n) {
@@ -3114,10 +3139,11 @@ bool legivel(const void* p, size_t n) {
 // Posição e tamanho do sub-painel, na janela dele. Sem função para isso, o desvio é o do Premiere de um arquivo só.
 bool lugarDe(void* sub, const RECT& cli, RECT& r) {
     float f[4];
+    const float e = escalaDoPainel(sub, g_forma.lugar);
     if (g_forma.lugar) {
         int x[4] = {};
         g_forma.lugar(sub, x);
-        for (int i = 0; i < 4; i++) f[i] = (float)x[i];
+        for (int i = 0; i < 4; i++) f[i] = std::round(x[i] * e);
     } else {
         void** q = (void**)((char*)sub + 0x40);
         if (!legivel(q, 8) || !legivel((char*)*q + lugar::kAntes, 16)) return false;
@@ -3126,6 +3152,7 @@ bool lugarDe(void* sub, const RECT& cli, RECT& r) {
     for (float v : f) if (!std::isfinite(v) || v < 0 || v > 20000 || std::fabs(v - std::round(v)) > .51f) return false;
     if (f[2] < 60 || f[3] < 60 || f[0] + f[2] > cli.right + 2 || f[1] + f[3] > cli.bottom + 2) return false;
     r = {(LONG)f[0], (LONG)f[1], (LONG)(f[0] + f[2]), (LONG)(f[1] + f[3])};
+    g_e = e;
     return true;
 }
 

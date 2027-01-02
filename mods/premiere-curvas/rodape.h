@@ -77,7 +77,7 @@ void olharMarcados() {
     HDC d = GetDC(g_pai), m = CreateCompatibleDC(d);
     if (HBITMAP bm = CreateDIBSection(d, &b, DIB_RGB_COLORS, &px, nullptr, 0)) {
         HGDIOBJ era = SelectObject(m, bm);
-        if (BitBlt(m, 0, 0, w, h, d, g_area.left, g_area.top, SRCCOPY)) { GdiFlush(); g_marcados = acharMarcados((DWORD*)px, w, h, std::max(96u, GetDpiForWindow(g_pai)) / 96., tonsDoTema()); }
+        if (BitBlt(m, 0, 0, w, h, d, g_area.left, g_area.top, SRCCOPY)) { GdiFlush(); g_marcados = acharMarcados((DWORD*)px, w, h, GetDpiForWindow(g_pai) / 96., tonsDoTema()); }
         SelectObject(m, era);
         DeleteObject(bm);
     }
@@ -110,21 +110,21 @@ void porRodape() {
     bool ha = graficoVisivel() ? selecionados() > 0 && !(g_rFaixa.bottom > g_rFaixa.top) : !g_marcados.empty();
     RECT cli{};
     if (g_pai) GetClientRect(g_pai, &cli);
-    int n = (int)g_salvas.size() + (int)std::size(kProntas), livre = cli.right - kRodDir - kRodX - kRodSeta, cabem = std::clamp(livre / kRodCel, 0, std::min(n, g_quantas));
+    int n = (int)g_salvas.size() + (int)std::size(kProntas), cel = naTela(kRodCel), seta = naTela(kRodSeta), livre = cli.right - naTela(kRodDir) - naTela(kRodX) - seta, cabem = std::clamp(livre / cel, 0, std::min(n, g_quantas));
     if (!g_comRodape || !g_pai || !g_vale || !g_ligado || !ha || livre < 0) { if (g_rod.h) ShowWindow(g_rod.h, SW_HIDE); return; }
     if (!g_rod.h) g_rod.h = CreateWindowExW(WS_EX_NOACTIVATE, classeDe(L"ThCurvasRodape").c_str(), L"", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 10, 10, g_pai, nullptr, eu(), nullptr);
     if (!g_rod.h) return;
     // A escolha é refeita quando a barra aparece, e não a cada clique nela.
     static int eram = 0;
     if (!IsWindowVisible(g_rod.h) || (int)g_rodOrdem.size() != n || eram != g_quantas) { eram = g_quantas; g_rodRola = 0; ordenarRodape(); }
-    int alto = g_baixinho ? kBaixo : 22, larg = cabem * kRodCel + kRodSeta;
-    if (!g_erro.empty()) larg = std::max(larg, std::min(360, livre + kRodSeta));  // o aviso precisa caber
+    int alto = naTela(g_baixinho ? kBaixo : 22), larg = cabem * cel + seta;
+    if (!g_erro.empty()) larg = std::max(larg, std::min(360, livre + seta));  // o aviso precisa caber
     g_rodAlvos.clear();
     g_rodMax = n - cabem;
     g_rodRola = std::clamp(g_rodRola, 0, g_rodMax);
-    for (int i = 0; i < cabem; i++) { g_rodAlvos.push_back({g_rodOrdem[i + g_rodRola], {i * kRodCel, 0, (i + 1) * kRodCel, alto}}); }
-    g_rodAlvos.push_back({kMais, {cabem * kRodCel, 0, cabem * kRodCel + kRodSeta, alto}});
-    SetWindowPos(g_rod.h, HWND_TOP, kRodX, std::max(0L, cli.bottom - (g_baixinho ? kBaixo + 1 : 31)), larg, alto, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    for (int i = 0; i < cabem; i++) { g_rodAlvos.push_back({g_rodOrdem[i + g_rodRola], {i * cel, 0, (i + 1) * cel, alto}}); }
+    g_rodAlvos.push_back({kMais, {cabem * cel, 0, cabem * cel + seta, alto}});
+    SetWindowPos(g_rod.h, HWND_TOP, naTela(kRodX), std::max(0L, cli.bottom - naTela(g_baixinho ? kBaixo + 1 : 31)), larg, alto, SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
     if (!g_rodDica && (g_rodDica = CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX, 0, 0, 0, 0, g_rod.h, nullptr, eu(), nullptr))) {
         TOOLINFOW t = {.cbSize = (UINT)TTTOOLINFOW_V1_SIZE, .uFlags = TTF_SUBCLASS | TTF_IDISHWND, .hwnd = g_rod.h, .uId = (UINT_PTR)g_rod.h, .lpszText = (LPWSTR)L""};
         SendMessageW(g_rodDica, TTM_ADDTOOLW, 0, (LPARAM)&t);
@@ -142,7 +142,7 @@ void pintarRodape() {
     bool escuro = brilho(g_fundo) < .2;
     auto claro = [&](int d) { return cor(clareia(g_fundo, escuro ? d : -d)); };
     // No rodapé baixo o desenho encolhe e desce um pixel, para ficar na altura do tempo ao lado.
-    const float e = g_baixinho ? .6f : .75f, desce = g_baixinho ? 1.f : 0.f;
+    const float e = (g_baixinho ? .6f : .75f) * g_e, desce = g_baixinho ? 1.f : 0.f;
     if (!g_erro.empty() && c.right > 150) t.texto(largo(g_erro), c, cor(RGB(255, 120, 110)), g_txt);
     else for (auto& a : g_rodAlvos) {
         bool sob = g_rodSobre == a.id, usa = g_rodUsa == a.id && nativoAndando();

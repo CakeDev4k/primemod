@@ -20,6 +20,7 @@ static SHORT falsoTeclado(int);  // o teclado de verdade pode ter um Ctrl aperta
 #define WindowFromPoint falsaSob
 #define GetFocus() g_falsoFoco
 #define TH_CHAVE L"Software\\ThresholdMods\\teste-curvas"
+#define TH_OPCOES TH_CHAVE
 // A caixa de nome não pode aparecer na tela nem tirar o foco de quem está usando o PC.
 static BOOL falsoMonitor(HMONITOR, MONITORINFO* m) { m->rcWork = {-4000, 0, -3000, 900}; return TRUE; }
 #define GetMonitorInfoW falsoMonitor
@@ -115,6 +116,23 @@ static size_t desenhoFalso(void*, void*, void*, void*) { return 7; }
 static void mostraFalsa(void*) {}
 static void* g_tabelaCaixa[8] = {nullptr, nullptr, nullptr, (void*)alturaFalsa, nullptr, nullptr, (void*)mostraFalsa};
 
+// Onde a caixinha está na linha, perguntado ao código do próprio Premiere. Ele tem duas funções parecidas, e a de nome mais óbvio (GetBounds) só
+// dá o tamanho, com o canto em 0: a grade da âncora nunca apareceu do 2020 ao 2025. O controle e o nó são de mentira; o que roda no meio, não.
+static void conferirLugarDaCaixinha(const Forma& f) {
+    HMODULE j = GetModuleHandleW(L"UIFramework.dll"), era = g_modulos[1];
+    auto* p = (const unsigned char*)GetProcAddress(j, "?GetControlViewImpl@CheckBoxControl@UIF@@MEBAPEAVControlViewImpl@2@XZ");
+    const bool sei = p && p[9] == 0x48 && p[10] == 0x8d && p[11] == 0x82; CONFERE(sei);  // lea rax,[rdx+N]: onde começa a parte que sabe o lugar
+    if (!sei) return;
+    int onde; memcpy(&onde, p + 12, 4);
+    static void *tNo[64], *tMiolo[64], *tControle[64], *no[2] = {tNo}, *miolo[2] = {tMiolo}, *controle[2] = {tControle};
+    std::fill(tNo, tNo + 64, (void*)+[](void*, float* r, bool) -> void* { r[0] = 150; r[1] = 3; r[2] = r[3] = 14; return r; });
+    std::fill(tMiolo, tMiolo + 64, (void*)+[](void*) -> void* { return no; });
+    std::fill(tControle, tControle + 64, (void*)+[](void*) -> void* { return miolo; });
+    g_modulos[1] = j; for (int i = 8; i < 16; i++) tMiolo[i] = acharNaDll("CheckBoxControlImpl@UIF@@", onde, i);
+    g_modulos[1] = era; CONFERE(tMiolo[8] && tMiolo[15]);
+    int r[4]{}; if (tMiolo[8]) f.lugarCaixa(controle, r);
+    printf("  a caixinha em 150,3 com 14 de lado saiu em %d,%d %dx%d\n", r[0], r[1], r[2], r[3]); CONFERE(r[0] == 150 && r[1] == 3);
+}
 // As posições lidas em cada Premiere de DLLs instalado, do 2020 em diante. Versão nova na máquina entra sozinha.
 static void conferirVersoes() {
     cadaPremiereDeDlls([](int ano) {
@@ -123,6 +141,7 @@ static void conferirVersoes() {
         const Forma f = g_forma; g_forma = {};
         printf("Premiere %d: efeitos %x filhos %x topo %x vale %x rolou %x caixa %x altura %d desenha %d letra %d\n", ano, f.efeitos, f.filhos, f.topo, f.naoVale, f.rolou, f.caixa, f.altura, f.desenha, g_largas ? 2 : 1);
         CONFERE(ok && f.altura >= 0 && f.lugar && f.lugarCaixa);
+        if (f.lugarCaixa) conferirLugarDaCaixinha(f);
         CONFERE(f.provaEm == f.altura && f.prova && f.prova != acharNaDll("EffectItem@HSL@@", 0, f.altura));  // a linha de caixinha se reconhece
         // Lidos à mão no 14.9.0 e no 24.0.0. No 2020 e no 2024 o nome é largo, e a DLL já diz isso antes do primeiro nome.
         if (ano == 2020) CONFERE(f.efeitos == 0x68 && f.filhos == 0x38 && f.topo == 0x70 && f.naoVale == 0x95 && f.rolou == 0xac && f.caixa == 0x3c8 && f.altura == 5 && f.desenha == 32 && g_largas);
@@ -161,9 +180,15 @@ static void conferirVersoes() {
         void* es[] = {ef.b, nullptr}; void* lista[64]{}; lista[fo.efeitos / 8] = es; lista[fo.efeitos / 8 + 1] = es + 2;
         Lista l; CONFERE(lerLista(lista, l) && l.es.size() == 1 && l.es[0].nome == "Motion" && l.es[0].topo == 10 && l.es[0].alt == 90 && l.rolou == 30);
         CONFERE(l.es[0].coluna == 150 && l.es[0].livres[0].topo == 289 && l.es[0].livres[0].alt == 21 && l.es[0].livres[1].alt == 0);
+        // Interface fora de 100%: as linhas vêm na medida de 100%, e saem daqui em pontos da tela.
+        g_e = 1.25f; { Lista m; CONFERE(lerLista(lista, m) && m.es[0].topo == 13 && m.es[0].alt == 113 && m.rolou == 38 && m.es[0].coluna == 188 && m.es[0].livres[0].topo == 361 && m.es[0].livres[0].alt == 26); } g_e = 1;
         g_forma.altura = -1; Lista v; CONFERE(!lerLista(lista, v));  // forma que não se conhece: não lê nada
     }
     g_forma = {}; g_largas = false;
+    // A 80% o painel parecia não caber na janela, e o botão do gráfico sumia.
+    { static lugar::Falso q; void* este[16]{}; este[8] = &q; g_forma.lugar = lugar::falsa(q); const RECT cli{0, 0, 730, 580};
+      for (const float e : {.8f, 1.f, 1.25f}) { q.x = 350 / e; q.y = 40 / e; q.w = 370 / e; q.h = 520 / e; q.e = e; RECT r{}; CONFERE(lugarDe(este, cli, r) && g_e == e && std::abs(r.left - 350) <= 1 && std::abs(r.top - 40) <= 1 && std::abs(r.right - 720) <= 2 && std::abs(r.bottom - 560) <= 2 && naTela(100) == std::lround(100 * e)); }
+      g_forma = {}; g_e = 1; }
 }
 // Dois relatos do 26.3.2 (01/01/2027) fechavam ao clicar no Effect Controls: um grupo de 12 linhas era tomado pelo Transform ("doze", aqui
 // embaixo). O controle da caixinha era lido num lugar fixo, sem conferir se a linha era uma caixinha, e
@@ -532,6 +557,12 @@ int main(int, char** v) {
     POINT meio = {(int)px(1), g_rGraf.top + 60}; double larg = g_t1 - g_t0;
     rodar(meio, 120, 0); CONFERE(g_t1 - g_t0 < larg && std::fabs(px(1) - meio.x) < 1.5); rodar(meio, 120, MK_CONTROL); rodar(meio, 120, MK_SHIFT);
     enquadrar(false); CONFERE(std::fabs(g_t1 - g_t0 - larg) < 1e-9);
+    // dois cliques devolvem o zoom: no vazio, em cima da curva e dentro da caixa. Num keyframe, não, nem com Ctrl, que cria um.
+    { auto dois = [&](Tipo t, WPARAM w = 0) { rodar(meio, 120, 0); rodar(meio, 120, MK_CONTROL); POINT q{-1, -1};
+          for (int y = g_rArea.top + 22; y < g_rArea.bottom - 2 && q.x < 0; y += 3) for (int x = 4; x < g_rArea.right - 4; x += 3) if (oQueTem({x, y}).t == t) { q = {x, y}; break; }
+          CONFERE(q.x >= 0 && g_livre && g_t1 - g_t0 < larg - 1e-6); mouse(WM_LBUTTONDBLCLK, q.x, q.y, w); mouse(WM_LBUTTONUP, q.x, q.y, w); const bool voltou = !g_livre && std::fabs(g_t1 - g_t0 - larg) < 1e-9; enquadrar(false); return voltou; };
+      selecionarNada(); CONFERE(dois(kNada)); CONFERE(dois(kCurva)); CONFERE(!dois(kKf)); CONFERE(!dois(kNada, MK_SHIFT));
+      for (auto& p : g_d.ps) if (ativa(p)) for (auto& k : p.ks) k.sel = true; CONFERE(dois(kDentro)); volta(); }
     // painel escondido some com tudo; tamanhos difíceis
     lugar({323, 40, 503, 200}); lugar({200, 40, 260, 100}); lugar({323, 40, 663, 540});
     falar(p, dados); foto(g_graf.h, std::string(v[1]) + "/pequeno.bmp"); foto(g_bot.h, std::string(v[1]) + "/botao.bmp");
@@ -605,7 +636,12 @@ int main(int, char** v) {
       falar(p, dados); foto(g_graf.h, std::string(v[1]) + "/inteiro.bmp");
       lugar({300, 40, 928, 851}); CONFERE(g_fundo == fundo); GetWindowRect(g_graf.h, &rg); CONFERE(rg.left == t.left + 2);
       SendMessageW(g_bot.h, WM_LBUTTONDOWN, 0, 0); CONFERE(!IsWindowVisible(g_graf.h)); SendMessageW(g_bot.h, WM_LBUTTONDOWN, 0, 0); CONFERE(IsWindowVisible(g_graf.h));
-      g_op[L"inteiro"] = L"0"; Wh_ModSettingsChanged(); lugar({323, 40, 928, 851}); GetWindowRect(g_graf.h, &rg); CONFERE(EqualRect(&n, &rg)); }
+      g_op[L"inteiro"] = L"0"; Wh_ModSettingsChanged(); lugar({323, 40, 928, 851}); GetWindowRect(g_graf.h, &rg); CONFERE(EqualRect(&n, &rg));
+      // o botão da barra faz o mesmo, e grava na opção que o painel do PrimeMod mostra
+      CONFERE(std::none_of(g_alvos.begin(), g_alvos.end(), [](const Alvo& a) { return a.id == kEnquadrar; })); g_sobre = {kBotao, kInteiro, 0, 0}; CONFERE(dica() == L"Ocupar o painel inteiro");
+      clicar(kInteiro); GetWindowRect(g_graf.h, &rg); CONFERE(g_inteiro && lerReg(L"inteiro") == L"true" && rg.left == t.left + 2 && rg.top == t.top && rg.right == t.right && !g_sobre.t);
+      g_op[L"inteiro"] = L"1"; Wh_ModSettingsChanged(); bombear(100); CONFERE(g_inteiro); repintar(); foto(g_graf.h, std::string(v[1]) + "/inteiro-botao.bmp"); g_sobre = {kBotao, kInteiro, 0, 0}; CONFERE(dica() == L"Voltar ao tamanho normal");
+      clicar(kInteiro); GetWindowRect(g_graf.h, &rg); CONFERE(!g_inteiro && lerReg(L"inteiro") == L"false" && EqualRect(&n, &rg)); g_op[L"inteiro"] = L"0"; Wh_ModSettingsChanged(); bombear(100); CONFERE(!g_inteiro); }
     // agulha ao vivo, sem reler; tocando, a curva não some; parou, vale a leitura
     volta(); { double a = g_d.agulha; falar(p, "J\t3600.9"); CONFERE(std::fabs(g_d.agulha - .9) < 1e-6 && g_d.agulha != a);
       falar(p, "D\t\t\t0.05\t0.9\t3600\t0\nA\tSelecione um clipe"); CONFERE(g_d.ps.size() == 4);
