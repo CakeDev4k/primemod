@@ -2,7 +2,7 @@
   "nome": "Curvas",
   "resumo": "Gráfico dentro do Effect Controls",
   "autor": "Threshold Editor",
-  "versao": "0.3.2",
+  "versao": "0.3.3",
   "icone": "curva",
   "grupo": "edicao",
   "ordem": 20,

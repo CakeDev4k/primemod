@@ -1,13 +1,13 @@
 {
-  "versao": "0.3.2",
-  "pt": ["Corrigido um erro que podia fechar o Premiere ao clicar no Effect Controls"],
-  "en": ["Fixed an error that could close Premiere when clicking Effect Controls"],
-  "es": ["Corregido un error que podía cerrar Premiere al hacer clic en Effect Controls"],
-  "fr": ["Correction d'une erreur qui pouvait fermer Premiere en cliquant sur Effect Controls"],
-  "de": ["Ein Fehler wurde behoben, durch den Premiere beim Klicken in Effect Controls abstürzen konnte"],
-  "it": ["Corretto un errore che poteva chiudere Premiere facendo clic su Effect Controls"],
-  "ja": ["Effect Controls をクリックしたときに Premiere が終了することがある問題を修正しました"],
-  "ko": ["Effect Controls를 클릭할 때 Premiere가 종료될 수 있던 오류를 수정했습니다"],
-  "ru": ["Исправлена ошибка, из-за которой Premiere мог закрыться при щелчке в Effect Controls"],
-  "zh": ["修复了点击 Effect Controls 时可能导致 Premiere 关闭的错误"]
+  "versao": "0.3.3",
+  "pt": ["Funciona certo com a interface do Premiere em outro tamanho, menor ou maior que 100%", "A grade de âncora agora aparece também no Premiere 2020, 2024 e 2025", "O botão de moldura do gráfico agora ocupa o painel inteiro, e dois cliques no gráfico voltam o zoom ao normal"],
+  "en": ["Works correctly when the Premiere interface is a different size, below or above 100%", "The anchor grid now also appears in Premiere 2020, 2024 and 2025", "The graph's frame button now fills the whole panel, and double-clicking the graph resets the zoom"],
+  "es": ["Funciona bien con la interfaz de Premiere en otro tamaño, menor o mayor que 100%", "La cuadrícula de anclaje ahora también aparece en Premiere 2020, 2024 y 2025", "El botón de marco del gráfico ahora ocupa todo el panel, y un doble clic en el gráfico restablece el zoom"],
+  "fr": ["Fonctionne correctement quand l'interface de Premiere a une autre taille, sous ou au-dessus de 100 %", "La grille d'ancrage apparaît maintenant aussi dans Premiere 2020, 2024 et 2025", "Le bouton cadre du graphique remplit maintenant tout le panneau, et un double-clic sur le graphique rétablit le zoom"],
+  "de": ["Funktioniert richtig, wenn die Oberfläche von Premiere kleiner oder größer als 100 % ist", "Das Ankerraster erscheint jetzt auch in Premiere 2020, 2024 und 2025", "Die Rahmen-Schaltfläche des Graphen füllt jetzt das ganze Bedienfeld, und ein Doppelklick auf den Graphen setzt den Zoom zurück"],
+  "it": ["Funziona bene con l'interfaccia di Premiere a un'altra dimensione, sotto o sopra il 100%", "La griglia ancoraggio ora appare anche in Premiere 2020, 2024 e 2025", "Il pulsante cornice del grafico ora occupa tutto il pannello, e un doppio clic sul grafico ripristina lo zoom"],
+  "ja": ["Premiere の画面表示サイズが 100% より小さくても大きくても正しく動作します", "アンカーグリッドが Premiere 2020、2024、2025 でも表示されるようになりました", "グラフの枠ボタンでパネル全体に広がり、グラフをダブルクリックするとズームが元に戻るようになりました"],
+  "ko": ["Premiere 인터페이스 크기가 100%보다 작거나 커도 올바르게 작동합니다", "이제 Premiere 2020, 2024, 2025에서도 기준점 그리드가 나타납니다", "이제 그래프의 프레임 버튼이 패널 전체를 채우고, 그래프를 두 번 클릭하면 확대/축소가 원래대로 돌아갑니다"],
+  "ru": ["Правильно работает при другом размере интерфейса Premiere, меньше или больше 100%", "Сетка опорной точки теперь появляется и в Premiere 2020, 2024 и 2025", "Кнопка с рамкой теперь разворачивает график на всю панель, а двойной щелчок по графику сбрасывает масштаб"],
+  "zh": ["Premiere 界面大小小于或大于 100% 时也能正常使用", "锚点网格现在也会出现在 Premiere 2020、2024 和 2025 中", "图表的边框按钮现在会占满整个面板，双击图表可恢复缩放"]
 }
