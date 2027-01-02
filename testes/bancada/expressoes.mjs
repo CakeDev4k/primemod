@@ -27,6 +27,13 @@ const linha = (efeito, vez, indice) => { const r = ps('linhas'); let n = -1, ult
 const insiste = (...a) => { for (let k = 0; ; k++) try { return ps(...a); } catch (e) { if (!(e.outro || e.sumiu) || k > 3) throw e; console.log(e.sumiu ? '       de novo: o sinal sumiu antes do clique, porque o mouse da pessoa está em outro lugar' : '       de novo: a pessoa está em outro programa'); } };
 const por = (i, texto) => insiste('por', '-i', i, '-texto', texto), tirar = (i) => insiste('sai', '-i', i);
 
+// A DLL do mod lê a resposta do agente várias vezes por segundo, e o Windows recusa trocar um arquivo que alguém está lendo: a expressão entrava e o
+// campo dizia erro. Aqui alguém lê sem parar, do começo ao fim: uma resposta perdida em qualquer passo reprova. Só pela
+// bancada, que diz o número do processo do Premiere.
+const respostas = path.join(process.env.LOCALAPPDATA, 'ThresholdMods', `expressoes-${P.pid}.txt`);
+const insistente = P.pid && spawn(process.execPath, ['-e', `const fs=require('fs'),z=new Int32Array(new SharedArrayBuffer(4));let n=0,t=Date.now();for(;;){try{fs.readFileSync(process.argv[1]);n++;}catch(e){}Atomics.wait(z,0,0,1);if(Date.now()-t>1000){t=Date.now();try{process.kill(Number(process.argv[2]),0);}catch(e){process.exit();}fs.writeSync(1,n+' ');}}`, respostas, String(process.pid)], { windowsHide: true });
+let lidas = 0; if (insistente) insistente.stdout.on('data', (d) => { lidas = Number(String(d).trim().split(' ').pop()) || lidas; });
+
 try {
   const nomes = await P.js(`app.enableQE();var b=app.project.rootItem.children,i,it=null,e,r=[],n=["AE.ADBE Gaussian Blur 2","AE.ADBE Tint","AE.ADBE Drop Shadow","AE.ADBE Gaussian Blur 2"];for(i=0;i<b.numItems;i++)if(String(b[i].name)==="pai.png")it=b[i];if(!it)throw new Error("falta pai.png no projeto: rode cena.mjs");
 var s=app.project.createNewSequenceFromClips(${JSON.stringify(M)},[it],app.project.rootItem);app.project.openSequence(s.sequenceID);s=app.project.activeSequence;var z=new Time();z.seconds=6;s.videoTracks[0].clips[0].end=z;
@@ -124,6 +131,7 @@ print(n,a,v)`, v.pai, String(v.linhas[L.rot].y + 10), ...[2.2, 3.1, 4.3].map((t)
   confere('nenhum sinal sobra', await ate(() => !ps('linhas').linhas.some((l) => l.sinal)));
 } catch (e) { confere('parou', false, e.message); }
 try { ps('fechar'); } catch { /* já estava fechado */ }
+if (insistente) { insistente.kill(); confere('alguém lia a resposta o tempo todo', lidas > 500, `${lidas} leituras`); }
 if (reabrir) try { confere('e o gráfico volta', painel('ver').grafico || painel('grafico').grafico); } catch (e) { confere('e o gráfico volta', false, e.message); }
 try { await P.js(`var i,q=app.project.sequences,s=null;for(i=0;i<q.numSequences;i++)if(String(q[i].name)===${JSON.stringify(M)})s=q[i];app.project.openSequence(${JSON.stringify(antes)});if(s)app.project.deleteSequence(s);return 1;`); confere('limpeza', true); } catch (e) { confere('limpeza', false, e.message); }
 console.log(ruins ? ruins + ' FALHA(S)' : 'TUDO CERTO'); P.fechar(); process.exit(ruins ? 1 : 0);

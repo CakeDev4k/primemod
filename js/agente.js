@@ -13,7 +13,7 @@
   if (local && (reg.Motor || {}).Idioma !== local) await Sistema.gravar({ Motor: { Idioma: local } });
   if (!['pt', 'en', 'es'].includes(Idioma.qual())) try {
     const f = path.join(path.dirname(pedidos), 'fala.txt');
-    fs.writeFileSync(f + '.novo', Idioma.tudo(Idioma.qual()).map(([k, v]) => k + '\x1f' + v + '\x1e').join('')); fs.renameSync(f + '.novo', f);
+    AgenteMods.gravar(fs, f, Idioma.tudo(Idioma.qual()).map(([k, v]) => k + '\x1f' + v + '\x1e').join(''));
   } catch (e) { console.log('fala: ' + e.message); }
   await Sistema.primeiraVez(reg);
   let laco = false, caiu = [];
@@ -73,8 +73,7 @@
   const kit = (m) => ({
     t: Idioma.t, lingua: Idioma.qual, pid: Sistema.pid, espera: Gravador.dormir, host: Base.host, parenting: window.Vivo, ferramentas: window.Oficina,
     opcoes: async () => Object.assign(Object.fromEntries(m.opcoes.filter((o) => o.chave).map((o) => [o.chave, o.padrao])), (await Sistema.ler())['Config\\' + m.id + '\\Opcoes']),
-    // Por outro nome e trocado no fim: quem lê nunca pega metade.
-    escrever: (nome, texto) => { const f = path.join(dados, nome); fs.writeFileSync(f + '.novo', texto); fs.renameSync(f + '.novo', f); },
+    escrever: (nome, texto) => AgenteMods.gravar(fs, path.join(dados, nome), texto),
     // Um .jsx da pasta do mod, que cria $.<objeto>. Entra no primeiro uso; com sempre, a cada uso.
     script: (arquivo, objeto, sempre) => (nome, d) => new Promise((ok, ruim) => Base.cep.evalScript((sempre ? '' : '$.' + objeto + ' || ') + '$.evalFile(' + escapado(onde(m, arquivo)) + '); $.' + objeto + '.' + nome + '(' + escapado(d || {}) + ')', (r) => {
       let v;

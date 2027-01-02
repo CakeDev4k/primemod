@@ -4,6 +4,16 @@
   // Pedido: um arquivo "<comando>-<pid do Premiere>-<número>" na pasta de pedidos.
   const PEDIDO = /^([a-z][a-z-]*)-(\d+)-\d+$/;
 
+  // Grava com outro nome e troca no fim: quem lê nunca pega metade. O Windows recusa a troca enquanto alguém está com o arquivo aberto, e a DLL
+  // do mod o lê várias vezes por segundo. Sem insistir, a expressão entrava no clipe e o campo dizia que deu erro: com um leitor no ritmo da DLL, 1 ou 2 em
+  // cada 100. Quase sempre solta em até 100 ms; com o processador cheio, como num render, passou de 300 (medido em 02/01/2027).
+  // Espera parado, e não por promessa: quem chama conta com o arquivo já no lugar quando a função volta.
+  const EM_USO = ['EPERM', 'EACCES', 'EBUSY'];
+  function gravar(fs, arquivo, texto, prazo = 2000) {
+    fs.writeFileSync(arquivo + '.novo', texto);
+    for (const t = Date.now(); ;) try { return fs.renameSync(arquivo + '.novo', arquivo); } catch (e) { if (!EM_USO.includes(e.code) || Date.now() - t >= prazo) throw e; }
+  }
+
   // carregar(id, arquivo): põe um script na página. kit(mod): o que o mod recebe.
   // disco: { nomes(), idade(nome) em ms, texto(nome), apagar(nome) }.
   function criar({ catalogo, carregar, kit, disco, avisa, pulso, prazo = 60000 }) {
@@ -56,6 +66,6 @@
     }
     return { mod: (id, f) => { fabricas[id] = f; }, iniciar, atender, anotar };
   }
-  if (typeof module !== 'undefined' && module.exports) module.exports = { criar };
-  raiz.AgenteMods = { criar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = { criar, gravar };
+  raiz.AgenteMods = { criar, gravar };
 })(typeof window !== 'undefined' ? window : globalThis);
