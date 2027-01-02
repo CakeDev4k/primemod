@@ -7,6 +7,9 @@ fs.mkdirSync(sai, { recursive: true });
 let ruins = 0;
 const confere = (nome, ok, mais = '') => { if (!ok) ruins++; console.log(ok ? 'ok    ' : 'FALHOU', ((Date.now() - t0) / 1000).toFixed(0).padStart(3) + ' s', nome, typeof mais === 'string' ? mais : JSON.stringify(mais)); return ok; };
 const ps = (...a) => { const s = spawnSync(process.env.LOCALAPPDATA + '/Microsoft/WindowsApps/pwsh.exe', ['-NoProfile', '-File', path.join(raiz, 'testes', 'bancada', 'expressoes.ps1'), '-acao', ...a.map(String)], { encoding: 'utf8', windowsHide: true }); let r; try { r = JSON.parse(s.stdout); } catch { throw new Error('expressoes.ps1 mudo: ' + s.stdout + s.stderr); } if (r.erro) throw Object.assign(new Error(r.erro), { outro: r.outro, sumiu: r.sumiu }); return r; };
+// O gráfico do Curvas fica por cima da faixa dos keyframes, e aberto ou fechado é como a pessoa deixou: a prova que lê a faixa o fecha, e no fim ele volta.
+const painel = (acao) => { const s = spawnSync(process.env.LOCALAPPDATA + '/Microsoft/WindowsApps/pwsh.exe', ['-NoProfile', '-File', path.join(raiz, 'testes', 'bancada', 'painel.ps1'), '-acao', acao], { encoding: 'utf8', windowsHide: true }); let r; try { r = JSON.parse(s.stdout); } catch { throw new Error('painel.ps1 mudo: ' + s.stdout + s.stderr); } if (r.erro) throw new Error(r.erro); return r; };
+let reabrir = false;
 const ate = async (f, ms = 8000) => { let v; for (const t = Date.now(); Date.now() - t < ms;) { v = await f(); if (v) return v; await dormir(200); } return v; };
 const antes = await noTeste(P).then(() => P.js('return String(app.project.activeSequence.sequenceID);'), (e) => { console.log('FALHOU ' + e.message); P.fechar(); process.exit(1); });
 const ES = `var s=app.project.activeSequence;if(String(s.name)!==${JSON.stringify(M)})throw new Error("outra sequencia na frente");var c=s.videoTracks[0].clips[0];function tk(x){var z=new Time();z.seconds=x;return z;}
@@ -90,7 +93,9 @@ var c=s.videoTracks[0].clips[0];c.setSelected(true,true);for(i=0;i<c.components.
   por(L.rot, 'value + 5 * Math.sin(time * 9)'); const doKf = (s) => js(`var p=${onde(ROT)};return p.getValueAtTime(tk(c.inPoint.seconds+${s}));`);
   // Escolher o clipe de novo leva o painel ao topo: a medida é feita já ali, senão a linha sairia do lugar no meio dela.
   await js('c.setSelected(false,true);return 1;'); await dormir(400); await js('c.setSelected(true,true);return 1;');
-  await dormir(1200); const ft = path.join(sai, 'apagados.png'), v = ps('linhas', '-foto', ft), kf = (t) => Math.floor(v.area[0] + t / 6 * (v.area[1] - v.area[0]));
+  await dormir(1200);
+  if (painel('ver').grafico) { reabrir = true; const g = painel('grafico'); confere('o gráfico do Curvas sai da frente da faixa', !g.grafico); await dormir(600); }
+  const ft = path.join(sai, 'apagados.png'), v = ps('linhas', '-foto', ft), kf = (t) => Math.floor(v.area[0] + t / 6 * (v.area[1] - v.area[0]));
   const luz = JSON.parse(spawnSync('python', ['-I', '-c', 'import sys,json\nfrom PIL import Image\na=Image.open(sys.argv[1]).convert("L");y=int(sys.argv[2])\nprint(json.dumps([max(a.getpixel((int(x)+d,y+k)) for d in (-1,0,1) for k in (-2,0,2)) for x in sys.argv[3:]]))', ft, v.linhas[L.rot].y + 10, kf(1), ...[2.2, 3.1, 4.3, 5.2].map(kf)].map(String), { encoding: 'utf8' }).stdout);
   confere('o keyframe da pessoa aparece normal, e os da expressão apagados', luz[0] > 150 && Math.max(...luz.slice(1)) < 110 && Math.max(...luz.slice(1)) > 30, luz.join(', '));
   // Lê a janela sem parar enquanto a agulha anda e o clipe sai e volta: aceso uma vez só já é piscar. Azul, e a agulha não conta.
@@ -119,5 +124,6 @@ print(n,a,v)`, v.pai, String(v.linhas[L.rot].y + 10), ...[2.2, 3.1, 4.3].map((t)
   confere('nenhum sinal sobra', await ate(() => !ps('linhas').linhas.some((l) => l.sinal)));
 } catch (e) { confere('parou', false, e.message); }
 try { ps('fechar'); } catch { /* já estava fechado */ }
+if (reabrir) try { confere('e o gráfico volta', painel('ver').grafico || painel('grafico').grafico); } catch (e) { confere('e o gráfico volta', false, e.message); }
 try { await P.js(`var i,q=app.project.sequences,s=null;for(i=0;i<q.numSequences;i++)if(String(q[i].name)===${JSON.stringify(M)})s=q[i];app.project.openSequence(${JSON.stringify(antes)});if(s)app.project.deleteSequence(s);return 1;`); confere('limpeza', true); } catch (e) { confere('limpeza', false, e.message); }
 console.log(ruins ? ruins + ' FALHA(S)' : 'TUDO CERTO'); P.fechar(); process.exit(ruins ? 1 : 0);

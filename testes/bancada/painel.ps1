@@ -37,4 +37,4 @@ elseif ($acao -ne 'ver') {
 $r = New-Object Pn+R; $v = $false; $pai = [Pn]::GetParent([Pn]::Bot)
 if ([Pn]::Faixa -ne [IntPtr]::Zero) { $v = [Pn]::IsWindowVisible([Pn]::Faixa); [void][Pn]::GetWindowRect([Pn]::Faixa, [ref]$r); [void][Pn]::MapWindowPoints([IntPtr]::Zero, $pai, [ref]$r, 2) }
 # livre: sem caixa de dialogo na frente. Com ela o Premiere recusa tudo, e a trava pareceria funcionar.
-@{ livre = [Pn]::IsWindowEnabled([Pn]::Janela); painel = [int64]$pai; botao = [Pn]::IsWindowVisible([Pn]::Bot); faixa = $v; x = $r.L; y = $r.T; l = $r.X - $r.L; a = $r.B - $r.T } | ConvertTo-Json -Compress
+@{ livre = [Pn]::IsWindowEnabled([Pn]::Janela); painel = [int64]$pai; botao = [Pn]::IsWindowVisible([Pn]::Bot); grafico = [Pn]::IsWindowVisible([Pn]::Graf); faixa = $v; x = $r.L; y = $r.T; l = $r.X - $r.L; a = $r.B - $r.T } | ConvertTo-Json -Compress
