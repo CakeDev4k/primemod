@@ -62,7 +62,8 @@ foto, e o próprio Premiere confirma que leu a foto certa antes de qualquer prov
 layout do Premiere.
 
 - Com um Premiere aberto fora da bancada, ou menos de 8 GB de memória virtual livres, ela não mexe em nada: passa a vez, espera e volta ao lugar que tinha.
-- Se a pessoa abrir o Premiere no meio, o da bancada fecha e tudo volta. O mesmo ano só abre uma vez: se o dela não aparecer, abra de novo.
+- Se a pessoa abrir o Premiere no meio, os atalhos voltam na hora, antes de o dela os ler, e só depois o da bancada fecha. As opções e o layout voltam
+  quando ele fecha, uns segundos depois. O mesmo ano só abre uma vez: se o dela não aparecer, abra de novo.
 - Se a conversa que pediu morrer, o `abrir.ps1` fecha o Premiere e devolve tudo sozinho.
 - Se o computador desligar no meio, a próxima prova devolve antes de começar. Para devolver já: `node bancada.mjs arrumar`.
 - Ela só fecha o Premiere que abriu, pelo número do processo.
