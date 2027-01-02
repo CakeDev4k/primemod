@@ -89,19 +89,32 @@ public static class Area {
   [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
   [DllImport("user32.dll")] static extern bool AttachThreadInput(int a, int b, bool junta);
   [DllImport("kernel32.dll")] static extern int GetCurrentThreadId();
-  static volatile bool vidro; public static int Pegou, Devolveu;
+  [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+  // Pegou: quantas vezes uma janela do Premiere ficou com o teclado. Devolveu: quantas a bancada o pos de volta. Preso: quanto durou ao todo, em ms.
+  static volatile bool vidro; public static int Pegou, Devolveu; public static long Preso;
+  // O Windows so deixa trocar quem esta na frente se esta thread estiver ligada as duas janelas, a que pegou e a da pessoa. Ligada so a primeira, ele
+  // recusa: foram 5 tentativas perdidas em cada abertura do 2026 e do 2027. Vale o que ficou na frente, e nao o que a chamada responde.
+  static bool Devolver(IntPtr para, int th) { int x, ela = GetWindowThreadProcessId(para, out x), eu = GetCurrentThreadId(); bool a = AttachThreadInput(eu, th, true), b = ela != th && AttachThreadInput(eu, ela, true);
+    SetForegroundWindow(para); if (b) AttachThreadInput(eu, ela, false); if (a) AttachThreadInput(eu, th, false);
+    for (int i = 0; i < 10; i++) { if (GetForegroundWindow() == para) return true; Thread.Sleep(10); } return false; }
   public static void Vidro(int pid) {
     vidro = true;
     var t = new Thread(() => { while (vidro) { EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); if (p != pid) return true; long e = (long) Estilo(h, -20);
       if ((e & 0x280000) == 0) { PorEstilo(h, -20, new IntPtr(e | 0x80020)); SetLayeredWindowAttributes(h, 0, 0, 2); } return true; }, IntPtr.Zero); Thread.Sleep(15); } });
     t.IsBackground = true; t.Start();
     // Noutra thread: devolver o teclado fala com a thread do Premiere, que as vezes demora. O campo de um mod precisa dele por um instante, e devolve sozinho.
-    var f = new Thread(() => { IntPtr dela = IntPtr.Zero; int ha = 0; while (vidro) { var h = GetForegroundWindow(); int p = 0, th = h == IntPtr.Zero ? 0 : GetWindowThreadProcessId(h, out p);
-      if (th != 0 && p != pid) { dela = h; ha = 0; }
-      else if (th != 0 && !T(h, true).StartsWith("Th") && ++ha == 3) { Pegou++; if (IsWindow(dela)) { int eu = GetCurrentThreadId(); bool j = AttachThreadInput(eu, th, true); if (SetForegroundWindow(dela)) Devolveu++; if (j) AttachThreadInput(eu, th, false); } ha = -20; }
-      Thread.Sleep(25); } });
+    var f = new Thread(() => { IntPtr dela = IntPtr.Zero; int ha = 0; long desde = 0; var r = System.Diagnostics.Stopwatch.StartNew(); while (vidro) { var h = GetForegroundWindow(); int p = 0, th = h == IntPtr.Zero ? 0 : GetWindowThreadProcessId(h, out p);
+      bool nosso = th != 0 && p == pid && !T(h, true).StartsWith("Th");
+      if (!nosso) { if (ha > 0) Preso += r.ElapsedMilliseconds - desde; ha = 0; if (th != 0 && p != pid) dela = h; }
+      else { if (ha++ == 0) { Pegou++; desde = r.ElapsedMilliseconds; } if (Devolver(IsWindow(dela) ? dela : GetShellWindow(), th)) { Devolveu++; Preso += r.ElapsedMilliseconds - desde; ha = 0; } }
+      Thread.Sleep(15); } });
     f.IsBackground = true; f.Start();
   }
+  // A tela so tem o botao Continuar, e sem nada marcado ele apenas segue a abertura: Enter no que esta com o foco dela.
+  [StructLayout(LayoutKind.Sequential)] struct GI { public int cb, f; public IntPtr ativa, foco, cap, menu, mov, car; public Re r; }
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(int t, ref GI i);
+  public static void Continuar(int pid, string titulo) { La(() => EnumWindows((h, l) => { int p, th = GetWindowThreadProcessId(h, out p); if (p != pid || !IsWindowVisible(h) || T(h, true) != "#32770" || !System.Text.RegularExpressions.Regex.IsMatch(T(h, false), titulo)) return true;
+    var g = new GI(); g.cb = Marshal.SizeOf(typeof(GI)); var q = GetGUIThreadInfo(th, ref g) && g.foco != IntPtr.Zero ? g.foco : h; PostMessageW(q, 0x100, new IntPtr(13), new IntPtr(1)); PostMessageW(q, 0x101, new IntPtr(13), new IntPtr(1)); return true; }, IntPtr.Zero)); }
   public static void SemVidro() { vidro = false; }
   public static void Fechar(int pid) { La(() => EnumWindows((h, l) => { int p; GetWindowThreadProcessId(h, out p); if (p == pid && IsWindowVisible(h) && T(h, true).StartsWith("Premiere Pro")) PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); return true; }, IntPtr.Zero)); }
 }
@@ -152,7 +165,10 @@ try {
   # As provas mandam mensagens as janelas do Premiere: precisam estar na mesma area de trabalho que ele.
   $filho = [Area]::Abrir("cmd.exe /d /s /c `"`"$($d.node)`" `"$($d.corredor)`" --dentro `"$Pedido`" > `"$($d.pasta)\saida.txt`" 2>&1`"", $d.pasta, $false)
   Write-Estado 'provando'
-  $avisado = ''
+  $avisado = ''; $telas = 0
+  # Com uma tecla como Shift, Ctrl ou Alt abaixada na hora em que ele abre, o Premiere mostra as "Opcoes de redefinicao" e espera. A pessoa digitando
+  # faz isso sem querer, e ali ninguem ve. Os titulos sao os dos dicionarios dele, do 2024 ao 2027; o 2020 nao tem essa tela.
+  $redefinir = '^(Reset options|Op..es de redefini..o|Restablecer opciones|Options de r.initialisation|Opzioni di ripristino|Optionen zur.cksetzen|\u0421\u0431\u0440\u043E\u0441 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432|\u30AA\u30D7\u30B7\u30E7\u30F3\u3092\u30EA\u30BB\u30C3\u30C8|\uC7AC\uC124\uC815 \uC635\uC158|\u91CD\u7F6E\u9009\u9879)$'
   while (Test-Vivo $filho) {
     Start-Sleep -Milliseconds 400
     $motivo = if (!(Test-Vivo $script:meu)) { 'O Premiere fechou no meio das provas' }
@@ -163,6 +179,10 @@ try {
     if ($motivo) { Stop-Arvore $filho; Write-Estado 'parou' $motivo; break }
     # Um aviso do Premiere aberto para tudo ate alguem responder, e aqui ninguem ve. Fica escrito qual e.
     $j = @([Area]::Janelas($script:meu) | Where-Object { $_ -like '#32770*' }) -join ' | '
+    if ($j -match ($redefinir -replace '^\^|\$$')) {
+      if ($telas++ -gt 60) { Stop-Arvore $filho; Write-Estado 'parou' 'O Premiere ficou na tela de redefinicao: uma tecla estava abaixada quando ele abriu'; break }
+      if ($telas % 4 -eq 2) { [Area]::Continuar($script:meu, $redefinir) }
+    }
     if ($j -ne $avisado) { $avisado = $j; Add-Content -LiteralPath "$($d.pasta)\janelas.txt" "$([int] $relogio.Elapsed.TotalSeconds) s  $(if ($j) { $j } else { 'nenhum' })" }
   }
   if (!$estado.motivo) { Write-Estado 'fechando' }
@@ -180,7 +200,7 @@ try {
     # O relatorio de erro da Adobe fica aberto na area escondida, e a prenderia ate a pessoa sair da conta.
     foreach ($q in Get-CimInstance Win32_Process -Filter "ParentProcessId=$($script:meu)" -ErrorAction SilentlyContinue) { if ($q.Name -match 'Crash|^CR') { Stop-Process -Id $q.ProcessId -Force -ErrorAction SilentlyContinue } }
   }
-  if ($d.vidro) { [Area]::SemVidro(); $estado.teclado = "$([Area]::Pegou) $([Area]::Devolveu)" }
+  if ($d.vidro) { [Area]::SemVidro(); $estado.teclado = "$([Area]::Pegou) $([Area]::Devolveu) $([Area]::Preso)" }
   # Com outro Premiere aberto, o atalho e o layout sao devolvidos assim mesmo: o certo e o da pessoa.
   try { [void](Restore-Atalhos); Remove-Marca } catch { Write-Estado 'erro' "Nao devolvi os atalhos: $($_.Exception.Message)"; $codigo = 1 }
   if ($guardei) {
