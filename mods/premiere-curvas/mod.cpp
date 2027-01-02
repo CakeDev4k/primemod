@@ -975,14 +975,32 @@ struct Forma {
     int efeitos = 0x90, filhos = 0x38, topo = 0x70, naoVale = 0x85, rolou = 0x9c, caixa = 0x4f0, altura = 3, desenha = 29;
     void* (*lugar)(const void*, int*) = nullptr;         // o tamanho de um sub-painel, quando o Premiere tem função para isso
     void* (*lugarCaixa)(const void*, int*) = nullptr;    // o mesmo, para a caixinha
+    int provaEm = -1; void* prova = nullptr;             // a função que só a linha de caixinha tem, e a posição dela na tabela
 } g_forma;
 using Achar = void* (*)(const char*, unsigned, unsigned);
+// No Premiere de um arquivo só, a função que mostra a linha da caixinha (Show@CheckboxParameter) traz escrito onde o controle está
+// guardado. Esse campo anda sozinho de uma versão para outra (0x4c8 no 25.5, 0x4f0 no 26.5), e o código é o mesmo do 25.5 ao 27.0.1.
+// Código que não for esse: não se sabe onde está, e o efeito fica sem a coluna dos valores.
+void acharCaixa(Achar achar, Forma& f) {
+    static const short codigo[] = {0x40, 0x53, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0xd9, 0xe8, -1, -1, -1, -1, 0x48, 0x8b, 0x8b, -1, -1, -1, -1,
+                                   0xb2, 0x01, 0x48, 0x8b, 0x01, 0x48, 0x83, 0xc4, 0x20, 0x5b, 0x48, 0xff, 0x60, 0x50};
+    f.caixa = 0;
+    for (const int i : {6, 5, 7, 4, 8}) {  // a 6 primeiro: na primeira vez o motor lê o programa inteiro para cada uma
+        auto* p = (const unsigned char*)achar("CheckboxParameter@HSL@@", 0, i);
+        if (!p || !std::equal(std::begin(codigo), std::end(codigo), p, [](short a, unsigned char b) { return a < 0 || a == b; })) continue;
+        int v;
+        memcpy(&v, p + 17, 4);
+        if (v <= 0 || v >= 0x2000) continue;
+        f.caixa = v; f.provaEm = i; f.prova = (void*)p;
+        return;
+    }
+}
 std::atomic<bool> g_largas{false};
 // No Premiere feito de DLLs as funções que tocam cada campo têm nome: o lugar do campo é lido
 // na instrução delas, e assim vale também para a versão que não se tem aqui para medir.
 bool lerForma(Achar achar) {
     HMODULE efeitos = GetModuleHandleW(L"HandlerEffectControls.dll"), lista = GetModuleHandleW(L"HSL.dll"), janelas = GetModuleHandleW(L"UIFramework.dll");
-    if (!efeitos && !lista) { g_forma.lugar = lugar::achar(achar); return true; }
+    if (!efeitos && !lista) { g_forma.lugar = lugar::achar(achar); acharCaixa(achar, g_forma); return true; }
     if (!efeitos || !lista || !janelas) return false;
     auto campo = [](HMODULE m, const char* nome, std::initializer_list<int> abre, int bytes) {
         auto* p = (const unsigned char*)GetProcAddress(m, nome);
@@ -1050,6 +1068,7 @@ bool lerForma(Achar achar) {
     if (f.desenha < 0 || !f.lugar) return false;
     // Sem um dos outros, a lista não é lida: o gráfico vale, e só a trava do Parent fica de fora.
     if (f.efeitos <= 0 || !f.filhos || f.topo < 0x40 || !f.naoVale || !f.rolou || !f.caixa || f.altura < 0 || !f.lugarCaixa) f.altura = -1;
+    else { f.provaEm = f.altura; f.prova = achar("CheckboxParameter@HSL@@", 0, f.altura); }  // a altura da caixinha é só dela, do 14.9 ao 25.5
     g_forma = f;
     // A letra do nome: quem desfaz o item deixa o nome vazio, e nele cabem 7 só se for larga. Sem isto, num Premiere em português, em que
     // nenhum efeito tem nome tão curto, a letra larga não se mostrava e os nomes saíam errados.
@@ -1068,6 +1087,24 @@ bool nomeDe(char* f, std::string& nome) {
     nome = g_largas ? estreito(std::wstring((const wchar_t*)t, n)) : std::string(t, n);
     while (!nome.empty() && nome.back() == ' ') nome.pop_back();
     return true;
+}
+// Onde começa a coluna dos valores: é o lugar da caixinha desta linha. 0: a linha não é uma caixinha, ou não se sabe.
+// A conferência vem sempre antes da conta, cada uma na sua linha. Somar a um ponteiro que pode ser nulo, mesmo só para perguntar se dá para
+// ler, deixa o compilador concluir que ele nunca é nulo e APAGAR a conferência de cima. O mod caía aqui
+// dentro a cada desenho da lista. Visto no 26.3.2 (01/01/2027): todo clipe ganha ali o grupo "Máscaras não atribuídas", com 12 linhas como o
+// Transform, e a 10ª não é uma caixinha. Bastava clicar num clipe.
+float colunaDe(const Forma& fo, char* linha) {
+    if (!fo.caixa || !fo.prova || !legivel(linha, 8)) return 0;
+    void** vt = *(void***)linha;
+    if (!doPremiere(vt) || vt[fo.provaEm] != fo.prova || !legivel(linha, fo.caixa + 8)) return 0;
+    char* cx = *(char**)(linha + fo.caixa);
+    if (!legivel(cx, 0x50) || !doPremiere(*(void**)cx)) return 0;
+    int x[4] = {};
+    if (fo.lugarCaixa) { fo.lugarCaixa(cx, x); return (float)x[0]; }
+    char* no = *(char**)(cx + 0x48);
+    if (!legivel(no, 0x40)) return 0;
+    if (fo.lugar) { fo.lugar(cx + 8, x); return (float)x[0]; }
+    return legivel(no + lugar::kAntes, 4) ? *(float*)(no + lugar::kAntes) : 0;
 }
 // Os efeitos na lista do Premiere, durante o desenho dela. Se algo não tiver a cara
 // esperada (outra versão), fica sem trava, e nada mais muda.
@@ -1094,11 +1131,7 @@ bool lerLista(void* este, Lista& l) {
         const bool motion = !g_movimento.empty() && nome == g_movimento && pb - pa >= 16 * 6 && pb - pa <= 16 * 24;
         if (!f[fo.naoVale + 8] || (!motion && pb - pa != 16 * 12) || !legivel(pa, pb - pa)) continue;
         // A coluna dos valores é onde está a caixinha.
-        char *q9 = *(char**)(pa + 16 * (motion ? 3 : 9)), *cx = legivel(q9 + fo.caixa, 8) ? *(char**)(q9 + fo.caixa) : nullptr;
-        float col = 0;
-        if (fo.lugarCaixa) { int x[4] = {}; if (legivel(cx, 0x40) && doPremiere(*(void**)cx)) { fo.lugarCaixa(cx, x); col = (float)x[0]; } }
-        else if (char* no = legivel(cx, 0x50) ? *(char**)(cx + 0x48) : nullptr; no && fo.lugar) { int x[4] = {}; if (legivel(no, 0x40)) { fo.lugar(cx + 8, x); col = (float)x[0]; } }
-        else if (legivel(no + lugar::kAntes, 4)) col = *(float*)(no + lugar::kAntes);
+        const float col = colunaDe(fo, *(char**)(pa + 16 * (motion ? 3 : 9)));
         if (!(col >= 80 && col <= 2000)) continue;
         l.es.back().coluna = (int)col;
         auto linha = [&](int i) -> Faixinha {

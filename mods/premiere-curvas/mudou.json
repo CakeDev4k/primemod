@@ -1,13 +1,13 @@
 {
-  "versao": "0.3.1",
-  "pt": ["Agora funciona no Premiere 2025, onde o mod não ligava", "Corrigido um erro que podia fechar o Premiere ao juntar keyframes no gráfico"],
-  "en": ["Now works in Premiere 2025, where the mod would not turn on", "Fixed an error that could close Premiere when merging keyframes in the graph"],
-  "es": ["Ahora funciona en Premiere 2025, donde el mod no se activaba", "Corregido un error que podía cerrar Premiere al juntar keyframes en el gráfico"],
-  "fr": ["Fonctionne maintenant dans Premiere 2025, où le mod ne s'activait pas", "Correction d'une erreur qui pouvait fermer Premiere en fusionnant des images clés dans le graphique"],
-  "de": ["Funktioniert jetzt in Premiere 2025, wo sich der Mod nicht einschalten ließ", "Ein Fehler wurde behoben, durch den Premiere beim Zusammenlegen von Keyframes im Diagramm abstürzen konnte"],
-  "it": ["Ora funziona in Premiere 2025, dove la mod non si attivava", "Corretto un errore che poteva chiudere Premiere unendo i keyframe nel grafico"],
-  "ja": ["モッドが有効にならなかった Premiere 2025 でも使えるようになりました", "グラフでキーフレームを重ねたときに Premiere が終了することがある問題を修正しました"],
-  "ko": ["모드가 켜지지 않던 Premiere 2025에서도 이제 작동합니다", "그래프에서 키프레임을 합칠 때 Premiere가 종료될 수 있던 오류를 수정했습니다"],
-  "ru": ["Теперь работает в Premiere 2025, где мод не включался", "Исправлена ошибка, из-за которой Premiere мог закрыться при объединении ключевых кадров на графике"],
-  "zh": ["现在可在 Premiere 2025 中使用，此前该模组无法启用", "修复了在图表中合并关键帧时可能导致 Premiere 关闭的错误"]
+  "versao": "0.3.2",
+  "pt": ["Corrigido um erro que podia fechar o Premiere ao clicar no Effect Controls"],
+  "en": ["Fixed an error that could close Premiere when clicking Effect Controls"],
+  "es": ["Corregido un error que podía cerrar Premiere al hacer clic en Effect Controls"],
+  "fr": ["Correction d'une erreur qui pouvait fermer Premiere en cliquant sur Effect Controls"],
+  "de": ["Ein Fehler wurde behoben, durch den Premiere beim Klicken in Effect Controls abstürzen konnte"],
+  "it": ["Corretto un errore che poteva chiudere Premiere facendo clic su Effect Controls"],
+  "ja": ["Effect Controls をクリックしたときに Premiere が終了することがある問題を修正しました"],
+  "ko": ["Effect Controls를 클릭할 때 Premiere가 종료될 수 있던 오류를 수정했습니다"],
+  "ru": ["Исправлена ошибка, из-за которой Premiere мог закрыться при щелчке в Effect Controls"],
+  "zh": ["修复了点击 Effect Controls 时可能导致 Premiere 关闭的错误"]
 }
